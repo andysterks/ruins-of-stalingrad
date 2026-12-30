@@ -1,5 +1,6 @@
 #include "Desk/DispatchGame.h"
 #include "Desk/DispatchTest.h"
+#include "Desk/HouseSite.h"
 #include "Misc/CommandLine.h"
 
 #include "Combat/Range.h"
@@ -26,6 +27,24 @@ void FGame::Begin()
     Owner.SetActorEnableCollision(false);
     if(Owner.Rifle)Owner.Rifle->SetHiddenInGame(true);
     Owner.Site->ShowFigures(false);
+    if(Owner.Site->House)
+    {
+        Map=Tenements;
+        Slot=0;
+        auto& trial=*Owner.Site->House;
+        if(trial.Cinematic())
+        {
+            Panel(EPage::Playing);
+            Clean=true;
+        }
+        else
+        {
+            uint32 seed=FPlatformTime::Cycles();
+            FParse::Value(FCommandLine::Get(),TEXT("HouseSeed="),seed);
+            trial.Reset(*this,seed,FParse::Param(FCommandLine::Get(),TEXT("HouseCombat")));
+        }
+        return;
+    }
     Panel(EPage::Front);
     Preview(0.);
     FDispatchTest::Start(*this);

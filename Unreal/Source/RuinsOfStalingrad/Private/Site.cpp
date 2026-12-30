@@ -1,4 +1,5 @@
 #include "RuinsMode.h"
+#include "Desk/HouseSite.h"
 #include "Play/Arena.h"
 #include "Tasks/Task.h"
 #include "Art/Works.h"
@@ -194,7 +195,12 @@ ARuinsMode::ARuinsMode()
 void ARuinsMode::StartPlay()
 {
     AWorksSite* site=GetWorld()->SpawnActor<AWorksSite>();
-    if(site) site->ConstructSite();
+    if(site && FParse::Param(FCommandLine::Get(),TEXT("HouseLab")))
+    {
+        site->House=MakeShared<Dispatch::FHouseSite>();
+        site->ConstructSite(Volga::Tenements,true);
+    }
+    else if(site) site->ConstructSite();
     Super::StartPlay();
 }
 
@@ -213,6 +219,10 @@ double AWorksSite::ExposureAt(FVector point) const
 {
     if(!Weather) return 0.;
     return Weather->Rain.Exposure({point.X*.01,point.Y*.01,point.Z*.01});
+}
+UProceduralMeshComponent* AWorksSite::MakeSection(const Volga::Mesh& geometry,UMaterialInterface* surface,bool shadows)
+{
+    return Upload(*this,geometry,surface,shadows,false,true);
 }
 UProceduralMeshComponent* AWorksSite::MakeRifle(AActor& owner)
 {
@@ -251,6 +261,7 @@ void AWorksSite::ConstructSite(int32 district,bool playing)
     auto* water=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Water.M_Water"));
     auto* rain=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Rain.M_Rain"));
     Works site;
+    site.collapseSite=House.IsValid();
     site.Build(district);
     DistrictId=site.district;
     if(playing)
@@ -272,6 +283,7 @@ void AWorksSite::ConstructSite(int32 district,bool playing)
     SurfaceCount+=int32((plumes.indices.size()+site.hoist.indices.size())/3);
     Smoke=Upload(*this,plumes,Paint,false,false,true);
     Hook=Upload(*this,site.hoist,Paint,true,false,true);
+    if(House)House->Init(*this,site,damp);
     Batches=UploadCells(*this,site.main,damp)+8;
     Upload(*this,pools,water,false);
     if (auto* sheet=Upload(*this,drops,rain,false)) sheet->SetBoundsScale(2.6f);
@@ -325,6 +337,12 @@ void AWorksSite::ConstructSite(int32 district,bool playing)
         bulb->SetAttenuationRadius(lamp.radius*100.f);
         bulb->SetWorldLocation(Axis(lamp.at)*100.);
         bulb->RegisterComponent();
+        if(House && Volga::Breakage::OnFront(lamp.at))
+        {
+            using namespace Volga::Breakage;
+            const auto layer=lamp.at.z<2.577?Lower:lamp.at.z<3.338?Deck:lamp.at.z<6.346?Room:Roof;
+            House->Lamps.Emplace(bulb,Id(Nearest(lamp.at.x),layer));
+        }
     }
     if(!playing && !FParse::Param(FCommandLine::Get(),TEXT("WorksViews"))
         && !FParse::Param(FCommandLine::Get(),TEXT("WorksReview"))

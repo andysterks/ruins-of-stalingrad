@@ -1,0 +1,54 @@
+# Record actual deterministic game frames and the first-person stereo mixer.
+# Use -ReuseTakes to edit existing shots without starting a renderer.
+[CmdletBinding()]
+param(
+    [string]$Engine='C:\Program Files\Epic Games\UE_5.9\Engine',
+    [string]$FFmpeg='ffmpeg',
+    [string]$Python='python',
+    [string]$Output=(Join-Path $PSScriptRoot '..\..\scratch\Reviews\TwinHouses'),
+    [switch]$ReuseTakes
+)
+$ErrorActionPreference='Stop'
+$Unreal=Split-Path -Parent $PSScriptRoot
+$Project=Join-Path $Unreal 'RuinsOfStalingrad.uproject'
+$Editor=Join-Path $Engine 'Binaries\Win64\UnrealEditor-Cmd.exe'
+$Saved=Join-Path $Unreal 'Saved'
+$FFmpeg=(Get-Command $FFmpeg -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$Python=(Get-Command $Python -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+if (!$ReuseTakes) {
+    & "$Unreal\Build.ps1" -Task Assets -Engine $Engine
+    $Frames=[ordered]@{'2'=300;'3'=300;'4'=300;'5'=300;'6'=300;'10'=360;'11'=540;'12'=420}
+    foreach ($Take in $Frames.Keys) {
+        $Start=[DateTime]::UtcNow
+        $Flags=@('-game','-HouseLab',"-HouseFilm=$Take",'-HouseSkip=1','-RenderOffscreen','-unattended',
+            '-d3d11','-NoSplash','-NoP4','-NoVSync','-ForceRes','-windowed','-ResX=1920','-ResY=1080',
+            '-UseFixedTimeStep','-FPS=30','-corelimit=6','-stdout','-FullStdOutLogOutput')
+        $Player=[int]$Take -ge 10
+        $Sub='HouseLab'
+        if ($Player) {
+            $Sub='HouseReel'
+            $Flags+=@('-DeterministicAudio','-HouseReel')
+        } else {
+            $Flags+='-NoSound'
+        }
+        $Log=Join-Path $Saved "HouseFilm-$Take.log"
+        Write-Output "Recording House 17 take $Take. See $Log"
+        & $Editor $Project @Flags *> $Log
+        if ($LASTEXITCODE -ne 0 -or (Select-String -LiteralPath $Log -Pattern 'LogTemp: Error: HouseLab|Fatal error|Assertion failed' -Quiet)) {
+            throw "Take $Take failed. See $Log"
+        }
+        $Folder=Join-Path $Saved "$Sub\Take$Take"
+        $New=@(Get-ChildItem -LiteralPath $Folder -Filter 'shot*.png' -File | Where-Object LastWriteTimeUtc -ge $Start)
+        if ($New.Count -ne $Frames[$Take]) {throw "Take $Take recorded $($New.Count) frames, expected $($Frames[$Take])"}
+        if ($Player) {
+            $Wave=Get-Item -LiteralPath (Join-Path $Saved "BouncedWavFiles\House17-$Take.wav")
+            if ($Wave.LastWriteTimeUtc -lt $Start -or $Wave.Length -lt 100000) {throw "Missing game audio for take $Take"}
+        }
+    }
+}
+& $Python "$PSScriptRoot\CutHouses.py" all --ffmpeg $FFmpeg --out $Output
+if ($LASTEXITCODE -ne 0) {throw 'House 17 editing failed.'}
+$Film=Join-Path $Output 'House-17.mp4'
+& $FFmpeg -v error -xerror -i $Film -map 0:v:0 -map 0:a:0 -f null -
+if ($LASTEXITCODE -ne 0) {throw 'The review cut did not decode.'}
+Write-Output "House 17 review ready at $Film"

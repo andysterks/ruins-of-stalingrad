@@ -68,6 +68,8 @@ struct Man
 {
     Vec pos,velocity;
     Vec climbFrom,climbTo;
+    // Optional terrain support for lying on a sloping surface in the local trial.
+    struct SupportHeights {double hip=0.,head=0.,knee[2]{},ankle[2]{};} support;
     double yaw=0.,pitch=0.,lean=0.,leanRoom=0.,height=FullHeight,stride=0.,nose=.08;
     double climb=0.,climbLength=0.,aim=0.,breath=1.,pitchKick=0.,yawKick=0.;
     double cooldown=0.,change=0.,load=0.,arm=0.,aid=0.,lastShot=5.,lastHit=9.;
@@ -93,7 +95,7 @@ struct Man
     Vec Eye() const
     {
         const double tilt=lean*leanRoom;
-        return pos+Up*(Eyes()-.053*tilt*tilt)+Direction(yaw).Right()*(.336*tilt)+
+        return pos+Up*(Eyes()+support.head-.053*tilt*tilt)+Direction(yaw).Right()*(.336*tilt)+
             Direction(yaw)*nose;
     }
     bool Safe() const {return protection>0.;}
@@ -153,7 +155,8 @@ struct Round
     Vec bag;
     double loose=0.,refresh=0.,pulse=0.;
     bool Live() const {return phase==Active||phase==Overtime;}
-    bool InHome(int i) const {return (men[i].pos-Block(map).Home(Team(i))).FlatSq()<Square(HomeRadius);}
+    bool tramStarts=false; // Local house trial only. Never part of the Dispatch wire format.
+    bool InHome(int i) const {return (men[i].pos-Block(map,tramStarts).Home(Team(i))).FlatSq()<Square(HomeRadius);}
     const char* Place() const {return Block(map).places[parcel];}
 };
 enum class Kind : uint8_t

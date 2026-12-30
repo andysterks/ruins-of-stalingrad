@@ -6,6 +6,7 @@ void Weathering::Apartments()
 {
     for(double s:{-1.,1.})
     {
+        if(s<0.)w.westDressing[0]=w.Mark();
         const Vec f=-East*s;
         const auto at=[&](double x,double y,double z=0.){return Vec{x*s,y*s,z};};
         const auto paint=s>0.?0xad875d:0x914c3b;
@@ -81,7 +82,7 @@ void Weathering::Apartments()
             {
                 for(double y:{14.61,20.956})
                 {
-                    const auto edge=at(x,y,dz);
+                    const auto edge=at(y<17.?w.PartitionX(x,s,dz):x,y,dz);
                     const auto wall=dz>1.?0x66584a:0x514943;
                     for(double sign:{-1.,1.})
                     {
@@ -146,6 +147,7 @@ void Weathering::Apartments()
             }
             w.Lamp(at(0.,17.841,dz+3.029),.237,124.f,4.419f);
         }
+        if(s<0.)w.westDressing[1]=w.Mark();
         for(int i=0;i<5;++i)
         {
             Ash(at(i*7.4-14.8,11.3),2.871,.441,.059,0x514741);

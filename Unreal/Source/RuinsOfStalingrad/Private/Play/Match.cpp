@@ -1,4 +1,5 @@
 #include "Play/Match.h"
+#include "Play/HouseTrial.h"
 
 namespace Volga::Play
 {
@@ -21,6 +22,7 @@ void Match::Begin(uint32_t randomSeed,int players,double intro)
     dice=Random{seed};
     state=Round{};
     state.map=field.district;
+    state.tramStarts=field.Info().tramStarts;
     state.phase=intro>0.?Muster:Active;
     state.clock=intro>0.?intro:RoundTime;
     state.parcel=int((seed^(seed>>12))%3);
@@ -66,7 +68,7 @@ void Match::Spawn(int i,bool initial)
     soldier=Man{};
     soldier.spawn=prev.spawn+1;
     soldier.preferHome=prev.preferHome;
-    soldier.pos=field.Info().Home(team)+North*((Class(i)-1)*2.15);
+    soldier.pos=field.Info().Home(team)+(state.tramStarts?East*1.37:North*2.15)*(Class(i)-1);
     soldier.protection=3.28;
     auto& post=state.teams[team].wire;
     Vec landing{};
@@ -209,7 +211,7 @@ void Match::Parcel()
     lastTeam=Team(grab);
     Emit({Kind::Pack,grab,-1,0,0,picked.pos});
 }
-void Match::Advance(const Orders& orders)
+void Match::Advance(const Orders& orders,HouseTrial* trial)
 {
     events.clear();
     if(state.phase==Victory||state.phase==Forming) return;
@@ -232,13 +234,17 @@ void Match::Advance(const Orders& orders)
         {
             if((humans&(1<<i)) && actions[i].Press(SpawnPress)) p.preferHome=!p.preferHome;
             p.knocked=Approach(p.knocked,0.,TickTime);
-            if(p.knocked<=0.) Spawn(i,false);
+            if(p.knocked<=0.)
+            {
+                Spawn(i,false);
+                if(trial)trial->Deploy(*this,i);
+            }
             actions[i]={};
             actions[i].yaw=p.yaw;
             actions[i].pitch=p.pitch;
             continue;
         }
-        if(!(humans&(1<<i))) actions[i]=crew[i].Decide(i,state,field);
+        if(!(humans&(1<<i)))actions[i]=trial?trial->Order(*this,i):crew[i].Decide(i,state,field);
     }
     for(int i=0;i<Players;++i)
     {
@@ -253,6 +259,7 @@ void Match::Advance(const Orders& orders)
         {
             Drop(i);
             Spawn(i,false);
+            if(trial)trial->Deploy(*this,i);
             continue;
         }
         if(p.aid>=2.45)
@@ -271,6 +278,7 @@ void Match::Advance(const Orders& orders)
         if(state.men[i].Alive()) Use(i,actions[i]);
     }
     Services();
+    if(trial){trial->Step(*this);return;}
     Parcel();
     if(!state.Live() || state.clock>0.) return;
     const int a=state.teams[0].score,b=state.teams[1].score;

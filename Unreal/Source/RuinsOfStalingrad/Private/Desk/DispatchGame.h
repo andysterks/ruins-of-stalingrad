@@ -74,6 +74,7 @@ public:
     void Simulate(double Dt);
 private:
     friend class FDispatchTest;
+    friend struct FHouseSite;
     TSharedPtr<FShowroom> Hall;
     double Waited=0.,HoldFire=0.;
     int LastSpawn=-1;

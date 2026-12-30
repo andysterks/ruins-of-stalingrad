@@ -1,0 +1,78 @@
+#include "Desk/HouseSite.h"
+#include "Desk/FieldScene.h"
+
+namespace Dispatch
+{
+using namespace Volga;
+using namespace Volga::Breakage;
+
+void FHouseSite::Sortie(double t)
+{
+    const auto p=Unreal(Fall.hit);
+    const FVector g(0.,0.,-4.905);
+    Plane.Hide(0);Pair.Hide(0);Prop.Hide(0);Prop.Hide(1);Bomb.Hide(0);Bomb.Hide(1);Bag.Hide(0);
+    if(Fall.source==Source::Charge)
+    {
+        if(t<0.)
+        {
+            const auto normal=Unreal(Trial.target.normal);
+            const auto rot=normal.IsNearlyZero()?FRotator(0.,90.,0.):normal.Rotation();
+            Bag.Set(0,FTransform(rot,p));
+        }
+    }
+    else if(Fall.source==Source::Pair)
+    {
+        const FVector q=Unreal(Fall.second);
+        const double gap=Interval*.02;
+        const auto v=(q-p).GetSafeNormal2D()*(FVector::Dist2D(p,q)/gap);
+        const double height=38.;
+        const double release=std::sqrt((height-p.Z)/4.905);
+        Heading=v.Rotation();
+        Heading.Roll=3.;
+        Craft=p+v*t+FVector(0.,0.,height+1.06-p.Z);
+        if(t<2.8)
+        {
+            Pair.Set(0,FTransform(Heading,Craft));
+            for(int i=0;i<2;++i)
+            {
+                auto r=Heading.Quaternion();
+                Prop.Set(i,FTransform(r*FQuat(FVector::ForwardVector,t*(98.+i*13.)),
+                    Craft+r.RotateVector({3.193,i?3.417:-3.417,.081}),FVector(1.1)));
+            }
+        }
+        for(int i=0;i<2;++i)
+        {
+            const double clock=t-i*gap;
+            if(clock>=0.)continue;
+            const Vec end=i?Fall.second:Fall.hit;
+            const double tf=i?std::sqrt((height-q.Z)/4.905):release;
+            const double time=FMath::Max(.0,clock+tf);
+            auto loc=Unreal(end)+clock*v;
+            loc.Z=height-4.905*time*time;
+            Bomb.Set(i,FTransform((v+g*2.*time).Rotation(),loc,FVector(.658)));
+        }
+    }
+    else
+    {
+        const FVector delta=FVector(-.16,-.39,0.).GetSafeNormal();
+        const FVector v=delta*24.9+FVector(0.,0.,-35.);
+        const double release=1.81;
+        auto start=p-v*release-g*Square(release);
+        const double u=t+release;
+        const double alpha=Clamp(u/1.596);
+        Craft=start+v*u+(.798*Square(alpha)+FMath::Max(.0,u-1.596))*(delta*21.+FVector(0.,0.,40.5));
+        Heading=(v+(delta*21.+FVector(0.,0.,40.5))*alpha).Rotation();
+        Heading.Roll=-11.-24.*alpha;
+        const auto mount=Heading.Quaternion();
+        Craft+=mount.RotateVector({0.,0.,1.22});
+        if(t<2.41)
+        {
+            Plane.Set(0,FTransform(mount,Craft));
+            Prop.Set(0,FTransform(mount*FQuat(FVector::ForwardVector,t*107.),Craft+mount.RotateVector({3.846,0.,.044})));
+        }
+        if(t<0.)Bomb.Set(0,FTransform(u<0.?Heading:(v+g*2.*u).Rotation(),u<0.?
+            Craft-mount.RotateVector({0.,0.,1.22}):start+v*u+g*Square(u)));
+    }
+    Plane.Flush();Pair.Flush();Prop.Flush();Bomb.Flush();Bag.Flush();
+}
+}

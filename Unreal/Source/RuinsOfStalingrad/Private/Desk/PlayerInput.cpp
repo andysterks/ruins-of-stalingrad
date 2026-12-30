@@ -186,10 +186,13 @@ void FGame::Keys(APlayerController& pc,double dt)
     if(tap(EKeys::F3))Settings(EAction::Stats,0);
     if(tap(EKeys::Escape)){Act(EAction::Back);return;}
     if(Page!=EPage::Playing){Enlist(pc);return;}
-    if(tap(EKeys::F1)||tap(EKeys::H)){Guide=!Guide;MapOpen=false;Clean=false;}
-    if(tap(EKeys::M)){MapOpen=!MapOpen;Guide=false;Clean=false;}
+    if(!Owner.Site->House)
+    {
+        if(tap(EKeys::F1)||tap(EKeys::H)){Guide=!Guide;MapOpen=false;Clean=false;}
+        if(tap(EKeys::M)){MapOpen=!MapOpen;Guide=false;Clean=false;}
+        Roster=held(EKeys::Tab);
+    }
     if(tap(EKeys::F8)) Clean=!Clean;
-    Roster=held(EKeys::Tab);
     if(Roster && tap(EKeys::C))CopyCode();
     if(tap(EKeys::Equals)||tap(EKeys::Add))Settings(EAction::Sensitivity,1);
     if(tap(EKeys::Hyphen)||tap(EKeys::Subtract))Settings(EAction::Sensitivity,-1);

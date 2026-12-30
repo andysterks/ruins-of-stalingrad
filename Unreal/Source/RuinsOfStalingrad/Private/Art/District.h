@@ -17,9 +17,15 @@ struct District
     std::array<Vec,3> pickups;
     std::array<const char*,3> places;
     std::array<Postcard,4> views;
-    Vec Home(int team) const {return {homeX,(team?1.:-1.)*(depth-3.7),0.};}
+    bool tramStarts=false;
+    Vec Home(int team) const
+    {
+        if(tramStarts)return {team?29.32:-29.32,2.81,0.};
+        return {homeX,(team?1.:-1.)*(depth-3.7),0.};
+    }
     Vec Exit(int team,double offset) const
     {
+        if(tramStarts)return Home(team)+Vec{team?-5.7:5.7,-4.2+offset*.66,0.};
         const bool north=offset==0.?team!=0:offset>0.;
         return Home(team)+Vec{north?5.975:-5.975,team?-.295:.295,0.};
     }
@@ -59,5 +65,13 @@ inline constexpr District Neighborhoods[]={
           {{-6.,-9.4,1.61},{-4.,6.,3.7}},{{24.5,7.2,1.68},{11.,-7.,4.21}}}}}
 };
 static_assert(std::size(Neighborhoods)==DistrictCount);
-inline const District& Block(int id){return Neighborhoods[std::clamp(id,0,int(DistrictCount)-1)];}
+inline const District& Block(int id,bool tramStarts=false)
+{
+    if(id==Tenements && tramStarts)
+    {
+        static constexpr District tram=[](){auto d=Neighborhoods[Tenements];d.tramStarts=true;return d;}();
+        return tram;
+    }
+    return Neighborhoods[std::clamp(id,0,int(DistrictCount)-1)];
+}
 }

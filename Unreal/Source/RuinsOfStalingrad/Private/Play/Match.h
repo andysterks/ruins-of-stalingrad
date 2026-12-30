@@ -3,6 +3,7 @@
 
 namespace Volga::Play
 {
+struct HouseTrial;
 using Orders=std::array<Input,Players>;
 using Formation=std::array<Man,Players>;
 struct Brain
@@ -24,7 +25,7 @@ struct Brain
     Random dice{1u};
     Random vision{1u};
     void Reset(uint32_t seed,int slot);
-    Input Decide(int slot,const Round& round,const Arena& scene);
+    Input Decide(int slot,const Round& round,const Arena& scene,const Vec* rally=nullptr);
     void Hear(Vec point,int source,int slot,const Round& round,double reach);
 private:
     void Scan(int slot,const Round& round,const Arena& scene);
@@ -38,11 +39,12 @@ public:
     Events events;
     int humans=0;
     void Begin(uint32_t seed,int players,double intro=4.);
-    void Advance(const Orders& orders);
+    void Advance(const Orders& orders,HouseTrial* trial=nullptr);
     void Attendance(int mask);
     const Brain& Thinking(int i) const {return crew[i];}
 private:
     friend struct TestBed;
+    friend struct HouseTrial;
     void Emit(Event e);
     void Spawn(int i,bool initial);
     void Drop(int i);

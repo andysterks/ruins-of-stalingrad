@@ -10,6 +10,7 @@ void Works::BuildHouses()
     const double level=3.32;
     for(double s:{-1.,1.})
     {
+        if(s<0.)westShell[0]=Mark();
         const Color plaster=s>0.?0xad875d:0x914c3b;
         const Color trim=s>0.?0xbdb39f:0xb78766;
         const Color interior=s>0.?0x818371:0x788181;
@@ -101,10 +102,11 @@ void Works::BuildHouses()
             const double z=level*floor;
             for(double x:{-12.45,-4.15,4.15,12.45})
             {
-                Wall(at(x,12.63,z),at(x,16.54,z),.278,3.116,interior);
+                const double front=PartitionX(x,s,z);
+                Wall(at(front,12.63,z),at(front,16.54,z),.278,3.116,interior);
                 Wall(at(x,19.12,z),at(x,22.92,z),.281,3.146,interior);
                 for(double k:{-.16,.16})
-                    main.Box(at(x+k,14.45,z+.64),{.046,3.73,1.278},Mix(interior,Wood,.56));
+                    main.Box(at(front+k,14.45,z+.64),{.046,3.73,1.278},Mix(interior,Wood,.56));
             }
             for(double x:{-16.62,-8.31,0.,8.31,16.62})
             {
@@ -149,6 +151,7 @@ void Works::BuildHouses()
             const double len=2.4+rng.Range(0.,1.8);
             main.Beam(top,top+Vec{.28*s,len*s,2.146},.13,.154,0x46382f);
         }
+        if(s<0.)westShell[1]=Mark();
         for(double k:{-1.,1.})
         {
             Rubble(at(k*8.38,11.49),2.32,1.25,53);
@@ -173,6 +176,7 @@ void Works::BuildHouses()
     Cable({-31.1,3.42,6.57},{5.18,3.42,5.666},1.04);
     Cable({5.18,3.42,5.666},{31.33,3.42,6.18},.71);
     // A laundry line suspended across the smoking court.
+    laundry[0]=Mark();
     for(int row=0;row<2;++row)
     {
         const Vec a={-14.41+row*1.6,-12.35,6.25};
@@ -189,6 +193,7 @@ void Works::BuildHouses()
             main.Quad(tail-h*.85,tail+h*.83,p+h,p-h,Tint(fabric,.87));
         }
     }
+    laundry[1]=Mark();
     Broken({-4.,-4.5,0},{-.6,-4.4,0},.62,1.43,.48,Brick);
     Rubble({-3.97,-4.7,0},2.1,.86,41);
     Barricade({16.,-1.5,0},-.23,4.83);

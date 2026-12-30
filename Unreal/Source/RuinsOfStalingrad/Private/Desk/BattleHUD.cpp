@@ -234,7 +234,7 @@ void FPrint::Combat()
     {
         const auto& post=team.wire;
         Type(FString(TEXT("[B]  "))+Deployment(post),l+231,bottom-43,17,post.jammed?Foe:Ally,Mono,0,233,aim,true);
-        Type(FString::Printf(TEXT("%d SUPPLY     [4] SMOKE    %s"),team.bank,team.mortarSpent?TEXT(""):TEXT("[5] MORTARS")),l+231,bottom-16,17,Silver,Mono,0,391,aim,true);
+        Type(FString::Printf(TEXT("%d SUPPLY     [4] SMOKE    %s"),team.bank,(team.mortarSpent||G.Owner.Site->House)?TEXT(""):TEXT("[5] MORTARS")),l+231,bottom-16,17,Silver,Mono,0,391,aim,true);
     }
     else
     {

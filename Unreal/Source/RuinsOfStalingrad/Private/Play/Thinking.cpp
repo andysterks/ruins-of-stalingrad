@@ -236,7 +236,7 @@ void Brain::Scan(int i,const Round& game,const Arena& field)
     }
     else if(memory<=0.)quarry=-1;
 }
-Input Brain::Decide(int i,const Round& game,const Arena& field)
+Input Brain::Decide(int i,const Round& game,const Arena& field,const Vec* rally)
 {
     const int team=Team(i);
     const auto& me=game.men[i];
@@ -292,8 +292,8 @@ Input Brain::Decide(int i,const Round& game,const Arena& field)
     }
     if(decision<=0.)
     {
-        auto chosen=Assignment(i,field,game,*this);
-        if((chosen-here).Sq()<Square(2.32) && task==0){task=1;chosen=Assignment(i,field,game,*this);}
+        auto chosen=rally?*rally:Assignment(i,field,game,*this);
+        if(!rally && (chosen-here).Sq()<Square(2.32) && task==0){task=1;chosen=Assignment(i,field,game,*this);}
         if(duck>0. && !carrying) chosen=cover;
         if(dodge>0.) chosen=shelter;
         const bool shifted=(chosen-goal).Sq()>Square(1.16);

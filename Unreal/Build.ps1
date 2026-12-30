@@ -61,6 +61,19 @@ function Test-RuinsPackage([string]$Game) {
         }
     }
 }
+function Test-HousePackage([string]$Game) {
+    $Verify = Join-Path $Output 'PackagedTest'
+    $Start = [datetime]::UtcNow
+    $Options = '-HouseLab -HouseFilm=14 -HouseSkip=15 -RenderOffscreen -d3d11 -unattended -nosound -windowed -ResX=960 -ResY=540 -ForceRes -NoVSync -UseFixedTimeStep -FPS=30 -UserDir="' + $Verify + '"'
+    $Process = Start-Process -FilePath $Game -WorkingDirectory (Split-Path -Parent $Game) -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru
+    $Log = Get-ChildItem -LiteralPath $Verify -Filter house-report.txt -File -Recurse | Where-Object LastWriteTimeUtc -ge $Start | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if (!$Log) {throw "Missing House 17 report, exit code $($Process.ExitCode)"}
+    $Report = Get-Content -LiteralPath $Log.FullName -Raw
+    Write-Output $Report
+    if ($Process.ExitCode -ne 0 -or $Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 13) {
+        throw 'House 17 playtest failed.'
+    }
+}
 if ($Task -eq 'Verify') {
     # Reuse the complete desktop suite for the installed copy as well.
     if ($VerifyGame) {
@@ -68,6 +81,7 @@ if ($Task -eq 'Verify') {
         if ((Split-Path -Leaf $Game) -ne 'RuinsOfStalingrad.exe') {throw 'Expected a packaged RuinsOfStalingrad.exe.'}
     }
     Test-RuinsPackage $Game
+    if (!$VerifyGame) {Test-HousePackage $Game}
     return
 }
 if (-not (Test-Path -LiteralPath $Editor)) { throw "Cannot find Unreal Engine $Editor. Set -Engine to the Engine folder." }
@@ -83,7 +97,7 @@ $Inputs = $Audio + @(Get-Item "$PSScriptRoot\Tools\Bake.py") + @(Get-ChildItem "
 $Latest = ($Inputs | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).LastWriteTimeUtc
 $Baked = @(Get-ChildItem "$PSScriptRoot\Content\Ruins\*.uasset" -ErrorAction SilentlyContinue)
 $Old = ($Baked | Sort-Object LastWriteTimeUtc | Select-Object -First 1).LastWriteTimeUtc
-if ($Task -in @('Assets','Package') -or $Baked.Count -lt ($Audio.Count+7) -or $Old -lt $Latest) {
+if ($Task -in @('Assets','Package') -or $Baked.Count -lt ($Audio.Count+8) -or $Old -lt $Latest) {
     & $Editor $Project -run=pythonscript "-script=$PSScriptRoot\Tools\Bake.py" -unattended -nop4 -nosplash -nullrhi -corelimit=4 -nosound -stdout
     Assert-ProcessOK 'Asset preparation'
 }
@@ -96,6 +110,7 @@ if ($Task -eq 'Package') {
     & "$Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Project" -platform=Win64 -clientconfig=Shipping -noP4 -unattended -skipbuildeditor '-AdditionalCookerOptions=-corelimit=4' -utf8output -build -cook -stage -pak -iostore -compressed -package "-applocaldirectory=$Engine\Binaries\ThirdParty\AppLocalDependencies" -nodebuginfo "-ubtargs=-NoUBA -MaxParallelActions=$Jobs"
     Assert-ProcessOK 'Packaging for Windows'
     Test-RuinsPackage (Join-Path $Stage 'RuinsOfStalingrad.exe')
+    Test-HousePackage (Join-Path $Stage 'RuinsOfStalingrad.exe')
     Install-RuinsPackage $Stage $Archive
     if (-not (Test-Path -LiteralPath $Game)) {throw "Missing $Game"}
     Write-Output "Ready at $Game"

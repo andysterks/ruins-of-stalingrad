@@ -24,7 +24,7 @@ if ($Descriptor.Modules[0].Name -ne 'RuinsOfStalingrad' -or $Config -notmatch '(
     throw 'Check the game identity and packaging settings.'
 }
 $Bake = Read-ProjectInput 'Unreal/Tools/Bake.py'
-$Scene = Read-ProjectInput "$Code/Site.cpp"
+$Scene = (Read-ProjectInput "$Code/Site.cpp") + (Read-ProjectInput "$Code/Desk/HouseSite.cpp")
 $Materials = [regex]::Matches($Scene, '/Game/Ruins/(M_\w+)\.')
 foreach ($Match in $Materials) {
     $Name=$Match.Groups[1].Value
@@ -34,6 +34,7 @@ foreach ($Match in [regex]::Matches($Bake, 'shader\("([\w.]+)"\)')) {
     $null = Read-ProjectInput ('Unreal/Tools/Shaders/' + $Match.Groups[1].Value)
 }
 $Walker = (Read-ProjectInput "$Code/Walker.cpp") + (Read-ProjectInput "$Code/Combat/Weapons.cpp")
+$Walker += Read-ProjectInput "$Code/Desk/HouseLoad.cpp"
 $Sounds = [regex]::Matches($Walker,'TEXT\("(S_\w+(?:%d)?)"\)')
 foreach ($Match in $Sounds) {
     $Pattern=$Match.Groups[1].Value

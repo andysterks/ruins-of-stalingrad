@@ -1,5 +1,6 @@
 #include "Desk/DispatchGame.h"
 #include "Desk/DispatchTest.h"
+#include "Desk/HouseSite.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -65,7 +66,14 @@ void FGame::Simulate(double dt)
         {
             Orders list{};
             list[Slot]=input;
-            Local->Advance(list);
+            if(auto* lab=Owner.Site->House.Get())
+            {
+                lab->Advance(*this);
+                if(!lab->Trial.live)
+                    for(int i=1;i<Players;++i)list[i].yaw=Local->state.men[i].yaw;
+                Local->Advance(list,&lab->Trial);
+            }
+            else Local->Advance(list);
             Picture->Intake(Local->state,input.serial);
             delivered.insert(delivered.end(),Local->events.begin(),Local->events.end());
             face();
@@ -73,11 +81,11 @@ void FGame::Simulate(double dt)
     }
     Picture->Show(dt,Elapsed*TickRate,Aim);
     Stage->MotionScale=Preferences.Effects*.0125;
-    Stage->Update(*Picture,delivered,dt,true);
+    Stage->Update(*Picture,delivered,dt,!Owner.Site->House || !Owner.Site->House->External);
     Owner.Eye=Stage->Eye;
     Owner.Look=Stage->Angle;
     FOV=Stage->FieldOfView;
-    if(Picture->authority.phase==Victory)Finish();
+    if(Picture->authority.phase==Victory && !Owner.Site->House)Finish();
 }
 void FGame::Frame(APlayerController& pc,float dt)
 {
@@ -86,6 +94,13 @@ void FGame::Frame(APlayerController& pc,float dt)
     Notice=Approach(Notice,0.,dt);
     HoldFire=Approach(HoldFire,0.,dt);
     if(auto* View=pc.GetWorld()->GetGameViewport())FocusOK=View->Viewport&&View->Viewport->HasFocus();
+    if(auto* lab=Owner.Site->House.Get())
+    {
+        if(lab->Cinematic())lab->Film(*this,dt,Owner.Eye,Owner.Look);
+        else lab->Play(*this,pc,dt);
+        LastFrame=FPlatformTime::Seconds();
+        return;
+    }
     const auto pending=Click;
     Click={};
     if(Survey)Survey->Advance();

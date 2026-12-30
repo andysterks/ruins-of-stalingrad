@@ -27,7 +27,7 @@ void FFieldScene::Display(const Round& state,double dt,bool seeHands)
             if(WasMoving&&!man.Moving)++Settled;
             man.PoseFromPins();
         }
-        bool self=i==Slot;
+        bool self=i==Slot && (!Site->House || seeHands);
 #if WITH_EDITOR
         if(RailFOV>0.f)self=false;
 #endif

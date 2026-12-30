@@ -53,6 +53,7 @@ private:
     void Instructions(bool playing);
     void Pause(bool exit);
     void MatchHud();
+    void House();
     void Combat();
     void Reticle();
     void Tracker();

@@ -109,10 +109,12 @@ struct Arena
     Paving floor;
     Streets walk;
     SightLines scene;
-    const District& Info() const {return Block(district);}
+    bool tramStarts=false;
+    const District& Info() const {return Block(district,tramStarts);}
     void Build(const Works& w,bool routes=true)
     {
         district=w.district;
+        tramStarts=w.collapseSite;
         floor.Build(w.solid,Info());
         if(routes) walk.Build(floor,Info());
         scene.Build(w.main);

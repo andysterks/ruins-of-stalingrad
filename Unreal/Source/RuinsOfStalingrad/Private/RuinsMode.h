@@ -18,7 +18,7 @@ struct FMovementStudy;
 namespace Volga { struct Mesh; }
 namespace Volga::Play { struct Arena; }
 namespace Arsenal { class FSurface; class FRange; }
-namespace Dispatch { class FGame; class FFieldScene; }
+namespace Dispatch { class FGame; class FFieldScene; struct FHouseSite; }
 
 UCLASS()
 class ARuinsMode : public AGameModeBase
@@ -38,6 +38,8 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     void ConstructSite(int32 District=0,bool Playing=false);
     TSharedPtr<Volga::Play::Arena> Land;
+    TSharedPtr<Dispatch::FHouseSite> House;
+    UProceduralMeshComponent* MakeSection(const Volga::Mesh& Geometry,UMaterialInterface* Surface,bool Shadows=true);
     TSharedPtr<FPreparedArena> Preparing;
     bool EnterDistrict();
     int32 DistrictId=0;
@@ -88,6 +90,7 @@ private:
     friend class Arsenal::FRange;
     friend class Dispatch::FGame;
     friend class Dispatch::FFieldScene;
+    friend struct Dispatch::FHouseSite;
     friend struct FSiteReview;
     friend struct FMovementStudy;
     void SetThirdPerson(bool enable);

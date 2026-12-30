@@ -29,6 +29,20 @@ struct Works
     std::vector<Fixture> lights;
     Random rng{4271942};
     int district=WorksBlock;
+    // Index ranges preserve which building owns the geometry, including
+    // weathering drawn later. They never include the street or the other flat.
+    struct Span { size_t main=0,solid=0,glow=0; };
+    Span Mark() const {return {main.indices.size(),solid.indices.size(),glow.indices.size()};}
+    std::array<Span,2> westShell{},westDressing{},laundry{};
+    bool collapseSite=false;
+    double PartitionX(double x,double side,double level) const
+    {
+        // The trial's two end doors must lead into rooms. In the original
+        // flat a partition starts right on the centre line of each doorway.
+        if(collapseSite && side<0. && level<1. && std::abs(x)>12.)
+            return x<0.?-14.47:14.47;
+        return x;
+    }
     void Mass(Vec p, Vec size, Color color, double yaw=0.)
     {
         main.Box(p,size,color,yaw);

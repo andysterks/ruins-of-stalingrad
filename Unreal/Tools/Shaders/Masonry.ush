@@ -1,0 +1,21 @@
+// Vertex red is thickness, green is a stable per-puff noise offset.
+// Smooth the silhouette against the torn edges, leaving hard debris legible.
+struct MasonryDust {
+    float hash(float2 p) {
+        float3 q=frac(float3(p.xyx)*float3(.1031,.103,.0973));
+        q+=dot(q,q.yzx+33.33);
+        return frac((q.x+q.y)*q.z);
+    }
+    float roll(float2 p) {
+        float2 a=floor(p),u=frac(p);
+        u=u*u*(3.-2.*u);
+        return lerp(lerp(hash(a),hash(a+float2(1.,0.)),u.x),
+                    lerp(hash(a+float2(0.,1.)),hash(a+float2(1.,1.)),u.x),u.y);
+    }
+};
+MasonryDust dust;
+float2 p=UV*2.-1.;
+float2 q=p*2.3+Paint.g*37.71;
+float cloud=.61*dust.roll(q)+.28*dust.roll(q*2.21)+.11*dust.roll(q*5.7);
+float density=1.-dot(p,p)+.87*(cloud-.52);
+return Fog*Paint.r*smoothstep(0.,1.15,density)*(.31+.81*cloud);

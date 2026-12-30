@@ -1,0 +1,291 @@
+#include "Desk/HouseSite.h"
+#include "Desk/DispatchGame.h"
+#include "Components/PointLightComponent.h"
+#include "ProceduralMeshComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "HAL/FileManager.h"
+#include "UnrealClient.h"
+#include "Misc/App.h"
+
+namespace Dispatch
+{
+using namespace Volga;
+using namespace Volga::Breakage;
+void FHouseSite::Init(AWorksSite& site,Works& works,UMaterialInterface* material)
+{
+    Site=&site;
+    Damp=material;
+    Shell=MakeShared<Structure>();
+    Shell->Split(works);
+    Block=MakeShared<Works>();
+    Block->district=Tenements;
+    Block->collapseSite=true;
+    Block->main=works.main;
+    Block->solid=works.solid;
+    for(int i=0;i<Amount;++i)
+    {
+        Wall[i]=site.MakeSection(Shell->part[i].main,Damp);
+        Bulbs[i]=site.MakeSection(Shell->part[i].glow,site.Hot,false);
+    }
+    Flash=NewObject<UPointLightComponent>(&site);
+    Flash->SetMobility(EComponentMobility::Movable);
+    Flash->SetLightColor(FLinearColor(1.f,.386f,.127f));
+    Flash->SetCastShadows(false);
+    Flash->SetIntensityUnits(ELightUnits::Candelas);
+    Flash->SetIntensity(0.f);
+    Flash->SetAttenuationRadius(2130.f);
+    Flash->SetSourceRadius(231.f);
+    Flash->RegisterComponent();
+    Plane.Init(site,DiveBomber(),site.Paint,1,true);
+    Pair.Init(site,TwinEngine(),site.Paint,1,true);
+    Prop.Init(site,Propeller(),site.Paint,2);
+    Bomb.Init(site,BombCasing(),site.Paint,2);
+    Bag.Init(site,ChargeBag(),site.Paint,1,true);
+    Mesh rubble;
+    rubble.Box({},{1.81,.978,.813},0x8e5242);
+    Bricks.Init(site,rubble,site.Paint,Amount*9,true);
+    Mesh cards;
+    for(int i=0;i<672;++i)
+        cards.Card({0.,-1.,-1.},{0.,1.,-1.},{0.,1.,1.},{0.,-1.,1.},0,0,North);
+    auto* mist=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Masonry.M_Masonry"));
+    AssetsReady=mist!=nullptr;
+    DustCloud=site.MakeSection(cards,mist?mist:site.Soot.Get(),false);
+    DustCloud->SetHiddenInGame(true);
+    Cards.SetNumZeroed(int(cards.vertices.size()));Tints.SetNumZeroed(Cards.Num());
+
+    for(int k=0;k<9;++k)
+    {
+        if(k>=3 && k!=8)continue;
+        Mesh m;
+        constexpr Color colors[]={0x814a36,0x9e7d63,0x373031,0x604f47,0x9b8a7a,0x464141,0xff8929,0xffdc62,0xf58022};
+        if(k<2)m.Box({},{1.,.552,.371},colors[k]);
+        else if(k==2)m.Box({},{1.,.121,.126},colors[k]);
+        else if(k==8)m.Beam({},North,.035,.035,colors[k]);
+
+        Particles[k].Init(site,m,k<3?site.Paint:k<6?site.Soot:site.Hot,448,k<3);
+    }
+    if(FApp::IsUnattended() && FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")))
+        FParse::Value(FCommandLine::Get(),TEXT("HouseFilm="),Take);
+    FParse::Value(FCommandLine::Get(),TEXT("HouseSkip="),Every);
+    FParse::Value(FCommandLine::Get(),TEXT("FPS="),Rate);
+    Every=FMath::Max(1,Every);
+    Rate=FMath::Clamp(Rate,24,120);
+    if(Take)
+    {
+        const bool reel=FParse::Param(FCommandLine::Get(),TEXT("HouseReel"));
+        const auto dir=reel?TEXT("HouseReel"):TEXT("HouseLab");
+        Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/dir/FString::Printf(TEXT("Take%d"),Take));
+        IFileManager::Get().MakeDirectory(*Folder,true);
+    }
+}
+void FHouseSite::Clear()
+{
+    for(auto& c:Chunks)c.Model->DestroyComponent();
+    Chunks.Reset();
+    Motes.Reset();
+    for(auto* p:{Pile,LastPile,EarlyPile})if(p)p->DestroyComponent();
+    Pile=LastPile=EarlyPile=nullptr;
+    for(auto* piece:Wall)if(piece)piece->SetHiddenInGame(false);
+    for(auto* light:Bulbs)if(light)light->SetHiddenInGame(false);
+    for(const auto& lamp:Lamps)lamp.Key->SetVisibility(true);
+    Flash->SetIntensity(0.f);
+    DustCloud->SetHiddenInGame(true);
+    const auto clear=[](Arsenal::FInstances& pool)
+    {
+        for(int i=0;i<pool.World.Num();++i)pool.Hide(i);
+        pool.Flush();
+    };
+    for(auto& pool:Particles)clear(pool);
+    for(auto* p:{&Plane,&Pair,&Prop,&Bomb,&Bag,&Bricks})clear(*p);
+    Shake=FVector::ZeroVector;
+    LastBrick=0;
+}
+void FHouseSite::Start(const Failure& hit)
+{
+    Fall=hit;
+    Random dice{4133u+Fall.end.seed};
+    for(auto& c:Chunks)c.Model->DestroyComponent();
+    Chunks.Reset();
+    for(auto& part:Shell->Fragments(hit))
+    {
+        auto* component=Site->MakeSection(part.skin,Damp);
+        component->SetHiddenInGame(true);
+        auto p=Unreal(part.pivot);
+        const double radius=(p-Unreal(hit.hit)).Size();
+        const double force=1.-Smooth(0.,9.,radius);
+        const bool ground=Level(part.owner)==Lower;
+        const FVector motion(dice.Range(-1.3,1.3)+force*(p.X-hit.hit.x)*.85,dice.Range(-.46,2.19)+force*3.39,
+            dice.Range(-1.1,.3)+force*2.61);
+        const FVector axis(dice.Range(-2.,2.),dice.Range(-1.7,1.6),dice.Range(-1.3,1.35));
+        Chunks.Add({component,part.owner,p,motion,axis,ground?.47:FMath::Clamp(.37*std::sqrt(p.Z),.49,1.33)});
+    }
+    if(LastPile)LastPile->DestroyComponent();
+    if(EarlyPile)EarlyPile->DestroyComponent();
+    LastPile=Pile;
+    EarlyPile=nullptr;
+    Pile=nullptr;
+    const auto frames=hit.Timeline();
+    FirstLanding=FinalLanding=0.;
+    for(const auto& frame:frames)
+    {
+        if(!(frame.ground.lost&hit.changed))continue;
+        if(!FirstLanding)FirstLanding=frame.tick*.02;
+        if(frame.ground.lost==hit.end.lost)FinalLanding=frame.tick*.02;
+        else if(!EarlyPile)
+        {
+            EarlyPile=Site->MakeSection(Debris(frame.ground).main,Damp);
+            if(EarlyPile)EarlyPile->SetHiddenInGame(true);
+        }
+    }
+    if(hit.changed)
+    {
+        Pile=Site->MakeSection(Debris(hit.end).main,Damp);
+        if(Pile)Pile->SetHiddenInGame(true);
+    }
+    else Swap(Pile,LastPile);
+    for(auto& pool:Particles)for(int j=0;j<pool.World.Num();++j)pool.Hide(j);
+    Motes.Reset();
+    int counts[9]{};
+    auto spawn=[&](int k,FVector p,FVector v,FVector s,double at,double time)
+    {
+        if((k<3 || k==8) && counts[k]>=Particles[k].World.Num())return;
+        Motes.Add({k,counts[k]++,p,v,s,at,time,dice.Range(-13.,13.)});
+    };
+    auto cloud=[&](FVector p,double delay,double amplitude,int count)
+    {
+        for(int k=0;k<count;++k)
+        {
+            const auto dir=Unreal(Direction(dice.Unit()*2.*Pi,dice.Range(-.34,1.14)));
+            const double r=dice.Range(.53,1.83)*amplitude;
+            auto start=p+dir*dice.Range(.01,1.23)*amplitude;
+            spawn(k%4==0?5:k%3?3:4,start,dir*dice.Range(1.4,7.9)*amplitude+FVector(0.,.91,.97),
+                FVector(r,r*dice.Range(.72,1.32),r*.91),delay+dice.Unit()*.275,dice.Range(1.92,4.14));
+        }
+    };
+    for(int i=0;i<Amount;++i)if(hit.changed&Bit(i))
+    {
+        const double t=hit.detaches[i]*.02;
+        const double h=Level(i)==Roof?7.97:Level(i)==Room?4.86:Level(i)==Lower?1.5:3.23;
+        const FVector p(Width*Bay(i),Face+.23,h);
+        cloud(p,t,.72,7);
+        if(t>.41)cloud(p-FVector(0.,0.,.88),t-.36,.28,5);
+        cloud(FVector(p.X,Face+1.06,.53),t+std::sqrt(h*.16),1.06,13);
+        for(int j=0;j<43;++j)
+        {
+            const auto dir=Unreal(Direction(dice.Range(-.1,Pi+.1),dice.Range(-.59,1.20)));
+            const double r=dice.Range(.074,.416);
+            const int k=j%9==0?2:j%2;
+            spawn(k,p+FVector(dice.Range(-1.94,1.94),dice.Range(-1.,.1),dice.Range(-1.,1.)),
+                dir*dice.Range(1.03,9.4),FVector(k==2?r*2.66:r),t+dice.Range(0.,.18),dice.Range(2.2,4.26));
+        }
+    }
+    for(int drop=0;drop<(hit.source==Source::Pair?2:1);++drop)
+    {
+        const double time=drop*Interval*.02;
+        const auto p=Unreal(drop?hit.second:hit.hit);
+        const double effect=hit.source==Source::Dive?1.:hit.source==Source::Pair?.61:.41;
+        cloud(p,time,effect*1.59,53);
+        for(int j=0;j<156;++j)
+        {
+            auto dir=Unreal(Direction(2.*Pi*dice.Unit(),dice.Range(-1.31,1.54)));
+            spawn(8,p,dir*effect*dice.Range(6.,28.),FVector(dice.Range(.128,.99)),time+dice.Unit()*.103,dice.Range(.21,.76));
+            if(j<31)spawn(j%3?6:7,p,dir*effect*dice.Range(5.,18.),FVector(dice.Range(.83,2.9)*effect),
+                time+dice.Unit()*.05,dice.Range(.179,.443));
+        }
+    }
+}
+void FHouseSite::Show(double t)
+{
+    Sortie(t);
+    const bool pair=Fall.source==Source::Pair;
+    const auto p=Unreal(pair && t>=Interval*.02?Fall.second:Fall.hit);
+    const double aTime=pair && t>=Interval*.02?t-Interval*.02:t;
+    const double shock=Smooth(-.015,.017,aTime)*(1.-Smooth(.024,.323,aTime));
+    const double force=pair?.512:Fall.source==Source::Dive?1.:.316;
+    Flash->SetWorldLocation((p+FVector(0.,.91,.48))*100.);
+    Flash->SetIntensity(float(23400.*shock*force));
+    Shake=FVector(std::sin(66.*t),std::cos(t*49.),std::sin(81.*t))*
+        (aTime<0.?0.:.116*std::exp(-3.5*aTime)+.034*std::exp(-.89*aTime))*force;
+    const auto gone=(Fall.end.lost&~Fall.changed)|Fall.At(int(std::floor(t*50.+.00001)));
+    for(int i=0;i<Amount;++i)
+    {
+        if(Wall[i])Wall[i]->SetHiddenInGame((gone&Bit(i))!=0);
+        if(Bulbs[i])Bulbs[i]->SetHiddenInGame((gone&Bit(i))!=0);
+    }
+    for(const auto& lamp:Lamps)lamp.Key->SetVisibility(!(gone&Bit(lamp.Value)));
+    if(Pile)Pile->SetHiddenInGame(Fall.changed && t<FinalLanding);
+    if(EarlyPile)EarlyPile->SetHiddenInGame(t<FirstLanding || t>=FinalLanding);
+    if(LastPile)LastPile->SetHiddenInGame(t>=FirstLanding);
+    for(auto& c:Chunks)
+    {
+        const double a=t-.02*Fall.detaches[c.Id];
+        const bool show=a>=0. && a<c.Life;
+        c.Model->SetHiddenInGame(!show);
+        if(!show)continue;
+        const auto q=FQuat(c.Spin.GetSafeNormal(),a*c.Spin.Size()*(.51+.71*a));
+        const auto scale=1.-Smooth(c.Life*.63,c.Life,a);
+        const auto move=c.Flight*a+FVector(0.,0.,-5.37*a*a);
+        c.Model->SetWorldTransform(FTransform(q,(c.Origin+move-q.RotateVector(c.Origin)*scale)*100.,FVector(scale)));
+    }
+    for(auto& m:Motes)
+    {
+        if(m.Type>=3 && m.Type<8)continue;
+        auto& set=Particles[m.Type];
+        const double a=t-m.Delay,w=a/m.Life;
+        if(w<0. || w>=1.){set.Hide(m.Index);continue;}
+        FVector loc,size=m.S;
+        auto spin=FRotator(m.Turn,m.Turn*33.,m.Turn*19.);
+
+        loc=m.P+m.V*a;
+        loc.Z-=5.51*a*a;
+        const double landing=(m.V.Z+std::sqrt(m.V.Z*m.V.Z+22.04*FMath::Max(.01,m.P.Z)))/11.02;
+        double elapsed=a;
+        if(a>landing)
+        {
+            const auto extra=a-landing;
+            elapsed=landing+.27*(1.-std::exp(-3.*extra));
+            loc=m.P+m.V*elapsed;
+            loc.Z=.041+m.S.X*.126+std::abs(std::sin(extra*9.1))*std::exp(-3.7*extra)*.74;
+        }
+        spin=FRotator(m.Turn*31.,128.,m.Turn*17.)*elapsed;
+        if(m.Type==8)spin=m.V.Rotation();
+        size*=1.-Smooth(.61,1.,w);
+        set.Set(m.Index,FTransform(spin,loc,size));
+    }
+    for(auto& part:Particles)part.Flush();
+    Clouds(t);
+}
+void FHouseSite::Clouds(double t)
+{
+    int n=0;
+    for(const auto& m:Motes)
+    {
+        if(m.Type<3||m.Type>=8)continue;
+        const double a=t-m.Delay,w=a/m.Life;
+        if(w<0. || w>=1. || n+4>Cards.Num())continue;
+        const bool fire=m.Type>5;
+        const double drag=fire?6.9:1.88;
+        FVector loc=m.P+m.V*((1.-std::exp(-drag*a))/drag)+FVector(-.69*a,.43*a,.437*a);
+        if(!fire)loc.Z=FMath::Max(.08,loc.Z);
+        auto axis=(Viewer-loc).GetSafeNormal();
+        const FVector right=FVector::CrossProduct(FVector::UpVector,axis).GetSafeNormal();
+        const FVector up=FVector::CrossProduct(axis,right);
+        const double roll=m.Turn*(1.+.058*a);
+        const double size=(fire?1.34:.97+1.23*std::sqrt(a))*Smooth(-.041,fire?.065:.37,a);
+        const auto x=(right*std::cos(roll)+up*std::sin(roll))*(m.S.X*size);
+        const auto y=(up*std::cos(roll)-right*std::sin(roll))*(m.S.Y*size);
+        const double opacity=(fire?.97:.513)*(1.-Smooth(fire?.25:.134,1.,w));
+        const double hue=fire?(m.Type==7?.991:.81):(m.Type==3?.289:m.Type==4?.514:.043);
+        const auto paint=FColor(uint8(255*opacity),uint8((m.Turn+13.)*9.79),uint8(255*hue));
+        for(int j=0;j<4;++j)
+        {
+            Cards[n]=(loc+x*((j==1||j==2)?1.:-1.)+y*(j<2?-1.:1.))*100.;
+            Tints[n++]=paint;
+        }
+    }
+    DustCloud->SetHiddenInGame(!n);
+    if(!n)return;
+    while(n<Cards.Num())Cards[n++]=FVector::ZeroVector;
+    DustCloud->UpdateMeshSection(0,Cards,{},{},Tints,{});
+}
+}

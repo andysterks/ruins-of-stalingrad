@@ -18,6 +18,10 @@ Press **F2** on the main menu to set an optional call sign of up to eight letter
 
 Use **V** to talk through your Windows default microphone in an online room. **F10** mutes both directions. The server relays audio to squadmates and has no voice archive. Keep room codes and personal details out of screenshots and public [issue reports](https://github.com/andysterks/ruins-of-stalingrad/issues). This playtest contains fictional wartime violence, blood and injury effects.
 
+### Local experiment
+
+[House 17 on Twin Houses](House17.md) is an offline destruction and area-control test on this branch. The normal shortcut and published downloads still open Dispatch.
+
 ## Dispatch
 
 Pick up the satchel by walking over it and take it back to your desk. Your location pulses to the other side about every four seconds while carrying it. First to three wins. If time expires after seven minutes, the squad with the most deliveries wins. A tie adds up to 90 seconds of sudden death. After dying you stay with your soldier for ten seconds. Reinforcements arrive three seconds later.

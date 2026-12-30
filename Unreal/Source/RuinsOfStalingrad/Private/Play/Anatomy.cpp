@@ -32,10 +32,11 @@ Skeleton Pose(const Man& p,int slot)
     const double crouch=low*.39;
     const double sway=std::sin(stride)*move;
     const double droop=.888-crouch+bounce-hit*.052;
-    const double waistZ=droop*(1.-flat)+(.187+.026*sway)*flat;
+    const double waistZ=droop*(1.-flat)+(.187+.026*sway)*flat+p.support.hip;
     m.pelvis=p.pos+Up*waistZ-f*(.039+.084*low+.376*flat+.051*rush)+r*(.044*tilt+.014*sway);
     const double lookUp=Smooth(-.11,.53,p.pitch)*p.aim*(1.-flat);
-    const double bend=.106+.296*low+.199*rush+.187*hit+1.346*flat+.33*clamber-lookUp*(.088+.111*low);
+    const double bend=.106+.296*low+.199*rush+.187*hit+1.346*flat+.33*clamber-lookUp*(.088+.111*low)
+        -std::atan2(p.support.head-p.support.hip,.702);
     const Vec up=Unit(f*std::sin(bend)+(Up+r*(tilt*.456))*std::cos(bend));
     // A right-handed stance leads with the left shoulder. The torso rotates
     // under the sights so the support arm can reach a long fore-end.
@@ -75,16 +76,17 @@ Skeleton Pose(const Man& p,int slot)
             f*((1.-move)*sign*.079-.056*low)+travel*reach+
             Up*(.092+.151*swing+.092*rush*swing);
         if(!p.grounded) foot+=f*(.244*sign)+Up*(.217+.11*sign);
-        const Vec crawl=m.hip[j]-f*(.762+.071*step*move)+r*(sign*(.171-.067*step*move))+Up*.014;
+        const Vec crawl=m.hip[j]-f*(.762+.071*step*move)+r*(sign*(.171-.067*step*move))
+            +Up*(.014+p.support.ankle[j]-p.support.hip);
         foot=MixPose(foot,crawl,flat);
         const auto delta=foot-m.hip[j];
         m.ankle[j]=m.hip[j]+Unit(delta)*std::min(.8745,delta.Length());
         const Vec pole=MixPose(f+sign*r*(.071+low*.27),r*(sign*.98)-Up*.245,flat);
         m.knee[j]=Bend(m.hip[j],m.ankle[j],pole,.445,.43);
-        m.knee[j].z=std::max(m.knee[j].z,p.pos.z+.094);
+        m.knee[j].z=std::max(m.knee[j].z,p.pos.z+.094+p.support.knee[j]);
         Vec toe=Unit(f+r*(sign*.166)-Up*(.211+.29*swing));
         m.toe[j]=m.ankle[j]+Unit(MixPose(toe,-Up*.85+r*(.263*sign)+f*.16,flat))*.157;
-        m.toe[j].z=std::max(m.toe[j].z,p.pos.z+.034);
+        m.toe[j].z=std::max(m.toe[j].z,p.pos.z+.034+p.support.ankle[j]);
         m.shoulder[j]=m.spine+m.right*(sign*.218);
         // Grip coordinates are relative to the receiver. Keep a palm under
         // the barrel or on the MP 40 magazine well, clear of the drum.

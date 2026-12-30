@@ -26,7 +26,9 @@ enum class ECue : int
 {
     Rifle1,Rifle2,Rifle3,Pistol,MachinePistol,Drum,LightMG,Pan,
     Launch,Blast,Metal,Strike,Brick,Thud,Ground,Clip,Bolt,Magazine,Pin,
-    Case,Phone,Radio,Whistle,UnderFire,Switch,Score,Count
+    Case,Phone,Radio,Whistle,UnderFire,Switch,Score,Count,
+    // Only loaded for the local destruction experiment.
+    Siren=Count,Engines,Rupture,Masonry,Cracking,HouseCount
 };
 struct FIncident
 {

@@ -85,6 +85,22 @@ def material(name, emission, unlit=False, sky=False):
         return (source.parent / "Shaders" / file_name).read_text(encoding="utf-8")
 
     vertex = expr(ue.MaterialExpressionVertexColor, -1150, -250)
+    if name == "M_Masonry":
+        mat.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
+        coords = expr(ue.MaterialExpressionTextureCoordinate, -1150, 160)
+        depth = expr(ue.MaterialExpressionDepthFade, -1110, 395,
+                     opacity_default=1., fade_distance_default=49.)
+        alpha = program("Rolling mortar dust", shader("Masonry.ush"), scalar=True,
+                        y=210, Paint=vertex, UV=coords, Fog=depth)
+        color = program("Brick dust or incandescent gas", """
+            float3 ash=lerp(float3(.035,.029,.026),float3(.298,.24,.201),Paint.b*1.6);
+            float3 ember=lerp(float3(2.31,.39,.052),float3(9.3,4.4,1.06),saturate((Paint.b-.80)*5.));
+            return (Paint.b>.78?ember:ash)*(.78+.28*UV.y);
+            """, y=-196, Paint=vertex, UV=coords)
+        output(alpha, mp.MP_OPACITY)
+        output(color, mp.MP_EMISSIVE_COLOR)
+        save(mat)
+        return
     if rain:
         coords = expr(ue.MaterialExpressionTextureCoordinate, -1150, 180)
         clock = expr(ue.MaterialExpressionTime, -1150, 390)
@@ -140,6 +156,7 @@ material("M_Matte", .052)
 material("M_Horizon", 1.42, unlit=True, sky=True)
 material("M_Glow", 5.2, unlit=True)
 material("M_Soot", .74, unlit=True)
+material("M_Masonry", 1., unlit=True)
 material("M_Workshop", .052)
 material("M_Water", 1., unlit=True)
 material("M_Rain", 1., unlit=True)
