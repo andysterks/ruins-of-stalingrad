@@ -1,0 +1,70 @@
+#pragma once
+#include "Play/Rules.h"
+
+namespace Volga::Play
+{
+using Orders=std::array<Input,Players>;
+using Formation=std::array<Man,Players>;
+struct Brain
+{
+    Input last;
+    int quarry=-1;
+    double scan=0.,reaction=0.,memory=0.,decision=0.,patience=0.,stuck=0.,burst=0.,rest=0.,duck=0.;
+    double shotNoise=0.,sweep=0.,think=0.,deploy=0.,dodge=0.,recent=0.,spare=0.,throwTime=0.;
+    double errX=0.,errY=0.;
+    Vec watch,seen,lead,goal,previous,cover,shelter,noise;
+    bool visible=false,ambushed=false;
+    int task=0,side=1;
+    Travel way;
+    size_t node=0;
+    Random dice{1u};
+    void Reset(uint32_t seed,int slot);
+    Input Decide(int slot,const Round& round,const Arena& scene);
+    void Hear(Vec point,int source,int slot,const Round& round,double reach);
+};
+class Match
+{
+public:
+    explicit Match(const Arena& scene);
+    const Arena& field;
+    Round state;
+    Events events;
+    int humans=0;
+    void Begin(uint32_t seed,int players,double intro=4.);
+    void Advance(const Orders& orders);
+    void Attendance(int mask);
+    const Brain& Thinking(int i) const {return crew[i];}
+private:
+    friend struct TestBed;
+    void Emit(Event e);
+    void Spawn(int i,bool initial);
+    void Drop(int i);
+    void Parcel();
+    void Results(int winner);
+    void Use(int i,const Input& cmd);
+    void Relay(int i);
+    void Mark(int i);
+    void SupportOrder(int i);
+    void Services();
+    void Bullets(int i,const Input& cmd);
+    void Throw(int i);
+    void Wound(int i,int from,int damage,int part,Vec where,Vec push,double force=0.,int exposed=0);
+    void Explode(int i,Vec place,bool shell);
+    void HarmRelay(int team,int i,int power,Vec at);
+    void Deny(int i,Refusal reason);
+    Vec DropToGround(Vec pos) const;
+    Random dice{73};
+    std::array<Brain,Players> crew;
+    std::array<Formation,14> history;
+    struct Contribution{int actor=-1;uint32_t tick=0;};
+    std::array<Contribution,Players> assist;
+    uint32_t seed=1;
+    int order=1,historyCount=0;
+    int lastTeam=-1;
+};
+bool CanRelay(const Round& game,int team,const Arena& map);
+bool RelayPad(const Arena& map,const Round& game,int team,Vec& spot);
+bool Protected(const Arena& map,Vec goal,double radius);
+double DeviceRange(Vec eye,Vec unit,Vec base);
+const char* Objective(const Round& state,int slot);
+}
