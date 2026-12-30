@@ -101,7 +101,7 @@ void FPrint::Tracker()
         const auto& p=state.men[j];
         if(j==G.Slot || !p.Alive() || j==state.carrier)continue;
         const double d=(p.pos-player.pos).Sq();
-        Destination(p.pos+Volga::Up*(p.height+.202),d<470.&&player.aim<.4?Upper(Names[j]):FString(),Ally,2,false,sight*.9f+.1f);
+        Destination(p.pos+Volga::Up*(p.height+.202),d<470.&&player.aim<.4?G.DisplayName(j).ToUpper():FString(),Ally,2,false,sight*.9f+.1f);
     }
     if(side.wire.Exists() && !player.aim && (player.pos-side.wire.pos).Sq()<269.)
         Destination(side.wire.pos+Volga::Up*1.38,side.wire.jammed?TEXT("JAMMED"):TEXT("RELAY"),side.wire.jammed?Foe:Ally,1,false,.71f);
@@ -112,7 +112,7 @@ void FPrint::Tracker()
         if(state.carrier<0)Destination(state.bag+Volga::Up*.935,TEXT("SATCHEL"),Brass,0,true,sight);
         else if(escort)
         {
-            if(state.carrier!=G.Slot) Destination(state.men[state.carrier].pos+Volga::Up*1.944,Upper(Names[state.carrier]),Brass,0,true,sight);
+            if(state.carrier!=G.Slot) Destination(state.men[state.carrier].pos+Volga::Up*1.944,G.DisplayName(state.carrier).ToUpper(),Brass,0,true,sight);
             Destination(map.Desk(team)+Volga::Up*1.73,TEXT("DESK"),Ally,1,state.carrier==G.Slot,sight);
         }
         else if(side.trace.duration>0.)
@@ -295,7 +295,7 @@ void FPrint::MatchHud()
     if(state.refresh>0.)objective=FString::Printf(TEXT("%s   /   %ds"),*Upper(state.Place()),FMath::CeilToInt32(state.refresh));
     else if(state.carrier<0)objective=state.loose>0.?TEXT("DROPPED"):Upper(state.Place());
     else if(state.carrier==G.Slot)objective=TEXT("SIGNAL TRANSMITTING");
-    else if(Team(state.carrier)==team)objective=Upper(Names[state.carrier]);
+    else if(Team(state.carrier)==team)objective=G.DisplayName(state.carrier).ToUpper();
     else objective=side.trace.duration>0.?TEXT("SIGNAL INTERCEPTED"):TEXT("LISTENING");
     Type(objective,left+44,72,17,Brass,Label,0,354,aim,true);
     if(G.Preferences.Guides && !me.aim)

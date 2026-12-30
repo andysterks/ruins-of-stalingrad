@@ -59,6 +59,15 @@ void FPrint::Brush(bool wide)
     Rect(l,Y+53,5,20,Brass);
     Type(TEXT("OCTOBER 1942     /     VOLGA FRONT"),l+18,Y+54,17,Ivory,Label);
     Type(TEXT("FIELD TEST    /    0.3.0"),r,Y+54,17,Ivory,Label,1.f,302,1.f,true);
+    if(G.Page==EPage::Front||G.Page==EPage::Join||G.Page==EPage::Host)
+    {
+        const float left=r-565.f,top=Y+38;
+        const bool over=Press(left,top,253,48,EAction::Name);
+        Rect(left,top,253,48,over?Bar:Base,.93f);
+        Edge(left,top,253,48,over?Brass:Border,1.f);
+        Type(TEXT("[F2]"),left+15,top+15,17,Brass,Mono);
+        Type(G.Preferences.Tag.IsEmpty()?TEXT("Set call sign"):G.Preferences.Tag,left+68,top+12,21,Ivory,Bold,0,176);
+    }
     Rect(l,Y+94,r-l,1,Ivory,.22f);
 }
 void FPrint::Front()
@@ -110,6 +119,23 @@ void FPrint::Intro(const FString& title,const FString& eyebrow,const FString& su
 }
 void FPrint::Dial()
 {
+    if(G.Page==EPage::Tag)
+    {
+        Intro(TEXT("Choose a call sign"),TEXT("DISPATCH    /    PRIVATE ROOM"),
+            TEXT("This is the name your friends see in your private matches."));
+        const float left=X+72,top=Y+315;
+        Rect(left,top,529,92,Base);
+        Edge(left,top,529,92,Brass,2.f);
+        Type(G.Draft,left+22,top+18,52,Ivory,Mono,0,480);
+        if(G.Draft.Len()<Volga::Play::Wire::TagLength&&std::fmod(G.Lifetime,1.)<.65)
+            Rect(left+24+G.Draft.Len()*31.3f,top+69,28,3,Brass);
+        Type(TEXT("Up to 8 letters or numbers. Leave blank to use the soldier's name."),left,top+115,22,Silver,Regular,0,716);
+        Type(TEXT("Saved on this PC and shared only in the room you join."),left,top+154,20,Fade);
+        Button(left,top+227,273,63,TEXT("Save   [Enter]"),EAction::SaveName,true);
+        Button(left+292,top+227,215,63,TEXT("Clear   [Del]"),EAction::ClearName);
+        Button(left,Y+769,195,53,TEXT("Cancel   [Esc]"),EAction::Back);
+        return;
+    }
     const bool joining=G.Page==EPage::Join;
     Intro(joining?TEXT("Join a private match"):TEXT("Connecting"),TEXT("DISPATCH    /    PRIVATE ROOM"),
         joining?TEXT("Enter the six-character code your host shares with you."):TEXT("Waiting for the match server."));
@@ -185,7 +211,7 @@ void FPrint::Unit()
             Type(UTF8_TO_TCHAR(Volga::Play::Weapons[i].name),a+54,b+30,18,Silver,Mono);
             const bool owns=privateRoom&&G.Online->Room.Host==i;
             const auto tag=chosen?TEXT("YOU"):owns?TEXT("HOST"):filled?TEXT("PLAYER"):TEXT("BOT");
-            Type(FString::Printf(TEXT("%s  /  %s"),UTF8_TO_TCHAR(Volga::Play::Names[i]),tag),a+352,b+20,17,
+            Type(FString::Printf(TEXT("%s  /  %s"),*G.DisplayName(i),tag),a+352,b+20,17,
                 chosen?Brass:filled?Ivory:Soft,Mono,1.f,144);
         }
     }

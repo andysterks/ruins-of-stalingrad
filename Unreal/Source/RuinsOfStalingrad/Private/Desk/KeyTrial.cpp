@@ -2,6 +2,8 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputKeyEventArgs.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
 
 // Drive the normal player controller starting at the title screen.
 // No hardware cursor, clipboard, network, microphone or settings changes.
@@ -29,6 +31,7 @@ void FDispatchTest::Keyboard()
     if(!G.OnRange())G.Keys(pc,1.f/60.f);
     if(Step<197)
     {
+        press(EKeys::F2,2);press(EKeys::D,5);press(EKeys::Seven,8);press(EKeys::Enter,13);
         press(EKeys::Three,17);
         press(EKeys::N,23);press(EKeys::Two,26);press(EKeys::K,29);
         press(EKeys::M,32);press(EKeys::H,35);press(EKeys::Seven,38);
@@ -44,6 +47,11 @@ void FDispatchTest::Keyboard()
         press(EKeys::Enter,152);
         switch(Step)
         {
+        case 11:Expect(G.Page==EPage::Tag&&G.Draft==TEXT("D7"),TEXT("F2 edits call sign"));Photo();break;
+        case 16:
+            Expect(G.Preferences.Tag==TEXT("D7")&&G.Page==EPage::Front,TEXT("Save call sign"));
+            Expect(pc.GetWorld()->GetGameViewport()->EngineShowFlags.Lighting,TEXT("Changing a call sign preserves lighting"));
+            break;
         case 42:Expect(G.Page==EPage::Join && G.Entry==TEXT("N2KMH7"),TEXT("Join handles letters and numbers"));Photo();break;
         case 50:Expect(G.Entry.IsEmpty(),TEXT("Clear room entry"));break;
         case 74:

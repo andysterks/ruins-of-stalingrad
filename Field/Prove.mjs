@@ -30,11 +30,11 @@ async function client() {
     socket.on('message', (msg, binary) => {
         assert(binary);
         switch (msg[0]) {
-        case 128: assert.equal(msg.length, 13); assert.equal(msg[1], 3); c.roster = msg; break;
+        case 128: assert.equal(msg.length, 61); assert.equal(msg[1], 4); c.roster = msg; break;
         case 129: c.reject.push(msg[1]); break;
         case 130: {
             const t = performance.now();
-            assert.equal(msg[1], 3);
+            assert.equal(msg[1], 4);
             assert.equal(msg[3], 3);
             assert(msg.length >= 570 && msg.length < 8192);
             if (c.last) {
@@ -70,26 +70,31 @@ try {
         await check(() => up, 'local worker', 13000);
     }
     const health = await (await fetch(target.replace(/^ws/, 'http').replace('/play', '/healthz'))).json();
-    assert.deepEqual(health, { ready: true, protocol: 3, districts: 5 });
+    assert.deepEqual(health, { ready: true, protocol: 4, districts: 5 });
     const [host, second, third, fourth, fifth, sixth, spare] = await Promise.all(Array.from({ length: 7 }, client));
-    spare.send(1, 2, 1, 1);
-    host.send(1, 3, 1, 0);
+    spare.send(1, 3, 1, 1);
+    host.send(1, 4, 1, 0, ...Buffer.from('NEVA'));
     await check(() => host.roster[5] === 1 && spare.reject.includes(1), 'host');
-    const code = host.roster.subarray(7);
+    const code = host.roster.subarray(7, 13);
+    const call = (person, i) => person.roster.toString('ascii', 13 + 8 * i, 21 + 8 * i).replaceAll('\0', '');
+    assert.equal(call(host, 0), 'NEVA');
     assert(/^[A-HJ-NP-Z2-9]{6}$/.test(code.toString()));
-    second.send(2, 3, 255, ...code);
+    second.send(2, 4, 255, ...code, ...Buffer.from('NEVA'));
     await check(() => second.roster[2] === 1, 'auto team assignment');
+    assert.equal(call(second, 1), 'NEVA2');
     second.send(5);
     second.send(3, 0);
     await check(() => second.reject.length === 2, 'control validation');
     assert.equal(second.reject[0], 5); assert.equal(second.reject[1], 4);
     second.send(3, 4);
     await check(() => second.roster[2] === 4, 'change side');
+    assert.equal(call(second, 4), 'NEVA2');
+    assert.equal(call(second, 1), '');
     host.send(4, 3);
-    for (const [i, seat] of [[third, 1], [fourth, 2], [fifth, 3], [sixth, 5]]) i.send(2, 3, seat, ...code);
+    for (const [i, seat] of [[third, 1], [fourth, 2], [fifth, 3], [sixth, 5]]) i.send(2, 4, seat, ...code);
     const squad = [host, third, fourth, fifth, second, sixth];
     await check(() => squad.every((p, i) => p.roster[4] === 3 && p.roster[2] === i && p.roster[5] === 63), 'six seats');
-    spare.send(2, 3, 255, ...code);
+    spare.send(2, 4, 255, ...code);
     await check(() => spare.reject.includes(3), 'full');
     host.send(5);
     await check(() => squad.every(p => p.frames && p.roster[6] === 1), 'authoritative frames');
@@ -126,15 +131,16 @@ try {
     host.socket.terminate();
     await check(() => squad.slice(1).every(p => p.roster[3] === 1 && p.roster[5] === 62), 'owner transfer');
     await after(700);
-    spare.send(2, 3, 0, ...code);
+    spare.send(2, 4, 0, ...code);
     await check(() => spare.frames > 1 && spare.roster[5] === 63, 'take over bot');
     assert.equal(spare.last.readUInt32LE(25), 0);
+    assert.equal(call(spare, 0), '');
     spare.send(8, 1, 0, 0, 0, ...Buffer.alloc(14));
     await check(() => spare.last.readUInt32LE(25) === 1, 'new input serial');
     for (const player of squad.slice(1)) player.close();
     await check(() => spare.roster[5] === 1 && spare.roster[3] === 0, 'bot fill');
     spare.send(7);
-    spare.send(2, 3, 1, ...code);
+    spare.send(2, 4, 1, ...code);
     await check(() => spare.reject.includes(2), 'cleanup');
     console.log('PASS seats, launch, controls, radio isolation, authority transfer, fresh input, mid-round reconnect, room cleanup');
 } finally {

@@ -7,12 +7,11 @@ namespace Dispatch
 using namespace Volga;
 using namespace Volga::Play;
 using namespace Arsenal;
-namespace
+FString FFeedback::Person(int i,int local) const
 {
-FString Person(int i,int local)
-{
-    return i==local?TEXT("YOU"):FString(UTF8_TO_TCHAR(Names[i])).ToUpper();
-}
+    if(i<0||i>=Players)return TEXT("FIELD");
+    if(i==local)return TEXT("YOU");
+    return Tags[i].IsEmpty()?FString(UTF8_TO_TCHAR(Names[i])).ToUpper():Tags[i];
 }
 void FFeedback::Hint(const FString& msg,double duration){Notice=msg;Alert=duration;}
 void FFeedback::Brief(const FString& head,const FString& sub,double duration)
@@ -27,7 +26,7 @@ void FFeedback::Decay(double dt)
 void FFeedback::Log(const Event& e,const Round& state,int slot)
 {
     const int a=e.from,b=e.to;
-    if(a<0||b<0||b>=Players)return;
+    if(a<0||a>=Players||b<0||b>=Players)return;
     for(int i=3;i>0;--i)Feed[i]=Feed[i-1];
     auto& log=Feed[0];
     log.Who=Person(a,slot);
@@ -148,7 +147,7 @@ void FFieldScene::Action(const Event& e,const Round& state)
         if(j==team)
         {
             News.Marker=e.detail;
-            if(!me)News.Hint(Person(i,Slot)+(e.detail?TEXT(" spotted movement"):TEXT(" marked a position")),1.2);
+            if(!me)News.Hint(News.Person(i,Slot)+(e.detail?TEXT(" spotted movement"):TEXT(" marked a position")),1.2);
             Sound(ECue::Radio,.256f,1.43f);
         }
         break;
@@ -157,7 +156,7 @@ void FFieldScene::Action(const Event& e,const Round& state)
         {
             News.Brief(me?TEXT("YOU HAVE THE DISPATCH"):TEXT("ESCORT THE COURIER"),
                 me?TEXT("Take it to your filing desk. Your signal pulses every four seconds."):
-                Person(i,Slot)+TEXT(" has the satchel. Cover the return route."));
+                News.Person(i,Slot)+TEXT(" has the satchel. Cover the return route."));
             Sound(ECue::Case,.59f);
         }
         else
@@ -168,7 +167,7 @@ void FFieldScene::Action(const Event& e,const Round& state)
         break;
     case Kind::Filed:
         News.Brief(friendSide?TEXT("DISPATCH DELIVERED"):TEXT("ENEMY DELIVERED"),FString::Printf(TEXT("%d   /   %d       %s"),
-            state.teams[team].score,state.teams[1-team].score,*Person(i,Slot)),3.25);
+            state.teams[team].score,state.teams[1-team].score,*News.Person(i,Slot)),3.25);
         Sound(friendSide?ECue::Score:ECue::Radio,.497f,friendSide?1.f:.79f);break;
     case Kind::Drop:
         News.Brief(TEXT("COURIER DOWN"),TEXT("Recover the dropped satchel."),1.87);

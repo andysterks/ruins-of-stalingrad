@@ -3,7 +3,8 @@
 
 namespace Volga::Play::Wire
 {
-constexpr int Version=3, Invite=6, MaxFrame=8192, InputSize=19;
+constexpr int Version=4, Invite=6, TagLength=8, MaxFrame=8192, InputSize=19;
+inline bool TagLetter(int c) {return (c>='A'&&c<='Z')||(c>='0'&&c<='9');}
 enum Op : uint8_t
 {
     Host=1,Join=2,Seat=3,DistrictVote=4,Launch=5,Reform=6,Leave=7,Move=8,Voice=9,Ping=10,

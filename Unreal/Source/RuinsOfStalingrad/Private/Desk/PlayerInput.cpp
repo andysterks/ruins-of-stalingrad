@@ -23,6 +23,11 @@ int ReadNumber(const TCHAR* key,int value,int lo,int hi)
 void FSettings::Read()
 {
     if(FApp::IsUnattended())return;
+    FString input;
+    GConfig->GetString(Section,TEXT("CallSign"),input,GGameUserSettingsIni);
+    Tag.Reset();
+    for(TCHAR c:input.ToUpper())
+        if(Wire::TagLetter(c)&&Tag.Len()<Wire::TagLength)Tag.AppendChar(c);
     Volume=ReadNumber(TEXT("EffectsLevel"),Volume,0,100);
     Mouse=ReadNumber(TEXT("Sensitivity"),Mouse,25,300);
     Voice=ReadNumber(TEXT("VoiceLevel"),Voice,0,150);
@@ -57,6 +62,7 @@ void FSettings::Apply(ARuinsWalker& owner,bool write)
     for(const auto& pair:{TPair<const TCHAR*,int>{TEXT("EffectsLevel"),Volume},{TEXT("VoiceLevel"),Voice},{TEXT("Sensitivity"),Mouse},
         {TEXT("Aiming"),Aim},{TEXT("Motion"),Effects},{TEXT("Limit"),Limit},{TEXT("Graphics"),Quality}})
         GConfig->SetInt(Section,pair.Key,pair.Value,GGameUserSettingsIni);
+    GConfig->SetString(Section,TEXT("CallSign"),*Tag,GGameUserSettingsIni);
     GConfig->SetBool(Section,TEXT("Mute"),Muted,GGameUserSettingsIni);
     GConfig->SetBool(Section,TEXT("Stats"),Stats,GGameUserSettingsIni);
     GConfig->SetBool(Section,TEXT("Sync"),Sync,GGameUserSettingsIni);
@@ -78,7 +84,10 @@ void FGame::Settings(EAction which,int delta)
     case A::Stats:p.Stats=!p.Stats;break;
     case A::Sync:p.Sync=!p.Sync;break;
     case A::Captions:p.Guides=!p.Guides;break;
-    case A::Defaults:p={};break;
+    case A::Defaults:
+    {
+        const auto keep=p.Tag;p={};p.Tag=keep;break;
+    }
     case A::Window:
         if(!FApp::IsUnattended())if(auto* cfg=UGameUserSettings::GetGameUserSettings())
         {
@@ -108,7 +117,22 @@ void FGame::Settings(EAction which,int delta)
 void FGame::Enlist(APlayerController& pc)
 {
     const auto tap=[&](const FKey& k){return pc.WasInputKeyJustPressed(k);};
-    if(Page==EPage::Join)
+    if(tap(EKeys::F2) && (Page==EPage::Join||Page==EPage::Host||Page==EPage::Front))
+    {
+        Act(EAction::Name);return;
+    }
+    if(Page==EPage::Tag)
+    {
+        if(tap(EKeys::BackSpace)&&!Draft.IsEmpty())Draft.LeftChopInline(1);
+        if(tap(EKeys::Delete))Draft.Reset();
+        const FKey row[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
+        const FKey pad[]={EKeys::NumPadZero,EKeys::NumPadOne,EKeys::NumPadTwo,EKeys::NumPadThree,EKeys::NumPadFour,EKeys::NumPadFive,EKeys::NumPadSix,EKeys::NumPadSeven,EKeys::NumPadEight,EKeys::NumPadNine};
+        for(int j=0;j<10;++j)
+            if(Draft.Len()<Wire::TagLength && (tap(row[j])||tap(pad[j])))Draft.AppendChar(TCHAR('0'+j));
+        for(TCHAR c='A';c<='Z'&&Draft.Len()<Wire::TagLength;++c)
+            if(tap(FKey(*FString::Chr(c))))Draft.AppendChar(c);
+    }
+    else if(Page==EPage::Join)
     {
         if(tap(EKeys::BackSpace))
         {

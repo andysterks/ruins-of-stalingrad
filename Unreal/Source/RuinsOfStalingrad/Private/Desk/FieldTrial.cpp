@@ -52,6 +52,7 @@ void FDispatchTest::Network()
         {
             Expect(false,TEXT("Missing launcher for the peer test"));Finish();return;
         }
+        G.Preferences.Tag=FString::Printf(TEXT("DELTA%d"),Peer+1);
         if(!Peer){G.Act(A::Private);G.Act(A::Seat,0);G.Act(A::Start);phase(Connecting);}
     }
     auto* shared=static_cast<uint8*>(Bench->GetAddress());
@@ -92,6 +93,10 @@ void FDispatchTest::Network()
         else if(room.Map==Index)
         {
             Expect(room.Map==Index,TEXT("All peers see the selected district"));
+            bool tags=G.DisplayName(room.Own)==G.Preferences.Tag;
+            for(int slot=0;slot<Players;++slot)
+                if(room.Human(slot)!=room.Names[slot].StartsWith(TEXT("DELTA")))tags=false;
+            Expect(tags,TEXT("Call signs stay with the correct human seats"));
             phase(Launching);
         }
     }

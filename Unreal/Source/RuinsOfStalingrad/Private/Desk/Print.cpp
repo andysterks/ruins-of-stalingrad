@@ -156,7 +156,7 @@ void FPrint::Render()
     {
     case EPage::Front:Front();break;
     case EPage::Solo:case EPage::Host:case EPage::Room:Unit();break;
-    case EPage::Join:case EPage::Wait:Dial();break;
+    case EPage::Tag:case EPage::Join:case EPage::Wait:Dial();break;
     case EPage::Options:Preferences();break;
     case EPage::Orders:Instructions(false);break;
     case EPage::Break:case EPage::Exit:Pause(G.Page==EPage::Exit);break;

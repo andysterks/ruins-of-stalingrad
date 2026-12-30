@@ -38,6 +38,8 @@ struct FIncident
 struct FFeedback
 {
     FIncident Feed[4];
+    FString Tags[Volga::Play::Players];
+    FString Person(int Index,int Local) const;
     FString Signal,Detail,Notice,Downed,Extra;
     double Alert=0.,Banner=0.,Hit=0.,Flinch=0.,Red=0.,Pressure=0.,HurtAngle=0.;
     int Marker=-1;

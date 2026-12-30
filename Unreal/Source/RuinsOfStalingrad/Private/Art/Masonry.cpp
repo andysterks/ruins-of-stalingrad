@@ -1,4 +1,5 @@
 #include "Art/Works.h"
+#include "Art/Weathering.h"
 
 namespace Volga
 {
@@ -24,6 +25,7 @@ void Works::Build(int id)
     }
     for(int i=0;i<2;++i) Shelter(i);
     BuildSky();
+    Weathering(*this).Dress();
 }
 
 const char* Zone(Vec eye)

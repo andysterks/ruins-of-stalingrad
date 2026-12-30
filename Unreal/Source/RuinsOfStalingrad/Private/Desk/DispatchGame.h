@@ -8,12 +8,12 @@ class UFont;
 
 namespace Dispatch
 {
-enum class EPage { Front, Solo, Host, Join, Wait, Room, Playing, Options, Orders, Finished, Range, Break, Exit };
+enum class EPage { Front, Solo, Host, Join, Wait, Room, Playing, Options, Orders, Finished, Range, Break, Exit, Tag };
 enum class EAction
 {
     None, Solo, Private, Join, Range, Options, Orders, Quit, Yes, Back, Confirm, Paste, Copy,
     Map, Seat, Start, Return, Continue, Rematch, Mute, Volume, VoiceLevel, Sensitivity, Zoom,
-    Effects, Window, Stats, Sync, Captions, CodeClear, MapPrev, MapNext, Quality, Cap, Defaults
+    Effects, Window, Stats, Sync, Captions, CodeClear, MapPrev, MapNext, Quality, Cap, Defaults, Name, SaveName, ClearName
 };
 struct FSelection
 {
@@ -22,6 +22,7 @@ struct FSelection
 };
 struct FSettings
 {
+    FString Tag;
     int Volume=84,Voice=100,Mouse=95,Aim=63,Effects=80,Quality=2,Limit=144;
     bool Muted=false,Stats=false,Sync=false,Guides=true;
     void Read();
@@ -44,7 +45,9 @@ public:
     TSharedPtr<Volga::Play::Match> Local;
     TSharedPtr<Volga::Play::Observer> Picture;
     TSharedPtr<FDispatchTest> Survey;
-    FString Entry,Note;
+    FString Entry,Note,Draft;
+    FString DisplayName(int Index) const;
+    uint32 SeenRoster=0;
     double Lifetime=0.,Elapsed=0.,Notice=0.,PageTime=0.,LastFrame=0.,ElapsedMatch=0.;
     int Map=0,Slot=1,Choice=0;
     float FOV=82.f;

@@ -117,7 +117,7 @@ void FPrint::Map()
             Stroke(a.X,a.Y,b.X,b.Y,Ink,8);
             Stroke(a.X,a.Y,b.X,b.Y,i==G.Slot?Ivory:Ally,4);
         }
-        if(state.carrier!=i)label(pos,i==G.Slot?TEXT("YOU"):Word(Names[i]),i==G.Slot?Ivory:Ally);
+        if(state.carrier!=i)label(pos,i==G.Slot?TEXT("YOU"):G.DisplayName(i).ToUpper(),i==G.Slot?Ivory:Ally);
     }
     const bool enemy=state.carrier>=0&&Team(state.carrier)!=team;
     if(!enemy||side.trace.duration>0.)
@@ -192,7 +192,7 @@ void FPrint::Roster(bool end)
             const float row=y+42+j*47;
             if(G.Slot==i)Rect(l+42,row,w-84,44,Brass,.067f);
             Emblem(l+71,row+22,j,tint);
-            Type(Word(Names[i]),l+113,row+11,21,ink,Bold);
+            Type(G.DisplayName(i).ToUpper(),l+113,row+11,21,ink,Bold);
             Type(G.Slot==i?TEXT("YOU"):G.Human(i)?TEXT("PLAYER"):TEXT("BOT"),l+274,row+13,17,ink==Brass?ink:Soft,Label);
             Type(Word(Roles[j]),l+410,row+12,18,Silver,Mono);
             for(int n=0;n<4;++n)Type(FString::FromInt(numbers[n]),l+dx[n],row+10,22,numbers[n]&&n==0?Brass:ink,Mono,.5);

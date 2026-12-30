@@ -45,8 +45,8 @@ struct Count
 }
 int Simulate(const std::string& test,const std::string& root)
 {
-    if(test!="spar" && test!="skirmish" && test!="season" && test!="validation")return 2;
-    const int reps=test=="spar"?1:test=="skirmish"?6:test=="season"?40:120;
+    if(test!="spar" && test!="skirmish" && test!="season" && test!="validation" && test!="replicate")return 2;
+    const int reps=test=="spar"?1:test=="skirmish"?6:test=="season"?40:test=="replicate"?250:120;
     using Clock=std::chrono::steady_clock;
     std::vector<double> cpu;
     const auto start=Clock::now();
@@ -63,7 +63,8 @@ int Simulate(const std::string& test,const std::string& root)
         Count city;
         for(int j=0;j<reps;++j)
         {
-            const uint32_t seed=test=="validation"?35718317u+uint32_t(j)*165757u:2917148u+uint32_t(j)*7919u;
+            const uint32_t seed=test=="replicate"?71115487u+uint32_t(j+district*reps)*67433u:
+                test=="validation"?35718317u+uint32_t(j)*165757u:2917148u+uint32_t(j)*7919u;
             match.Begin(seed,0,0.);
             const Round& state=match.state;
             const int first=state.parcel;

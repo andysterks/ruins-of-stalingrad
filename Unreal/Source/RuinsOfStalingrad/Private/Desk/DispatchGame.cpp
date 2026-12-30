@@ -132,7 +132,18 @@ void FGame::Connect(bool hosting)
     Previous=Page;
     Panel(EPage::Wait);
     Notice=0.;
-    Online->Call(Map,Slot,hosting?FString():Entry);
+    Online->Call(Map,Slot,hosting?FString():Entry,Preferences.Tag);
+}
+FString FGame::DisplayName(int index) const
+{
+    if(index<0||index>=Players)return {};
+    if(Online&&Online->Ready())
+    {
+        const auto& tag=Online->Room.Names[index];
+        if(!tag.IsEmpty())return tag;
+    }
+    if(Page==EPage::Host&&index==Slot&&!Preferences.Tag.IsEmpty())return Preferences.Tag;
+    return UTF8_TO_TCHAR(Names[index]);
 }
 void FGame::CopyCode()
 {
@@ -168,6 +179,7 @@ void FGame::BeginRound(uint32 seed)
     Picture=MakeShared<Observer>(*Owner.Site->Land,Slot,Online.IsValid());
     Stage=MakeShared<FFieldScene>();
     Stage->Init(Owner,Slot);
+    SeenRoster=0;
     Elapsed=ElapsedMatch=0.;
     if(!Online)
     {
@@ -222,6 +234,11 @@ void FGame::Cables(APlayerController& PC)
         Map=room.Map;
         BeginRound();
     }
+    if(Stage && SeenRoster!=Online->RosterId)
+    {
+        SeenRoster=Online->RosterId;
+        for(int i=0;i<Players;++i)Stage->News.Tags[i]=room.Names[i];
+    }
     const bool speaking=FocusOK && !FApp::IsUnattended() && PC.IsInputKeyDown(EKeys::V) &&
         !PC.IsInputKeyDown(EKeys::LeftControl) && !PC.IsInputKeyDown(EKeys::RightControl);
     Radio.Tick(&Owner,*Online,speaking);
@@ -238,6 +255,7 @@ void FGame::Act(EAction action,int value)
             constexpr A choices[]={A::Solo,A::Private,A::Join,A::Range,A::Orders,A::Options,A::Quit};
             Act(choices[Choice]);return;
         }
+        if(page==EPage::Tag)action=A::SaveName;
         if(page==EPage::Break)action=A::Continue;
         if(page==EPage::Exit)action=A::Yes;
         if(page==EPage::Finished)action=A::Rematch;
@@ -246,6 +264,15 @@ void FGame::Act(EAction action,int value)
     }
     switch(action)
     {
+    case A::Name:
+        if(page!=EPage::Host&&page!=EPage::Join&&page!=EPage::Front)return;
+        Previous=page;Draft=Preferences.Tag;Notice=0.;Panel(EPage::Tag);break;
+    case A::SaveName:
+        if(page!=EPage::Tag)return;
+        Preferences.Tag=Draft;
+        Preferences.Apply(Owner,true);
+        Panel(Previous);break;
+    case A::ClearName:Draft.Reset();break;
     case A::Solo:Panel(EPage::Solo);break;
     case A::Private:Panel(EPage::Host);break;
     case A::Join:Panel(EPage::Join);Notice=0.;break;
@@ -276,7 +303,7 @@ void FGame::Act(EAction action,int value)
             Panel(EPage::Break);
         }
         else if(page==EPage::Break)Panel(EPage::Playing);
-        else if(page==EPage::Options||page==EPage::Orders||page==EPage::Exit)Panel(Previous);
+        else if(page==EPage::Options||page==EPage::Orders||page==EPage::Tag||page==EPage::Exit)Panel(Previous);
         else Front();
         Notice=0.;
         break;

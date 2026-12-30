@@ -14,7 +14,7 @@ struct FSoundByte
 struct FSeats
 {
     int Own=0,Host=0,Map=0,Humans=0,Status=0;
-    FString Code;
+    FString Code,Names[Volga::Play::Players];
     bool Member() const { return !Code.IsEmpty(); }
     bool Owns() const { return Own==Host; }
     bool Human(int Slot) const {return (Humans&(1<<Slot))!=0;}
@@ -23,7 +23,7 @@ class FFieldLink : public TSharedFromThis<FFieldLink>
 {
 public:
     ~FFieldLink();
-    void Call(int Map,int Seat,const FString& Invite);
+    void Call(int Map,int Seat,const FString& Invite,const FString& Tag);
     void Drop();
     void Maintain();
     void Send(const Volga::Play::Input& Command);
@@ -36,6 +36,7 @@ public:
     TArray<Volga::Play::Wire::Message> Inbox;
     TArray<FSoundByte> Speech;
     double PingMs=0.,JitterMs=0.,ReceivedRate=0.,SentRate=0.;
+    uint32 RosterId=0;
     int Count=0,Lost=0,RadioPackets=0;
 private:
     TSharedPtr<IWebSocket> Socket;

@@ -44,7 +44,7 @@ void FFieldLink::Problem(const FString& Text)
 {
     if(Fault.IsEmpty()) Fault=Text;
 }
-void FFieldLink::Call(int Map,int Seat,const FString& Invite)
+void FFieldLink::Call(int Map,int Seat,const FString& Invite,const FString& Tag)
 {
     Drop();
     Fault.Reset();Tip.Reset();
@@ -53,7 +53,7 @@ void FFieldLink::Call(int Map,int Seat,const FString& Invite)
     Socket=FWebSocketsModule::Get().CreateWebSocket(TEXT("wss://tanks.sterkowitz.com/ruins/play"));
     Socket->SetTextMessageMemoryLimit(1024);
     TWeakPtr<FFieldLink> Weak=AsShared();
-    Socket->OnConnected().AddLambda([Weak,Map,Seat,Invite]()
+    Socket->OnConnected().AddLambda([Weak,Map,Seat,Invite,Tag]()
     {
         auto Self=Weak.Pin();
         if(!Self)return;
@@ -67,6 +67,7 @@ void FFieldLink::Call(int Map,int Seat,const FString& Invite)
             Out.U8(Wire::Join);Out.U8(Wire::Version);Out.U8(255);
             for(TCHAR C:Invite) Out.U8(int(C));
         }
+        for(TCHAR C:Tag)Out.U8(int(C));
         Self->Post(Out.data.data(),int(Out.data.size()));
     });
     Socket->OnConnectionError().AddLambda([Weak](const FString&)
@@ -168,10 +169,22 @@ void FFieldLink::Parse(std::span<const uint8> Data)
             if(!FChar::IsAlnum(Letter))return Problem(TEXT("Invalid room code from server."));
             New.Code.AppendChar(Letter);
         }
+        for(auto& Name:New.Names)
+        {
+            bool end=false;
+            for(int j=0;j<Wire::TagLength;++j)
+            {
+                const int ch=In.U8();
+                if(!ch){end=true;continue;}
+                if(end||!Wire::TagLetter(ch))return Problem(TEXT("Invalid call sign."));
+                Name.AppendChar(TCHAR(ch));
+            }
+        }
         if(!In.End() || New.Own>=Players || New.Host>=Players || New.Map>=DistrictCount ||
             New.Status>2 || New.Humans>=64 || !New.Human(New.Own) || !New.Human(New.Host))break;
         if(!New.Status) {Inbox.Reset();LastFrame=0.;}
         Room=MoveTemp(New);
+        ++RosterId;
         return;
     }
     case Wire::Frame:

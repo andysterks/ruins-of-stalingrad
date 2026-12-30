@@ -143,7 +143,7 @@ void FPrint::Voice()
     if(G.Radio.Talking)line(TEXT("TRANSMITTING"),Ally,true,FMath::Clamp(.42f+G.Radio.Level,.42f,1.48f));
     for(int i=0;i<Volga::Play::Players;++i)
     {
-        if(!muted&&G.Radio.Speaking(i))line(FString(UTF8_TO_TCHAR(Volga::Play::Names[i])).ToUpper(),Ally,true,1.f);
+        if(!muted&&G.Radio.Speaking(i))line(G.DisplayName(i).ToUpper(),Ally,true,1.f);
     }
 }
 void FPrint::Notice()

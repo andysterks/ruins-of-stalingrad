@@ -133,19 +133,73 @@ void Works::BuildSky()
         const Vec p=city.Center()+Direction(yaw)*r;
         if(river && p.x>22.) continue;
         const double dx=clouds.Range(12.,24.),dy=clouds.Range(12.,25.);
-        const double h=clouds.Range(8.,20.);
-        const Color c=Mix(0x5a4d4e,0x9e6650,clouds.Unit());
-        distant.Box(p+Up*(h*.5),{dx,dy,h},c);
-        const bool trimmed=clouds.Unit()>.4;
-        for(int j=0;j<6;++j)
+        const bool mill=i%5==3;
+        const double level=mill?4.92:3.08;
+        const int floors=int(clouds.Range(mill?2.:3.,mill?3.8:7.6));
+        const double h=level*floors+.26;
+        const Color c=Mix(mill?0x463f42:0x624d45,i%4==1?0xb0a08a:0x994c3e,clouds.Unit());
+        distant.Box(p+Up*(h*.5-.15),{dx,dy,h+.3},c);
+        // Darkened window reveals on the two faces seen from this block. Flat
+        // cards keep both sides of the skyline cheaper than boxed panes.
+        for(int face=0;face<2;++face)
         {
-            const double offset=dy*((j+.5)/6.-.5);
-            const double rise=trimmed?clouds.Range(.4,4.):.19;
-            distant.Box(p+Vec{0,offset,h+rise*.5},{dx+.21,dy/6.,rise},c);
-            for (int k=0;k<int(h/3.1);++k)
+            const Vec n=face?Vec{0.,p.y>0.?-1.:1.,0.}:Vec{p.x>city.Center().x?-1.:1.,0.,0.};
+            const Vec side=n.Right();
+            const double width=face?dx:dy,depth=(face?dy:dx)*.5;
+            const int bays=int(width/(mill?3.:2.73));
+            const double span=width/bays;
+            for(int j=0;j<bays;++j)
             {
-                const Vec q=p+Vec{p.x>0.?-dx*.5:dx*.5,offset,1.85+k*3.1};
-                distant.Box(q,{.22,dy*.069,1.694},clouds.Unit()<.04?0xe6893f:0x393743);
+                const Vec q=p+side*(span*(j+.5)-width*.5)+n*depth;
+                const bool burnt=clouds.Unit()<.267;
+                if(burnt)
+                {
+                    const Vec end=q+n*.046;
+                    const double sooty=clouds.Range(1.,.79*h);
+                    const Vec w=side*(span*.497);
+                    distant.Card(end-w+Up*sooty,end+w+Up*sooty,end+w+Up*h,end-w+Up*h,c,0x322f30,n);
+                }
+                for(int k=0;k<floors;++k)
+                {
+                    if(clouds.Unit()<.065) continue;
+                    const Vec a=q+n*.117+Up*(.69+level*k);
+                    const Vec w=side*(span*(mill?.396:.233)),rise=Up*(level*(mill?.69:.56));
+                    const Color pane=burnt?0x19191c:clouds.Unit()<.017?0xcb753d:0x302e35;
+                    distant.Quad(a-w,a+w,a+w+rise,a-w+rise,pane);
+                }
+            }
+            if(i%4==0)
+            {
+                for(int j=0;j<bays;j+=2)
+                {
+                    const Vec foot=p+side*(span*(j+.5)-width*.5)+n*(depth-.24)+Up*h;
+                    const double peak=clouds.Range(.78,4.38);
+                    distant.Beam(foot-Up*.23,foot+Up*peak,.68,.72,Tint(c,.75));
+                    distant.Beam(foot+Up*peak,foot+side*clouds.Range(.65,2.94)+Up*clouds.Range(.23,2.19),.22,.28,Iron);
+                }
+            }
+        }
+        if(i%4)
+        {
+            distant.Box(p+Up*(h+.04),{dx+.39,dy+.39,.38},0x413b3b);
+            if(mill)
+            {
+                for(int k=0;k<4;++k)
+                {
+                    const Vec a=p+Vec{0.,(k-1.5)*dy*.25,h+.12};
+                    distant.Beam(a-Vec{0.,dy*.119,0.},a+Vec{0.,dy*.108,2.14},dx-.21,.44,Iron);
+                    distant.Box(a+Vec{0.,dy*.107,.98},{dx-.34,.33,1.96},0x323338);
+                }
+            }
+            else
+            {
+                const double vent=clouds.Range(1.38,3.69);
+                for(int j=0;j<3;++j)
+                {
+                    const Vec chimney=p+Vec{dx*.36,(j-1)*dy*.36,h+vent};
+                    distant.Box(chimney-Up*(vent*.5),{1.08,1.56,vent},Tint(c,.75));
+                    distant.Box(chimney,{1.25,1.74,.34},Iron);
+                }
             }
         }
     }

@@ -91,8 +91,8 @@ int UploadCells(AActor& owner,const Mesh& src,UMaterialInterface* material)
 }
 }
 
-// One light vertex stream for all six stacks. Each puff is a rigid faceted
-// volume. Its phase is independent of the frame rate and player motion.
+// Vary the shapes once, before upload. Nearby curls drift together in the wind,
+// so each stack reads as a continuous plume even as the tip disperses.
 struct FWorksWeather
 {
     Volga::Catchment Rain;
@@ -119,12 +119,19 @@ struct FWorksWeather
             {
                 const int32 start=int32(stream.vertices.size());
                 const double seed=wind.Range(0.,2.*Pi);
-                stream.Ellipsoid({}, {1.15,1.01,.948},0x666574,6,4,seed);
+                stream.Ellipsoid({}, {1.,1.,1.},0x666574,6,4,seed);
+                for(int32 k=start;k<int32(stream.vertices.size());++k)
+                {
+                    const Vec point=stream.vertices[k].Point();
+                    const double stretch=1.+.19*std::sin(3.4*point.x+2.4*point.y+seed)
+                        +.107*std::cos(4.7*point.y+point.z-seed);
+                    Local.Emplace((point.x+.19*point.z)*stretch,(point.y*1.31+.46*point.z)*stretch,
+                        point.z*(1.+.13*std::cos(seed+point.x*3.)));
+                }
                 Billows.Add({Axis(vent)*100.,seed,wind.Range(.72,1.24),period,
-                    (j+wind.Range(.0,.49))/24.,start,int32(stream.vertices.size())});
+                    (j+wind.Range(0.,.24))/24.,start,int32(stream.vertices.size())});
             }
         }
-        for(auto& v:stream.vertices) Local.Add(Axis(v.Point()));
         World.SetNumUninitialized(Local.Num());
         Colors.SetNumUninitialized(Local.Num());
         Advance();
@@ -144,12 +151,13 @@ struct FWorksWeather
             const double t=std::fmod(Age/plume.Period+plume.Offset,1.);
             const double q=plume.Seed;
             const double s=std::sqrt(t);
-            const double rad=(105.+266.*s)*plume.Size*Smooth(0.,.043,t)*(1.-Smooth(.57,1.,t));
+            const double rad=(119.+243.*s)*plume.Size*Smooth(0.,.032,t)*(1.-Smooth(.71,1.,t));
+            const double eddy=Age*.43-15.*t;
             const FVector start=plume.Source+FVector(
-                1260.*t*t+std::cos(q)*260.*s+110.*std::sin(8.*t)*s,
-                3240.*std::pow(t,1.51)+std::sin(q)*235.*s,
-                35.+1980.*t+std::sin(q*3.)*213.*t);
-            const FColor c=Rgb(Tint(Mix(0x26272a,0x747578,t),.93+.117*std::cos(q))).ToFColor(false);
+                1230.*t*t+(std::cos(q)*129.+183.*std::sin(eddy))*s,
+                3110.*t*t+314.*t+(std::sin(q)*130.+110.*std::cos(eddy*.74))*s,
+                25.+2250.*t-689.*t*t+(std::sin(q*3.)*133.+142.*std::cos(eddy))*t);
+            const FColor c=Rgb(Tint(Mix(0x25272c,0xb6b9b8,t*t),.94+.128*std::cos(q))).ToFColor(false);
             for(int32 i=plume.Start;i<plume.End;++i)
             {
                 World[i]=start+Local[i]*rad;

@@ -1,0 +1,71 @@
+RUINS OF STALINGRAD
+October 1942    /    Dispatch    /    Windows {VERSION}
+
+Extract the whole folder. Keep the Engine and RuinsOfStalingrad folders
+beside RuinsOfStalingrad.exe. Open that EXE to play. This independent
+playtest is unsigned. If Windows blocks it, leave your protection on.
+
+START WITH FRIENDS
+
+F2 on the main menu sets an optional call sign of up to eight letters
+or numbers. Your friends see it in the lobby, on the map and on the
+squad radio. A blank field keeps your soldier's default name.
+
+One of you chooses Host a private match. Pick the district, team and kit.
+Create the room and press C to copy its six characters. Give the code
+only to people you want in your match.
+
+Everyone else chooses Join with code. Paste the code with Ctrl+V and
+press Enter. Click a vacant kit to change sides or roles. The host starts
+the round. Up to six people can play. Bots fill any empty seats. Someone
+who arrives late can take over a bot. If the host leaves with others still
+in the room, another player takes charge. Everyone should use this build.
+
+For offline play, choose Play against bots. To try the weapons or inspect
+the soldier in third person, choose Firing range.
+
+THE DISPATCH
+
+Run over the marked satchel. Bring it to your squad's desk to score.
+Keep moving. The enemy receives a brief signal showing the carrier's last
+position every few seconds. A fallen carrier drops the satchel. The next
+satchel appears in another part of the district. First to three wins.
+
+M        Tactical map                  X          Mark what you see
+Tab      Teams and score               Tab + C    Copy the room code
+V        Hold for squad radio          F10        Mute or unmute radio
+WASD     Move                          Shift      Sprint
+Space    Jump or climb                 Z          Go prone or stand
+C        Toggle crouch                 Ctrl       Hold to crouch
+Q / E    Lean left or right            F          Hold still to bandage
+LMB      Fire                          RMB        Aim
+Shift    Steady while aiming           R          Reload
+1 / 2    Primary or sidearm            3 or G     Select grenade
+Wheel    Cycle kit                     MMB        Cycle forward
+H        Help                          Esc        Menu
+
+To throw a grenade, hold the left mouse button, then release.
+Use the right button for an underhand toss. Stay clear of the blast.
+
+SQUAD LEAD
+B        Lay a wire relay for three reinforcements. B near it to pack up.
+4        Select smoke, then aim at ground outside and left-click.
+5        Request mortars the same way. One barrage per squad per round.
+
+An enemy near a relay can jam it or destroy it by shooting it.
+While down, Space changes your preference between home and a safe relay.
+The view stays with your soldier for 10 seconds. You return 3 seconds later.
+
+RADIO AND SUPPORT
+
+The game uses your Windows default microphone while you hold V in a
+private room. Radio goes to your squad. Match traffic and voice are
+relayed by the game server. Press F10 to mute radio. For offline play
+you do not need a microphone or a connection. Online matches continue
+while a menu is open.
+
+This game includes fictional wartime violence, blood and injury effects.
+Please leave room codes and personal details out of public bug reports.
+
+Updates    https://tanks.sterkowitz.com/ruins/
+Support    https://github.com/andysterks/ruins-of-stalingrad/issues

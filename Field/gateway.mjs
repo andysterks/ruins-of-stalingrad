@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 
 // The client submits controls. Only the worker can produce game state.
-const protocol = 3, districts = 5, capacity = 18, seats = 6;
+const protocol = 4, tagLength = 8, districts = 5, capacity = 18, seats = 6;
 const fault = { version: 1, missing: 2, full: 3, taken: 4, host: 5, busy: 6, closed: 7, bad: 8, unready: 9 };
 const roomStatus = { lobby: 0, active: 1, ended: 2 };
 const file = path => fileURLToPath(new URL(path, import.meta.url));
@@ -50,8 +50,10 @@ const mask = room => room.players.reduce((bits, ws, i) => bits | (ws ? 1 << i : 
 function update(room) {
     const bits = mask(room);
     if (room.state === roomStatus.active) order(2, room.id, [bits]);
+    const calls = Buffer.alloc(seats * tagLength);
+    room.players.forEach((p, i) => { if (p?.tag) calls.write(p.tag, i * tagLength, tagLength, 'ascii'); });
     for (const ws of room.players) {
-        if (ws) send(ws, asBytes(128, protocol, ws.seat, room.host.seat, room.map, bits, room.state, ...Buffer.from(room.code)));
+        if (ws) send(ws, asBytes(128, protocol, ws.seat, room.host.seat, room.map, bits, room.state, ...Buffer.from(room.code), ...calls));
     }
 }
 function exit(ws) {
@@ -89,6 +91,16 @@ function assign(ws, room, seat) {
     if (seat < 0 || seat >= seats) return refuse(ws, fault.bad);
     if (players[seat] && players[seat] !== ws) return refuse(ws, fault.taken);
     if (ws.room) players[ws.seat] = null;
+    if (ws.tag) {
+        // Keep names local to this room. Friends using identical
+        // call signs on different machines need distinct radio labels.
+        const root = ws.tag;
+        const reserved = ['YOU', 'BOT', 'HOST', 'PLAYER', 'FALK', 'BORIS', 'OTTO', 'LEV', 'EMIL', 'VIKTOR'];
+        for (let j = 2; reserved.includes(ws.tag) || players.some(p => p && p.tag === ws.tag); ++j) {
+            const tail = String(j);
+            ws.tag = root.slice(0, tagLength - tail.length) + tail;
+        }
+    }
     ws.room = room;
     ws.seat = seat;
     players[seat] = ws;
@@ -106,8 +118,13 @@ function handle(ws, msg, isBinary) {
     }
     if (op === 7 && n === 1) return exit(ws);
     if (op === 1 || op === 2) {
-        if (room || --ws.attempts < 0 || n !== (op === 1 ? 4 : 9)) return ws.close(1008);
+        if (room || --ws.attempts < 0 || n < 2) return ws.close(1008);
         if (msg[1] !== protocol) return refuse(ws, fault.version);
+        const base = op === 1 ? 4 : 9;
+        if (n < base || n > base + tagLength) return ws.close(1008);
+        const tag = msg.toString('latin1', base);
+        if (/[^A-Z0-9]/.test(tag)) return refuse(ws, fault.bad);
+        ws.tag = tag;
         if (!ready) return refuse(ws, fault.unready);
         if (op === 1) {
             if (msg[2] >= districts || msg[3] >= seats) return refuse(ws, fault.bad);
@@ -115,7 +132,7 @@ function handle(ws, msg, isBinary) {
             room = create(ws, msg[2]);
             return assign(ws, room, msg[3]);
         }
-        room = codes.get(msg.toString('latin1', 3));
+        room = codes.get(msg.toString('latin1', 3, 9));
         if (!room) return refuse(ws, fault.missing);
         if (room.state === roomStatus.ended) return refuse(ws, fault.closed);
         return assign(ws, room, msg[2]);
