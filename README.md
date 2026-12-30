@@ -2,7 +2,7 @@
 
 **Dispatch · October 1942 · Windows 0.3.0**
 
-[Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/dispatch.mp4) · [One-page field guide](Field/Depot/controls.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
+[Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/dispatch.mp4) · [One-page field guide](Field/Depot/controls.pdf) · [District maps and routes](Field/Depot/districts.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
 
 ![Volga Landing, captured in the game](Field/Depot/game.jpg)
 
@@ -36,7 +36,7 @@ Pick up the satchel by walking over it and take it back to your desk. Your locat
 
 ### Choose your kit
 
-Each side has one of each role. All three carry a sidearm, two grenades and a dressing. A leader can place a wire relay in cover with **B**. It supports three returns. Enemies can jam it by approaching or covering it, and destroy it with gunfire or a blast. Your home shelter remains available. Leaders can spend 35 supply on smoke or 90 on a single mortar barrage per round. Aim at the ground, check the indicator and fire to confirm. Mortars need a clear sky.
+Each side has one of each role. All three carry a sidearm and a dressing. The leader and rifleman each get two grenades. Support gets one. A leader can place a wire relay in cover with **B**. It supports three returns. Enemies can jam it by approaching or covering it, and destroy it with gunfire or a blast. Your home shelter remains available. Leaders can spend 35 supply on smoke or 90 on a single mortar barrage per round. Aim at the ground, check the indicator and fire to confirm. Mortars need a clear sky.
 
 | Role | Germany | Soviet Union |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ The [Dispatch recorder](Unreal/Tools/Press/README.md) captures the gameplay trai
 
 ### Match tests
 
-The Windows client and Linux worker compile the same C++ in `Private/Play`. Offline matches use it in the client process. Online, the server validates movement, shots, explosives, support calls, relay placement, respawns and scoring. Clients predict their own movement and interpolate the rest. The private service runs a fixed 50 Hz match clock and sends state at 25 Hz. Capacity per match is six seats.
+The Windows client and Linux worker compile the same C++ in `Private/Play`. Offline matches use it in the client process. Online, the server validates movement, shots, explosives, support calls, relay placement, respawns and scoring. Clients predict their own movement and interpolate the rest. The private service runs a fixed 50 Hz match clock and sends state at 25 Hz. Capacity per match is six seats. See the [playtest results and reproduction steps](Field/Playtest.md) for the five districts, private rooms, frame times and balance.
 
 ```powershell
 .\Field\Check.ps1 -Suite rules,wire,delay,routes
@@ -124,13 +124,19 @@ The Windows client and Linux worker compile the same C++ in `Private/Play`. Offl
 node Field/Results.mjs scratch/Field/validation-rounds.csv scratch/Field/replicate-rounds.csv
 ```
 
-The first command exercises game rules, packet validation, simulated network conditions and map navigation. The next two run and summarize 1,850 seeded bot rounds. They use the Visual Studio 2022 CMake tools. The live check below contacts the room server. It launches six Shipping clients in their own user directories and uses synthetic tones for radio.
+The first command exercises game rules, packet validation, simulated network conditions and map navigation. The next two run and summarize 1,850 seeded bot rounds. The build uses the Visual Studio 2022 CMake tools. The live check below contacts the room server. It launches six Shipping clients in their own user directories and uses synthetic tones for radio.
 
 ```powershell
 .\Unreal\Tools\Peers.ps1 -Peers 6 -District 0 -WithSound -FullMatch
 ```
 
-Omit `-FullMatch` for the host handover and rejoin drill. Use districts 0 through 4 in the order above. The full test checks every client's result, totals and return to the private lobby. After building the worker, run `npm ci --prefix Field --ignore-scripts` and `node Field/Prove.mjs` for an independent local test. To regenerate the field guide use `python Field/FieldGuide.py` with ReportLab.
+Omit `-FullMatch` for the host handover and rejoin drill. Add `-NoPhotos` to measure session pacing without screenshot capture. Use districts 0 through 4 in the order above. The full test checks every client's result, totals and return to the private lobby.
+
+A build from `main` adds frame timing and camera tests. Use `-Peers 1 -FullMatch` to play against five hosted bots or `-Peers 6 -FullMatch -HeadlessGuests` to test five independent guest clients without drawing five extra views. Add `-HostHeight 1080` for a 1920 × 1080 host.
+
+Run `./Unreal/Tools/FrameTimes.ps1 -Height 1080` to measure complete offline rounds in real time. The test is uncapped unless you add a frame limit such as `-Limit 90`. See the [display limits on the test PC](Field/Playtest.md#display-limits-on-the-test-pc) before trying higher resolutions. Use `./Unreal/Tools/FallViews.ps1 -District 1 -Height 1440` to repeat eight controlled falls and respawns at a fixed simulation step. Add `-Photos` to the latter for pictures. Capture stalls affect those timings.
+
+After building the worker, run `npm ci --prefix Field --ignore-scripts` and `node Field/Prove.mjs` for an independent local test. To regenerate the controls guide use `python Field/FieldGuide.py` with ReportLab. For the five district sheets, run `./Field/Check.ps1 -Suite sheets` to export the playable ground and routes from the game. Then run `python Field/DistrictGuide.py` with Pillow and ReportLab. Both guides are written to `output/pdf` and `Field/Depot`.
 
 ## Layout and rendering
 
