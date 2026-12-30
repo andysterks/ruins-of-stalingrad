@@ -8,25 +8,26 @@ using namespace Volga::Breakage;
 
 void FHouseSite::Sortie(double t)
 {
-    const auto p=Unreal(Fall.hit);
+    const auto p=Unreal(Fall.strike.point);
     const FVector g(0.,0.,-4.905);
-    Plane.Hide(0);Pair.Hide(0);Prop.Hide(0);Prop.Hide(1);Bomb.Hide(0);Bomb.Hide(1);Bag.Hide(0);
-    if(Fall.source==Source::Charge)
+    Plane.Hide(0);Pair.Hide(0);Prop.Hide(0);Prop.Hide(1);Bag.Hide(0);
+    for(int i=0;i<Drops;++i)Bomb.Hide(i);
+    if(Fall.strike.source==Source::Charge)
     {
         if(t<0.)
         {
-            const auto normal=Unreal(Trial.target.normal);
+            const auto normal=Unreal(Fall.strike.normal);
             const auto rot=normal.IsNearlyZero()?FRotator(0.,90.,0.):normal.Rotation();
             Bag.Set(0,FTransform(rot,p));
         }
     }
-    else if(Fall.source==Source::Pair)
+    else if(Fall.strike.source==Source::Pass)
     {
-        const FVector q=Unreal(Fall.second);
+        const FVector q=Unreal(Fall.strike.At(1));
         const double gap=Interval*.02;
-        const auto v=(q-p).GetSafeNormal2D()*(FVector::Dist2D(p,q)/gap);
+        const auto forward=(q-p).GetSafeNormal2D();
+        const auto v=forward*(FVector::Dist2D(p,q)/gap);
         const double height=38.;
-        const double release=std::sqrt((height-p.Z)/4.905);
         Heading=v.Rotation();
         Heading.Roll=3.;
         Craft=p+v*t+FVector(0.,0.,height+1.06-p.Z);
@@ -40,21 +41,25 @@ void FHouseSite::Sortie(double t)
                     Craft+r.RotateVector({3.193,i?3.417:-3.417,.081}),FVector(1.1)));
             }
         }
-        for(int i=0;i<2;++i)
+        for(int i=0;i<Drops;++i)
         {
             const double clock=t-i*gap;
             if(clock>=0.)continue;
-            const Vec end=i?Fall.second:Fall.hit;
-            const double tf=i?std::sqrt((height-q.Z)/4.905):release;
+            const Vec end=Fall.strike.At(i);
+            const double tf=std::sqrt((height-end.z)/4.905);
             const double time=FMath::Max(.0,clock+tf);
-            auto loc=Unreal(end)+clock*v;
+            // Give every casing its own rack and keep the separation
+            // through release. The recorded impact points and times stay exact.
+            const double rack=RackPosition(i);
+            const auto drift=v-forward*(rack/tf);
+            auto loc=Unreal(end)+clock*v+forward*(rack*(1.-time/tf));
             loc.Z=height-4.905*time*time;
-            Bomb.Set(i,FTransform((v+g*2.*time).Rotation(),loc,FVector(.658)));
+            Bomb.Set(i,FTransform((drift+g*2.*time).Rotation(),loc,FVector(.658)));
         }
     }
     else
     {
-        const FVector delta=FVector(-.16,-.39,0.).GetSafeNormal();
+        const FVector delta=Unreal(Orient(Fall.strike.side,{-.16,-.39,0.})).GetSafeNormal();
         const FVector v=delta*24.9+FVector(0.,0.,-35.);
         const double release=1.81;
         auto start=p-v*release-g*Square(release);

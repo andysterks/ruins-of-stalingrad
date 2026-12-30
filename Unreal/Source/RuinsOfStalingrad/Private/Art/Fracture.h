@@ -16,17 +16,21 @@ struct Shard
 };
 struct Structure
 {
-    std::array<Fabric,Amount> part;
+    std::array<Fabric,Amount*HouseCount> part;
+    Fabric line;
     // Extract parts directly from the district's authored geometry. The
     // caller retains the public street, spine, rear rooms and other buildings.
     void Split(Works& district);
-    void Assemble(Works& dst,State damage,const Fabric& rubble) const;
+    void Assemble(Works& dst,const Houses& walls,const Houses& ground) const;
     std::vector<Shard> Fragments(const Failure& hit) const;
 };
-Fabric Debris(State damage);
+Fabric Debris(House h,State damage);
 Mesh DiveBomber();
+constexpr double RackPosition(int i){return (i-(Drops-1)*.5)*1.55;}
 Mesh TwinEngine();
 Mesh Propeller();
 Mesh BombCasing();
 Mesh ChargeBag();
+Mesh PlantingHand(bool left);
+Mesh PlantingSleeve();
 }

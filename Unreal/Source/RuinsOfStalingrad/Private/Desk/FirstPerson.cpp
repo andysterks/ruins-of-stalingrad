@@ -75,7 +75,7 @@ void FInventory::Present(int slot,const Man& p,double time,double dt,FVector eye
     Previous=next;
     const double tilt=Clamp(rotation/(dt+.006)*.0048,-1.1,1.1);
     Drift=damp(Drift,-tilt,11.);
-    Lower=damp(Lower,p.Climbing()?1.:p.aid>.0?.86:0.,11.);
+    Lower=damp(Lower,p.Climbing()||Stowing?1.:p.aid>.0?.86:0.,11.);
     Bob=std::sin(p.stride)*Motion;
     const double step=std::cos(2.*p.stride)*Motion;
     const double change=Smooth(0.,.284,p.change);

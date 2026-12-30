@@ -76,7 +76,10 @@ void Tear(Fabric& f,Random& rng,Vec edge,double sign,double high,double scale)
         const double h=high/rows;
         const double t=(k+.5)/rows;
         length=Clamp(length+rng.Range(-.185,.192),.10,.49);
-        const double reach=.19+scale*(length+(t>.76?.31:0.)+(t<.17?.16:0.));
+        // Keep the teeth near body height short enough to clear a helmet
+        // on top of a bank. Long overhangs still break up the skyline.
+        const double raw=.19+scale*(length+(t>.76?.31:0.)+(t<.17?.16:0.));
+        const double reach=edge.z+t*high<3.78?std::min(.416,raw):raw;
         Vec p=edge+Vec{sign*(reach*.5-.062),rng.Range(-.037,.029),t*high};
         const double depth=rng.Range(.395,.532);
         f.main.Box(p,{reach,depth,h+.005},Tint(ClayTone(rng),.85),rng.Range(-.065,.065));
@@ -104,7 +107,7 @@ void BrokenEdge(Fabric& f,Random& rng,int bay,double level)
 }
 }
 
-Fabric Debris(State damage)
+Fabric Debris(House house,State damage)
 {
     Fabric result;
     for(int n=-4;n<=4;++n)
@@ -168,6 +171,15 @@ Fabric Debris(State damage)
                 }
             }
         }
+    }
+    if(house==East16)
+    {
+        for(auto* sheet:{&result.main,&result.solid,&result.glow})
+            for(auto& v:sheet->vertices)
+            {
+                v.x=-v.x;v.y=-v.y;
+                v.nx=-v.nx;v.ny=-v.ny;
+            }
     }
     return result;
 }

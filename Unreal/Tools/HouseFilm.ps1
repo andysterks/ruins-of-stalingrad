@@ -17,7 +17,7 @@ $FFmpeg=(Get-Command $FFmpeg -CommandType Application -ErrorAction Stop | Select
 $Python=(Get-Command $Python -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 if (!$ReuseTakes) {
     & "$Unreal\Build.ps1" -Task Assets -Engine $Engine
-    $Frames=[ordered]@{'2'=300;'3'=300;'4'=300;'5'=300;'6'=300;'10'=360;'11'=540;'12'=420}
+    $Frames=[ordered]@{'7'=300;'8'=300;'15'=360;'16'=1020}
     foreach ($Take in $Frames.Keys) {
         $Start=[DateTime]::UtcNow
         $Flags=@('-game','-HouseLab',"-HouseFilm=$Take",'-HouseSkip=1','-RenderOffscreen','-unattended',
@@ -32,7 +32,7 @@ if (!$ReuseTakes) {
             $Flags+='-NoSound'
         }
         $Log=Join-Path $Saved "HouseFilm-$Take.log"
-        Write-Output "Recording House 17 take $Take. See $Log"
+        Write-Output "Recording Twin Houses take $Take. See $Log"
         & $Editor $Project @Flags *> $Log
         if ($LASTEXITCODE -ne 0 -or (Select-String -LiteralPath $Log -Pattern 'LogTemp: Error: HouseLab|Fatal error|Assertion failed' -Quiet)) {
             throw "Take $Take failed. See $Log"
@@ -47,8 +47,8 @@ if (!$ReuseTakes) {
     }
 }
 & $Python "$PSScriptRoot\CutHouses.py" all --ffmpeg $FFmpeg --out $Output
-if ($LASTEXITCODE -ne 0) {throw 'House 17 editing failed.'}
-$Film=Join-Path $Output 'House-17.mp4'
+if ($LASTEXITCODE -ne 0) {throw 'Twin Houses editing failed.'}
+$Film=Join-Path $Output 'Twin-Houses.mp4'
 & $FFmpeg -v error -xerror -i $Film -map 0:v:0 -map 0:a:0 -f null -
 if ($LASTEXITCODE -ne 0) {throw 'The review cut did not decode.'}
-Write-Output "House 17 review ready at $Film"
+Write-Output "Twin Houses review ready at $Film"

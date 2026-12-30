@@ -33,13 +33,15 @@ struct Works
     // weathering drawn later. They never include the street or the other flat.
     struct Span { size_t main=0,solid=0,glow=0; };
     Span Mark() const {return {main.indices.size(),solid.indices.size(),glow.indices.size()};}
-    std::array<Span,2> westShell{},westDressing{},laundry{};
+    struct Flat { std::array<Span,2> shell{},dressing{}; };
+    std::array<Flat,2> flats{};
+    std::array<Span,2> laundry{};
     bool collapseSite=false;
-    double PartitionX(double x,double side,double level) const
+    double PartitionX(double x,double level) const
     {
         // The trial's two end doors must lead into rooms. In the original
         // flat a partition starts right on the centre line of each doorway.
-        if(collapseSite && side<0. && level<1. && std::abs(x)>12.)
+        if(collapseSite && level<1. && std::abs(x)>12.)
             return x<0.?-14.47:14.47;
         return x;
     }

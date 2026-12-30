@@ -15,14 +15,27 @@ struct Brick
 };
 struct Occupation
 {
+    Breakage::House goal=Breakage::West17;
     int owner=-1,taking=-1,ticks=0;
     int bodies[2]{};
     static constexpr int Hold=8*TickRate;
     void Sample(const Round& state);
 };
+enum class Placement { Invalid, Interrupted, Working, Ready };
+struct Planting
+{
+    Breakage::Target mark;
+    Vec position;
+    int ticks=0,slot=-1,life=0,health=0;
+    static constexpr int Duration=5*TickRate;
+};
 struct HouseTrial
 {
-    Breakage::State structure;
+    Planting planting;
+    Placement Plant(const Match& match,int slot,Vec aim);
+    void Cancel(){planting={};}
+    uint32_t seed=1;
+    Breakage::Houses structures;
     Breakage::Target target;
     Breakage::Failure failure;
     Occupation house;
@@ -30,12 +43,12 @@ struct HouseTrial
     int elapsed=0,injuries=0,buried=0,author=0;
     unsigned wounded=0;
     bool live=false,busy=false,sortieUsed=false,chargeUsed=false;
-    void Begin(Match& match,uint32_t seed,bool combat,int life=0);
+    void Begin(Match& match,uint32_t roundSeed,bool combat,int life=0);
     void Deploy(Match& match,int i) const;
     void Step(Match& match);
     Input Order(Match& match,int i) const;
     void Replan(Match& match) const;
-    bool Arm(const Breakage::Target& aim,int from=0);
+    bool Arm(Breakage::Target aim,int from=0);
     void Support(Man& p,const Paving& floor) const;
     static constexpr int Lead=6*TickRate;
     static constexpr int Fuse=5*TickRate;

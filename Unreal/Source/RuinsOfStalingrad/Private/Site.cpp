@@ -337,11 +337,12 @@ void AWorksSite::ConstructSite(int32 district,bool playing)
         bulb->SetAttenuationRadius(lamp.radius*100.f);
         bulb->SetWorldLocation(Axis(lamp.at)*100.);
         bulb->RegisterComponent();
-        if(House && Volga::Breakage::OnFront(lamp.at))
+        if(House && Volga::Breakage::OnFront(Volga::Breakage::SideOf(lamp.at),lamp.at))
         {
             using namespace Volga::Breakage;
             const auto layer=lamp.at.z<2.577?Lower:lamp.at.z<3.338?Deck:lamp.at.z<6.346?Room:Roof;
-            House->Lamps.Emplace(bulb,Id(Nearest(lamp.at.x),layer));
+            const auto h=SideOf(lamp.at);
+            House->Lamps.Emplace(bulb,Volga::Breakage::Piece(h,Id(Nearest(Orient(h,lamp.at).x),layer)));
         }
     }
     if(!playing && !FParse::Param(FCommandLine::Get(),TEXT("WorksViews"))

@@ -10,7 +10,7 @@ void Works::BuildHouses()
     const double level=3.32;
     for(double s:{-1.,1.})
     {
-        if(s<0.)westShell[0]=Mark();
+        flats[s>0.].shell[0]=Mark();
         const Color plaster=s>0.?0xad875d:0x914c3b;
         const Color trim=s>0.?0xbdb39f:0xb78766;
         const Color interior=s>0.?0x818371:0x788181;
@@ -102,7 +102,7 @@ void Works::BuildHouses()
             const double z=level*floor;
             for(double x:{-12.45,-4.15,4.15,12.45})
             {
-                const double front=PartitionX(x,s,z);
+                const double front=PartitionX(x,z);
                 Wall(at(front,12.63,z),at(front,16.54,z),.278,3.116,interior);
                 Wall(at(x,19.12,z),at(x,22.92,z),.281,3.146,interior);
                 for(double k:{-.16,.16})
@@ -151,7 +151,7 @@ void Works::BuildHouses()
             const double len=2.4+rng.Range(0.,1.8);
             main.Beam(top,top+Vec{.28*s,len*s,2.146},.13,.154,0x46382f);
         }
-        if(s<0.)westShell[1]=Mark();
+        flats[s>0.].shell[1]=Mark();
         for(double k:{-1.,1.})
         {
             Rubble(at(k*8.38,11.49),2.32,1.25,53);
@@ -206,6 +206,32 @@ void Works::BuildHouses()
         Canopy(stand,North*s,4.33,0x566358);
         Crate(stand+East*(s*.88),4.44,.912,1.126);
         Luggage(stand+East*(s*.864)+North*.37+Up*1.126,.26,2);
+    }
+    if(collapseSite)
+    {
+        // The tram interrupts the two approaches differently. Leave a matching
+        // pair of garden wall remnants at each end of each house, with a gap
+        // between the wall and the facade. Do not change Dispatch's routes.
+        for(double end:{-1.,1.})for(bool red:{false,true})
+        {
+            const Vec base{end*(red?12.7:15.9),red?-7.:8.9,0.};
+            const Color tone=red?0x7a4332:0x99704e;
+            Mass(base+Up*.998,{.688,2.15,1.996},tone);
+            Random chips{uint32_t((red?3469:7937)+(end>0.?23:71))};
+            for(double side:{-1.,1.})for(int j=0;j<12;++j)
+            {
+                const double z=.088+j*.161;
+                const auto col=Mix(tone,Brick,chips.Unit()*.69);
+                main.Box(base+Vec{side*.344,chips.Range(-.831,.831),z},
+                    {.024,.38,.135},Tint(col,chips.Range(.72,1.12)));
+                if(j%3!=0)main.Box(base+Vec{side*.154,side*1.069,z},
+                    {.311,chips.Range(.085,.244),.149},Tint(col,.85));
+            }
+            for(int j=0;j<6;++j)if(j!=2 && j!=4)
+                main.Block(base+Vec{.03*end,-.89+.353*j,2.04},
+                    {.63,.335,chips.Range(.118,.212)},.027,0x6f655a);
+            Rubble(base+East*1.07,.894,.45,18);
+        }
     }
 }
 }

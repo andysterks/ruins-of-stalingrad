@@ -67,11 +67,11 @@ function Test-HousePackage([string]$Game) {
     $Options = '-HouseLab -HouseFilm=14 -HouseSkip=15 -RenderOffscreen -d3d11 -unattended -nosound -windowed -ResX=960 -ResY=540 -ForceRes -NoVSync -UseFixedTimeStep -FPS=30 -UserDir="' + $Verify + '"'
     $Process = Start-Process -FilePath $Game -WorkingDirectory (Split-Path -Parent $Game) -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru
     $Log = Get-ChildItem -LiteralPath $Verify -Filter house-report.txt -File -Recurse | Where-Object LastWriteTimeUtc -ge $Start | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-    if (!$Log) {throw "Missing House 17 report, exit code $($Process.ExitCode)"}
+    if (!$Log) {throw "Missing Twin Houses report, exit code $($Process.ExitCode)"}
     $Report = Get-Content -LiteralPath $Log.FullName -Raw
     Write-Output $Report
-    if ($Process.ExitCode -ne 0 -or $Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 13) {
-        throw 'House 17 playtest failed.'
+    if ($Process.ExitCode -ne 0 -or $Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 26) {
+        throw 'Twin Houses playtest failed.'
     }
 }
 if ($Task -eq 'Verify') {

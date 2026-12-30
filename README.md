@@ -20,7 +20,7 @@ Use **V** to talk through your Windows default microphone in an online room. **F
 
 ### Local experiment
 
-[House 17 on Twin Houses](House17.md) is an offline destruction and area-control test on this branch. The normal shortcut and published downloads still open Dispatch.
+[Twin Houses](House17.md) is an offline destruction and area-control test on this branch. Each round chooses House 16 or 17. Both can collapse. Hold **6** on a street wall for five seconds to place a satchel, then use the separate five-second fuse to get clear. The normal shortcut and published downloads still open Dispatch.
 
 ## Dispatch
 

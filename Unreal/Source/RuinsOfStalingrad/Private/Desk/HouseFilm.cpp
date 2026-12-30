@@ -1,6 +1,9 @@
 #include "Desk/HouseSite.h"
 #include "Desk/DispatchGame.h"
 #include "UnrealClient.h"
+#include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
+#include "ProceduralMeshComponent.h"
 #include "Misc/FileHelper.h"
 #if WITH_EDITOR
 #include "AudioMixerBlueprintLibrary.h"
@@ -20,20 +23,28 @@ void FHouseSite::Record()
 
 void FHouseSite::Film(FGame& game,double dt,FVector& eye,FRotator& look)
 {
-    const bool light=Take==3||Take==5,charge=Take==4;
+    const bool light=Take==3||Take==5||Take==8,charge=Take==4;
+    const auto sideOfStreet=Take==7||Take==8?East16:West17;
     if(Frame==-36)
     {
         Target mark;
-        const State state{Take==2?4u:charge?191u:light?(Take==3?3u:19u):14u};
-        const Source source=light?Source::Pair:charge?Source::Charge:Source::Dive;
-        if(!Select(*Site->Land,state,source,{5.49,charge?-10.64:-2.,1.62},-East,mark))
+        const auto homes=Structures(Take==2?4u:charge?191u:Take==3?3u:Take==5?19u:Take==7?7u:14u);
+        const auto state=homes[sideOfStreet];
+        const Source source=light?Source::Pass:charge?Source::Charge:Source::Dive;
+        if(!Select(*Site->Land,homes,source,Orient(sideOfStreet,{5.49,charge?-10.64:-2.,1.62}),
+            Orient(sideOfStreet,-East),mark))
         {
             UE_LOG(LogTemp,Error,TEXT("HouseLab shot does not hit building"));
             FPlatformMisc::RequestExit(false);
             return;
         }
-        UE_LOG(LogTemp,Display,TEXT("HouseLab seed %u mark %.2f %.2f %.2f second %.2f %.2f %.2f"),
-            state.seed,mark.point.x,mark.point.y,mark.point.z,mark.second.x,mark.second.y,mark.second.z);
+        for(int i=0;i<mark.Count();++i)
+        {
+            const auto p=mark.At(i);
+            UE_LOG(LogTemp,Display,TEXT("HouseLab %d seed %u drop %d at %.2f %.2f %.2f"),
+                Number(mark.side),state.seed,i+1,p.x,p.y,p.z);
+        }
+        Trial.structures=homes;
         Trial.target=mark;
         Start(Resolve(state,mark));
     }
@@ -42,11 +53,12 @@ void FHouseSite::Film(FGame& game,double dt,FVector& eye,FRotator& look)
     if(t<-1.29 && !charge)
     {
         const double s=(t+3.)/1.71;
-        const auto fly=light?Heading.Vector():FVector(-.16,-.39,0.).GetSafeNormal();
+        const auto fly=light?Heading.Vector():Unreal(Orient(sideOfStreet,{-.16,-.39,0.})).GetSafeNormal();
         const auto side=FVector(-fly.Y,fly.X,0.);
-        eye=Craft+side*(light?17.:14.6)+fly*((light?22.:14.)-s*(light?16.:10.))+
-            FVector(0.,0.,light?-5.31:-7.6+4.1*s);
-        look=(Craft+fly*.72-eye).Rotation();
+        eye=Craft+side*(light?18.4:14.6)+fly*((light?20.:14.)-s*(light?18.:10.))+
+            FVector(0.,0.,light?-7.61:-7.6+4.1*s);
+        const auto focus=Craft+fly*.72-FVector::UpVector*(light?2.16*Smooth(.18,1.,s):0.);
+        look=(focus-eye).Rotation();
         look.Roll=7.-11.*s;
         game.FOV=58.f;
     }
@@ -55,7 +67,7 @@ void FHouseSite::Film(FGame& game,double dt,FVector& eye,FRotator& look)
         if(t<-1.84)
         {
             eye=FVector(5.83+.23*t,-11.11,.98-.19*t);
-            look=(Unreal(Fall.hit)-eye).Rotation();
+            look=(Unreal(Fall.strike.point)-eye).Rotation();
             game.FOV=58.f;
         }
         else
@@ -67,8 +79,8 @@ void FHouseSite::Film(FGame& game,double dt,FVector& eye,FRotator& look)
     }
     else
     {
-        eye=FVector(-2.31+.29*t,9.92-.108*t,8.93-.161*t)+Shake;
-        look=(FVector(4.12,-12.72,5.49-.12*t)-eye).Rotation();
+        eye=Unreal(Orient(sideOfStreet,{-2.31+.29*t,9.92-.108*t,8.93-.161*t}))+Shake;
+        look=(Unreal(Orient(sideOfStreet,{4.12,-12.72,5.49-.12*t}))-eye).Rotation();
         game.FOV=72.f;
     }
     Viewer=eye;
@@ -86,11 +98,14 @@ void FHouseSite::Film(FGame& game,double dt,FVector& eye,FRotator& look)
 void FHouseSite::Rehearse(FGame& game)
 {
     if(Take==14){Exercise(game);return;}
-    const bool satchel=Take==10,light=Take==12,bots=Take==13;
+    // Record a real shortcut launch, preserving the selected mode and seed.
+    if(Take==17)return;
+    const bool row=Take==16;
+    const bool satchel=Take==10||row,light=Take==12,bots=Take==13||Take==15;
     if(Frame==-36)
     {
-        Reset(game,satchel?191u:light?3u:14u,bots);
-        game.Clean=!bots && !light;
+        Reset(game,row?19u:satchel?191u:light?3u:Take==15?7u:14u,bots);
+        game.Clean=!bots && !light && !satchel;
         if(satchel)
         {
             auto& initial=game.Local->state.men[0];
@@ -99,7 +114,7 @@ void FHouseSite::Rehearse(FGame& game)
         }
     }
     auto& lead=game.Local->state.men[0];
-    const double seconds=double(Frame)/Rate;
+    const double seconds=double(Frame)/Rate-(satchel?5.:0.);
     auto& input=game.Controls;
     input={};
     if(bots)
@@ -109,8 +124,27 @@ void FHouseSite::Rehearse(FGame& game)
     }
     game.Aim.yaw=-Pi*.5;
     game.Aim.pitch=satchel?-.072:.169;
+    if(row)
+    {
+        // Plant the first charge, back away, and walk to the next span.
+        // Use the normal placement/fuse and movement clocks for both holes.
+        const double t=double(Frame)/Rate;
+        if(Frame==Rate || Frame==Rate*17)Holding=true;
+        if(t>6.2 && t<10. && lead.pos.y< -5.4)input.forward=-1.;
+        if(t>12.6 && t<16.7)
+        {
+            input.strafe=Clamp((1.42-lead.pos.x)*1.8,-1.,1.);
+            if(t>14.26)input.forward=Clamp((lead.pos.y+10.6)*1.8,-1.,1.);
+        }
+        if(t>22.23 && t<27. && lead.pos.y< -4.38)input.forward=-1.;
+        game.Aim.pitch+=Smooth(6.6,9.55,t)*.273-Smooth(12.6,15.56,t)*.273+
+            Smooth(22.29,25.61,t)*.47-Smooth(28.1,32.6,t)*.392;
+        game.Aim.yaw+=.24*Smooth(22.63,25.61,t);
+        return;
+    }
     if(satchel)
     {
+        if(Frame==Rate)Holding=true;
         game.Aim.pitch+=Smooth(1.,2.79,seconds)*.116-Smooth(6.,8.84,seconds)*.22+
             Smooth(9.4,11.,seconds)*.224;
         game.Aim.yaw-=Smooth(9.43,11.7,seconds)*.81;
@@ -128,16 +162,17 @@ void FHouseSite::Rehearse(FGame& game)
         if(seconds>14.47 && lead.pos.y> -15.43)input.forward=1.;
         game.Aim.yaw+=Smooth(15.79,17.93,seconds)*.462;
     }
-    const auto choice=satchel?Source::Charge:light?Source::Pair:Source::Dive;
+    if(satchel)return;
+    const auto choice=light?Source::Pass:Source::Dive;
     const int mark=light?Rate*2:Rate;
     if(Frame<mark&&light)
     {
         Area=true;
-        Valid=Breakage::Select(*Site->Land,Trial.structure,choice,lead.Eye(),Direction(game.Aim.yaw,game.Aim.pitch),Selected);
+        Valid=Breakage::Select(*Site->Land,Trial.structures,choice,lead.Eye(),Direction(game.Aim.yaw,game.Aim.pitch),Selected);
     }
     if(Frame==mark)
     {
-        const bool valid=Breakage::Select(*Site->Land,Trial.structure,choice,lead.Eye(),
+        const bool valid=Breakage::Select(*Site->Land,Trial.structures,choice,lead.Eye(),
             Direction(game.Aim.yaw,game.Aim.pitch),Selected);
         if(!valid || !Call(game,Selected))UE_LOG(LogTemp,Error,TEXT("HouseLab failed to order attack %d"),Take);
     }
@@ -151,10 +186,17 @@ void FHouseSite::Exercise(FGame& game)
         Checks+=FString(result?TEXT("PASS "):TEXT("FAIL "))+what+TEXT("\n");
         if(!result)++Faults;
     };
+    // Drive the real in-game key path offscreen, including a trigger press
+    // while both hands are busy. The test never manipulates the OS cursor.
+    const auto key=[&](const FKey& k,bool down){
+        auto* pc=CastChecked<APlayerController>(game.Owner.GetController());
+        pc->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),k,
+            down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
+    };
     const auto open=[&](){return Site->Land->scene.Clear({5.49,-9.71,1.543},{5.49,-13.74,1.543});};
     const auto order=[&](){
         Target mark;
-        return Breakage::Select(*Site->Land,Trial.structure,Source::Dive,game.Local->state.men[0].Eye(),
+        return Breakage::Select(*Site->Land,Trial.structures,Source::Dive,game.Local->state.men[0].Eye(),
             Direction(game.Aim.yaw,game.Aim.pitch),mark) && Call(game,mark);
     };
     if(Frame==-36)
@@ -170,7 +212,7 @@ void FHouseSite::Exercise(FGame& game)
     }
     if(Frame==Rate*10)
     {
-        expect(open() && Trial.structure.lost && Intact.IsValid() && !Pending,TEXT("Projectile crosses new opening"));
+        expect(open() && Trial.structures[West17].lost && Intact.IsValid() && !Pending,TEXT("Projectile crosses new opening"));
         // Both endpoints must be on the floor. The old wall coordinates
         // are now halfway up the rubble slope, above the street datum.
         const Vec street{4.98,-7.83,0.},inside{4.98,-15.79,0.};
@@ -178,21 +220,66 @@ void FHouseSite::Exercise(FGame& game)
         expect(floor.Path(street,inside) && floor.Path(inside,street),TEXT("Full-height breach in both directions"));
         expect(Trial.buried>0 && game.Local->state.men[0].Alive(),TEXT("Localized lethal collapse"));
     }
-    if(Frame==Rate*11)
+    if(Frame==Rate*12)
     {
+        CrossStreet(game);
+        expect(ViewHouse==East16 && !Trial.live,TEXT("Switch sides without rebuilding"));
+        expect(!Site->Land->scene.Clear({-5.49,9.71,1.543},{-5.49,13.74,1.543}),TEXT("East still intact"));
+        Target mark;
+        expect(Breakage::Select(*Site->Land,Trial.structures,Source::Pass,game.Local->state.men[0].Eye(),
+            Direction(game.Aim.yaw,game.Aim.pitch),mark) && mark.side==East16 && mark.Count()==4 &&
+            Call(game,mark),TEXT("Four-bomb run on the opposite house"));
+    }
+    if(Frame==Rate*22)
+    {
+        expect(Trial.structures[East16].lost && !Pending && Piles[East16],TEXT("Eastern damage and rubble"));
+        expect(open() && Piles[West17] && !Piles[West17]->bHiddenInGame,TEXT("Western rubble and breach persist"));
         Reset(game,14,false);
-        expect(!open() && !Ordered && !Trial.structure.lost,TEXT("Same-seed restart restores wall"));
+        expect(!open() && !Ordered && !Trial.structures[West17].lost,TEXT("Same-seed restart restores wall"));
         expect(order(),TEXT("Second sortie can start"));
-        Reset(game,18,true);
+        Reset(game,7,true);
+        expect(Trial.house.goal==East16 && !Trial.structures[East16].lost,TEXT("East objective on a fresh round"));
         expect(!open() && Trial.live && !Pending && !Ordered,TEXT("Mode change cancels in-flight work"));
         expect(game.Local->state.InHome(0) && !order(),TEXT("Cannot call support inside protected start"));
     }
-    if(Frame==Rate*13)
+    if(Frame==Rate*24)
     {
-        expect(game.Local->state.clock<RoundTime-1. && Trial.structure.lost==0 && !open(),
+        expect(game.Local->state.clock<RoundTime-1. && Trial.structures[West17].lost==0 && !open(),
             TEXT("Fresh bot round keeps an intact house"));
+        Reset(game,14,true);
+        expect(Trial.house.goal==West17 && Trial.house.owner<0,TEXT("West objective starts neutral"));
         Reset(game,14,false);
         expect(!Trial.live && !open() && !Trial.busy,TEXT("Return to sandbox"));
+        auto& p=game.Local->state.men[0];
+        p.pos={5.49,-10.52,0.};
+        game.Aim={-Pi*.5,-.072};
+        TestAmmo=p.ammo[Primary];
+        key(EKeys::Six,true);
+    }
+    if(Frame==Rate*26)
+    {
+        expect(Trial.planting.ticks>0 && !Trial.chargeUsed && !Trial.busy,TEXT("Still planting at two seconds"));
+        key(EKeys::Six,false);
+    }
+    if(Frame==Rate*27)
+    {
+        expect(!Trial.chargeUsed && !Trial.planting.ticks && !Trial.busy && !ShowingHands,TEXT("Release kept the charge"));
+        key(EKeys::Six,true);
+    }
+    if(Frame==Rate*28)key(EKeys::LeftMouseButton,true);
+    if(Frame==Rate*29)key(EKeys::LeftMouseButton,false);
+    if(Frame==Rate*31)
+    {
+        expect(!Trial.chargeUsed && !Trial.busy && !open() && ShowingHands,TEXT("No early fuse at four seconds"));
+        expect(game.Local->state.men[0].ammo[Primary]==TestAmmo,TEXT("Cannot fire while fitting the charge"));
+    }
+    if(Frame==Rate*33)
+    {
+        key(EKeys::Six,false);
+        expect(Trial.chargeUsed && Trial.busy && Trial.elapsed<0 && !open() && !ShowingHands,TEXT("Separate fuse after placement"));
+        Reset(game,7,true);
+        expect(!Pending && !Trial.busy && !Trial.chargeUsed && !Holding && !ShowingHands,
+            TEXT("New round clears fuse and restores the satchel"));
     }
 }
 void FHouseSite::Review(FGame& game)
@@ -203,7 +290,7 @@ void FHouseSite::Review(FGame& game)
         UE_LOG(LogTemp,Display,TEXT("HouseLab %d [%.2f %.2f %.2f] hp %d stance %d | wounded %d killed %d"),
             Frame/Rate,p.pos.x,p.pos.y,p.pos.z,p.hp,p.stance,Trial.injuries,Trial.buried);
     }
-    const int duration=Take==10?12:Take==11?18:Take==12||Take==14?14:12;
+    const int duration=Take==10?17:Take==11?18:Take==12?14:Take==14||Take==16?34:12;
     int wait=0;
 #if WITH_EDITOR
     if(FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")))
@@ -223,6 +310,16 @@ void FHouseSite::Review(FGame& game)
         {
             ++Faults;
             UE_LOG(LogTemp,Error,TEXT("HouseLab could not enter breach"));
+        }
+        if(Take==16)
+        {
+            const auto& end=Trial.structures[West17];
+            if(!p.Alive() || end.count!=2 || !end.Gone(1,Lower) || !end.Gone(0,Lower) ||
+                (!end.Gone(0,Deck) && !end.Gone(1,Deck)))
+            {
+                ++Faults;
+                UE_LOG(LogTemp,Error,TEXT("HouseLab charges did not bring down an unsupported floor"));
+            }
         }
         if(Take==14)
         {

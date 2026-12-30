@@ -44,14 +44,20 @@ struct FHouseLoad
     ~FHouseLoad(){Cancel->store(true);}
     FHouseLoad(const FHouseSite& site)
     {
+        const auto side=site.Fall.strike.side;
         for(const auto& frame:site.Fall.Timeline())
         {
-            auto prepare=[base=site.Block,shell=site.Shell,stop=Cancel,frame]() -> TSharedPtr<FHouseWorld>
+            // Each rebuilt district includes the other house exactly as it was
+            // when the order was placed. The worker never reads the live match.
+            auto walls=site.Trial.structures,ground=walls;
+            walls[side]=frame.walls;
+            ground[side]=frame.ground;
+            auto prepare=[base=site.Block,shell=site.Shell,stop=Cancel,frame,walls,ground]() -> TSharedPtr<FHouseWorld>
             {
                 if(stop->load())return {};
                 const double start=FPlatformTime::Seconds();
                 Works district=*base;
-                shell->Assemble(district,frame.walls,Debris(frame.ground));
+                shell->Assemble(district,walls,ground);
                 auto ready=MakeShared<FHouseWorld>();
                 ready->District.Build(district);
                 if(stop->load())return {};
@@ -70,6 +76,35 @@ struct FHouseLoad
         }
     }
 };
+
+// Check the hold after each simulation tick. A hit on the last tick still
+// interrupts placement, and the first fuse tick starts on the following step.
+void FHouseSite::FitCharge(FGame& game)
+{
+    const auto result=Trial.Plant(*game.Local,game.Slot,Direction(game.Aim.yaw,game.Aim.pitch));
+    if(result==Placement::Working)
+    {
+        const int ticks=Trial.planting.ticks;
+        if(ticks==1)
+        {
+            Hint=0.;
+            game.Stage->Sound(ECue::Case,.26f,.84f);
+        }
+        if(ticks==79)game.Stage->Sound(ECue::Clip,.18f,.87f);
+        if(ticks==181)game.Stage->Sound(ECue::Pin,.19f,.83f);
+        return;
+    }
+    Holding=false;
+    if(result==Placement::Ready)
+    {
+        const auto mark=Trial.planting.mark;
+        if(Call(game,mark))return;
+        Trial.Cancel();
+    }
+    Hint=2.3;
+    Status=result==Placement::Invalid?TEXT("Stand near the wall and hold 6 on solid brickwork"):
+        TEXT("Planting interrupted  /  Charge kept");
+}
 
 void FHouseSite::Advance(FGame& game)
 {
@@ -100,13 +135,14 @@ bool FHouseSite::Call(FGame& game,const Target& mark)
     if(!Trial.Arm(mark,game.Slot))return false;
     Start(Trial.failure);
     Pending=MakeShared<FHouseLoad>(*this);
+    ViewHouse=mark.side;
     Clock=Trial.Seconds();
     Printed=Clock-.1;
     Ordered=true;
     Hint=0.;Area=false;
     game.Stage->Sound(mark.source==Source::Charge?ECue::Case:ECue::Phone,.34f);
     UE_LOG(LogTemp,Display,TEXT("HouseLab order %d at (%.2f,%.2f,%.2f) on seed %u. %d collision stages"),
-        int(mark.source),mark.point.x,mark.point.y,mark.point.z,Trial.structure.seed,Pending->Stages.Num());
+        int(mark.source),mark.point.x,mark.point.y,mark.point.z,Trial.seed,Pending->Stages.Num());
     return true;
 }
 
@@ -121,7 +157,9 @@ void FHouseSite::Reset(FGame& game,uint32 seed,bool combat)
     Clear();
     Clock=Hint=0.;
     Camera=0;
-    Area=Valid=Paused=External=Ordered=false;
+    ViewHouse=West17;
+    Holding=Area=Valid=Paused=External=Ordered=false;
+    game.Controls={};
     game.Clean=false;
     game.Panel(EPage::Playing);
     game.LastSpawn=-1;
@@ -151,9 +189,10 @@ void FHouseSite::Reset(FGame& game,uint32 seed,bool combat)
             game.Owner.RangeAudio.Add(sound);
         }
     }
+    game.Stage->Hands.Stowing=false;
     game.Stage->News={};
     game.Simulate(0.);
-    UE_LOG(LogTemp,Display,TEXT("HouseLab reset %u live %d position (%.2f, %.2f, %.2f)"),
-        seed,int(combat),lead.pos.x,lead.pos.y,lead.pos.z);
+    UE_LOG(LogTemp,Display,TEXT("HouseLab reset %u live %d goal %d position (%.2f, %.2f, %.2f)"),
+        Trial.seed,int(combat),Number(Trial.house.goal),lead.pos.x,lead.pos.y,lead.pos.z);
 }
 }

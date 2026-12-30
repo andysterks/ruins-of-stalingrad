@@ -42,12 +42,28 @@ struct Polygon
     void Write(Mesh& dst) const
     {
         if(n<3)return;
+        // Pick the broader diagonal of clipped quads. Sliver triangles along
+        // cornices otherwise turn an edge hit into a miss after float packing.
+        int first=0;
+        if(n==4)
+        {
+            const auto area=[&](int i){
+                const auto p=v[i].Point();
+                return Cross(v[(i+1)%4].Point()-p,v[(i+2)%4].Point()-p).Sq();
+            };
+            const auto a=area(0),b=area(1),c=area(2),d=area(3);
+            // On trapezoids both diagonals may share the same smallest
+            // area. Keep the broad face on the full, uncut source edge.
+            if(std::min(b,d)>std::min(a,c) || (std::min(b,d)==std::min(a,c) && b>a))
+                first=1;
+        }
         const int start=int(dst.vertices.size());
         dst.vertices.insert(dst.vertices.end(),v,v+n);
         for(int i=2;i<n;++i)
         {
-            if(Cross(v[i-1].Point()-v[0].Point(),v[i].Point()-v[0].Point()).Sq()>1.e-19)
-                dst.Face(start,start+i-1,start+i);
+            const int b=first+i-1,c=(first+i)%n;
+            if(Cross(v[b].Point()-v[first].Point(),v[c].Point()-v[first].Point()).Sq()>1.e-19)
+                dst.Face(start+first,start+b,start+c);
         }
     }
 };
@@ -62,40 +78,44 @@ void Process(const Works& w,Mesh& sheet,Mesh Fabric::*layer,size_t Works::Span::
     auto inside=[&](size_t i,const std::array<Works::Span,2>& range){
         return i>=range[0].*key && i<range[1].*key;
     };
-    // Reuse indices for the rest of the city, split only the west house.
+    // Reuse indices for the rest of the city, split only the two houses.
     fixed.vertices=sheet.vertices;
     fixed.indices.reserve(sheet.indices.size());
     for(size_t i=0;i<sheet.indices.size();i+=3)
     {
         if(inside(i,w.laundry))
         {
-            FaceOf(sheet,i).Write(shell.part[Id(-3,Room)].*layer);
+            FaceOf(sheet,i).Write(shell.line.*layer);
             continue;
         }
-        if(!inside(i,w.westShell) && !inside(i,w.westDressing))
+        const auto belongs=[&](House h){
+            return inside(i,w.flats[h].shell) || inside(i,w.flats[h].dressing);
+        };
+        const auto h=belongs(West17)?West17:East16;
+        if(h==East16 && !belongs(East16))
         {
             fixed.Face(sheet.indices[i],sheet.indices[i+1],sheet.indices[i+2]);
             continue;
         }
         auto polygon=FaceOf(sheet,i);
         const bool roofTip=std::min({polygon.v[0].z,polygon.v[1].z,polygon.v[2].z})>6.61f;
-        polygon.Slice(East,roofTip?-17.41:Spine).Write(fixed);
+        polygon.Slice(Orient(h,East),roofTip?-17.41:Spine).Write(fixed);
         if(!polygon.n)continue;
         // Keep a thin strip of the outside return wall attached to the gable.
-        polygon.Slice(North,-18.43).Write(fixed);
-        auto inner=polygon.Slice(North,18.43);
+        polygon.Slice(Orient(h,North),-18.43).Write(fixed);
+        auto inner=polygon.Slice(Orient(h,North),18.43);
         polygon.Write(fixed);
         for(int n=-4;n<=4 && inner.n;++n)
         {
-            auto bay=inner.Slice(North,Width*(n+.5));
+            auto bay=inner.Slice(Orient(h,North),Width*(n+.5));
             if(!bay.n)continue;
-            const auto store=[&](Tier t,const Polygon& face){face.Write(shell.part[Id(n,t)].*layer);};
+            const auto store=[&](Tier t,const Polygon& face){face.Write(shell.part[Piece(h,Id(n,t))].*layer);};
             store(Lower,bay.Slice(Up,2.577));
             if(HasPorch(n))
             {
                 store(Deck,bay.Slice(Up,3.072));
                 auto story=bay.Slice(Up,4.485);
-                auto wall=story.Slice(East,-12.024);
+                auto wall=story.Slice(Orient(h,East),-12.024);
                 store(Balcony,story);
                 store(Deck,wall.Slice(Up,3.338));
                 store(Room,wall);
@@ -120,11 +140,15 @@ void Fabric::AppendTo(Works& out) const
     out.solid.Append(solid,{});
     out.glow.Append(glow,{});
 }
-void Structure::Assemble(Works& w,State state,const Fabric& scar) const
+void Structure::Assemble(Works& w,const Houses& walls,const Houses& ground) const
 {
-    for(int id=0;id<Amount;++id)
-        if(!(state.lost&Bit(id)))part[id].AppendTo(w);
-    scar.AppendTo(w);
+    if(LineAttached(walls))line.AppendTo(w);
+    for(auto h:Both)
+    {
+        for(int id=0;id<Amount;++id)
+            if(!(walls[h].lost&Bit(id)))part[Piece(h,id)].AppendTo(w);
+        if(ground[h].lost)Debris(h,ground[h]).AppendTo(w);
+    }
 }
 std::vector<Shard> Structure::Fragments(const Failure& f) const
 {
@@ -133,13 +157,14 @@ std::vector<Shard> Structure::Fragments(const Failure& f) const
     for(int id=0;id<Amount;++id)
     {
         if(!(f.changed&Bit(id)))continue;
-        const auto& m=part[id].main;
+        const auto h=f.strike.side;
+        const auto& m=part[Piece(h,id)].main;
         const bool cap=Level(id)==Roof;
         const bool thin=Level(id)==Deck || Level(id)==Balcony;
         const double height=cap?8.47:thin?3.02:Level(id)==Room?4.95:1.42;
-        const Vec anchor{Bay(id)*Width,Face,height};
-        const Vec axis{1.,dice.Range(-.21,.21),dice.Range(-.41,.41)};
-        const Vec cross=thin?Vec{.15,1.,-.37}:Vec{dice.Range(-.46,.46),dice.Range(-.26,.26),1.};
+        const Vec anchor=Orient(h,{Bay(id)*Width,Face,height});
+        const Vec axis=Orient(h,{1.,dice.Range(-.21,.21),dice.Range(-.41,.41)});
+        const Vec cross=Orient(h,thin?Vec{.15,1.,-.37}:Vec{dice.Range(-.46,.46),dice.Range(-.26,.26),1.});
         const double limit=cross.Dot(anchor)+(thin?-.61:dice.Range(-.32,.32));
         const double plane=axis.Dot(anchor)+dice.Range(-.36,.36);
         std::array<Mesh,6> pieces;
@@ -156,21 +181,6 @@ std::vector<Shard> Structure::Fragments(const Failure& f) const
         for(auto& mesh:pieces)
         {
             if(mesh.indices.empty())continue;
-            // Drop the laundry when its anchor is lost. Calculate the shard's
-            // bounds from the remaining triangles so a wire across the tram
-            // line cannot move the pivot out into the middle of the street.
-            if(id==Id(-3,Room))
-            {
-                std::vector<int> triangles;
-                for(size_t k=0;k<mesh.indices.size();k+=3)
-                {
-                    bool wire=false;
-                    for(size_t j=k;j<k+3;++j)wire|=mesh.vertices[mesh.indices[j]].y> -10.2;
-                    if(!wire)triangles.insert(triangles.end(),mesh.indices.begin()+k,mesh.indices.begin()+k+3);
-                }
-                mesh.indices=std::move(triangles);
-                if(mesh.indices.empty())continue;
-            }
             Vec lo{100.,100.,100.},hi=-lo;
             for(auto index:mesh.indices)
             {

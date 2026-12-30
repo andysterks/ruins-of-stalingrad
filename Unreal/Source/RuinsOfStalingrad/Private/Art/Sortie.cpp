@@ -97,6 +97,12 @@ Mesh DiveBomber()
 Mesh TwinEngine()
 {
     Mesh g;
+    for(int i=0;i<Drops;++i)
+    {
+        const double x=RackPosition(i);
+        g.Box({x,0.,-.669},{.21,.216,.494},Dark);
+        g.Box({x,0.,-.875},{.76,.26,.087},Iron);
+    }
     g.Tube({-7.72,0.,.316},{1.07,0.,0.},.245,Dark,12,.89);
     g.Tube({1.077,0.,0.},{5.92,0.,-.123},.89,Olive,12,.721);
     g.Tube({5.889,0.,-.118},{7.52,0.,-.145},.737,Glass,10,.235);
@@ -172,6 +178,53 @@ Mesh ChargeBag()
         g.Box({.169,s*.143,-.014},{.015,.063,.051},Brass);
     }
     g.Beam({.073,-.157,.156},{.073,.127,.234},.046,.032,Wood);
+    return g;
+}
+
+// First-person props, in metres, with the wrist at the origin. X points
+// out of the bag towards the player, positive Y is the wearer's left.
+Mesh PlantingHand(bool left)
+{
+    Mesh g;
+    constexpr Color skin=0xb37a57;
+    const double side=left?1.:-1.;
+    const auto at=[&](double x,double y,double z){return Vec{x,y*side,z};};
+    const Vec palm=at(-.015,-.016,.058);
+    g.Tube({0.,0.,-.023},palm,.039,skin,8,.033);
+    g.Ellipsoid(palm,{.028,.046,.055},skin,8,5);
+    for(int j=0;j<4;++j)
+    {
+        const double y=-.048+.021*j;
+        const double height=.133+(j==1?.007:j==3?-.018:0.);
+        const Vec root=at(-.011,y,.079-.003*j);
+        const Vec joint=at(-.027,y-.012,height);
+        const Vec tip=at(-.045,y-.012,height+.024);
+        const Color c=Tint(skin,1.06-.046*j);
+        g.Ellipsoid(root,{.015,.014,.016},c,6,4);
+        g.Tube(root,joint,.0135,c,7,.011);
+        g.Tube(joint,tip,.011,Tint(c,1.08),7,.009);
+        g.Ellipsoid(tip,{.01,.01,.01},c,6,4);
+    }
+    const Vec joint=at(-.009,-.068,.042),tip=at(-.036,-.084,.081);
+    g.Tube(at(-.006,-.021,.022),joint,.023,skin,7,.018);
+    g.Tube(joint,tip,.018,Tint(skin,1.08),7,.014);
+    g.Ellipsoid(tip,{.014,.014,.015},Tint(skin,1.06),6,4);
+    return g;
+}
+
+Mesh PlantingSleeve()
+{
+    Mesh g;
+    constexpr Color cloth=0x53625e;
+    g.Tube({},North,.081,cloth,9,.055);
+    g.Tube(North*.443,North*.50,.075,Tint(cloth,1.07),9,.081);
+    g.Tube(North*.5,North*.572,.081,Tint(cloth,.84),9,.067);
+    g.Tube(North*.572,North*.641,.068,Tint(cloth,.95),9,.074);
+    g.Tube(North*.641,North*.69,.074,Tint(cloth,.94),9,.067);
+    g.Tube(North*.69,North*.78,.068,Tint(cloth,.84),9,.065);
+    g.Tube(North*.78,North*.922,.065,Tint(cloth,1.09),9,.062);
+    g.Tube(North*.922,North*.985,.063,Tint(cloth,.68),9,.057);
+    g.Tube(North*.948,North*.958,.062,Tint(cloth,1.28),9,.061);
     return g;
 }
 }

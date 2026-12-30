@@ -20,6 +20,7 @@ struct FInventory
     UProceduralMeshComponent *Frag=nullptr,*Hand=nullptr,*Release=nullptr,*Chart=nullptr;
     void Init(AWorksSite& Site,int Slot);
     void Present(int Slot,const Volga::Play::Man& Player,double Time,double Dt,FVector Eye,FRotator Angle,bool Show);
+    bool Stowing=false;
     double Bob=0.,Motion=0.,Run=0.,Tilt=0.,Drift=0.,Previous=0.,Lower=0.,Lift=0.,Load=0.;
 };
 enum class ECue : int

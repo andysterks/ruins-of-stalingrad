@@ -7,7 +7,7 @@ import subprocess
 
 here = Path(__file__).resolve().parent
 args = ArgumentParser(description=__doc__)
-args.add_argument("edit", choices=["compare", "breach", "light", "street", "dive", "scatter", "player", "reel", "all"])
+args.add_argument("edit", choices=["tuning", "east", "eastpass", "compare", "breach", "light", "street", "dive", "scatter", "player", "reel", "all"])
 args.add_argument("--ffmpeg", default="ffmpeg")
 args.add_argument("--folder", type=Path, default=here.parent / "Saved" / "HouseLab")
 args.add_argument("--out", type=Path, default=here.parents[1] / "scratch" / "Reviews" / "TwinHouses")
@@ -28,31 +28,37 @@ def frame(take, n):
 
 
 def export(edit):
-    comparison = edit in ("compare", "scatter")
+    comparison = edit in ("compare", "scatter", "tuning")
     name, take, caption, motor = {
-        "scatter": ("Bomb-Spread", 3, "LIGHT BOMBER    /    SAME MARK", "engines"),
-        "compare": ("Same-Strike", 2, "STUKA    /    SAME IMPACT POINT", "siren"),
-        "breach": ("Satchel", 4, "HOUSE 17    /    SATCHEL", ""),
-        "light": ("Light-Bomber", 3, "LIGHT BOMBER    /    TWO HITS", "engines"),
-        "street": ("Street-Miss", 5, "LIGHT BOMBER    /    BOTH WIDE", "engines"),
-        "dive": ("Stuka", 6, "HOUSE 17    /    STUKA", "siren")
+        # Take 6 is the archived seed 14 flight from 29c3f65.
+        "tuning": ("Stuka-Comparison", 6, "STUKA    /    SAME AIM AND BUILDING", "siren"),
+        "east": ("House-16", 7, "HOUSE 16    /    STUKA", "siren"),
+        "eastpass": ("Four-Bomb-Pass", 8, "HOUSE 16    /    FOUR LIGHT BOMBS", "engines"),
+        "scatter": ("Four-Bombs-Spread", 3, "LIGHT BOMBER    /    SAME MARK", "engines"),
+        "compare": ("New-Strike", 2, "STUKA    /    SAME IMPACT POINT", "siren"),
+        "breach": ("Satchel-Breach", 4, "HOUSE 17    /    SATCHEL", ""),
+        "light": ("Light-Pass", 3, "LIGHT BOMBER    /    FOUR HITS", "engines"),
+        "street": ("Wide-Pass", 5, "LIGHT BOMBER    /    ALL FOUR WIDE", "engines"),
+        "dive": ("Stuka-Revised", 9, "HOUSE 17    /    STUKA", "siren")
     }[edit]
     dest = args.out / (name + ".mp4")
     inputs, filters = [], []
-    for idx in ([take, 5 if edit == "scatter" else 6] if comparison else [take]):
+    for idx in ([take, 5 if edit == "scatter" else 9] if comparison else [take]):
         for n in range(300):
             if not frame(idx, n).is_file():
                 raise RuntimeError(f"Missing frame {frame(idx,n)}")
         inputs += ["-framerate", "30", "-threads", "3", "-i", str(frame(idx, 0).parent / "shot%04d.png")]
     if comparison:
-        left, right = ("TWO ROOF HITS", "BOTH WIDE") if edit == "scatter" else ("01    /    HOUSE 17", "02    /    HOUSE 17")
+        left, right = ("FOUR ROOF HITS", "ALL FOUR WIDE") if edit == "scatter" else ("01    /    HOUSE 17", "02    /    HOUSE 17")
+        if edit == "tuning":
+            left, right = "PREVIOUS", "REVISED"
         filters.extend([
             "[0:v]format=yuv420p,split[craft][source]",
-            "[craft]trim=end_frame=52,setpts=PTS-STARTPTS,"+plate(caption,48,501)+"[a]",
+            "[craft]trim=end_frame=52,setpts=PTS-STARTPTS,"+plate(caption,48,582)+"[a]",
             "[source]trim=start_frame=52,setpts=PTS-STARTPTS,crop=960:1080:592:0[l]",
             "[1:v]format=yuv420p,trim=start_frame=52,setpts=PTS-STARTPTS,crop=960:1080:592:0[r]",
             "[l][r]hstack=inputs=2,drawbox=x=958:y=0:w=4:h=1080:color=0x151918:t=fill,"
-            + plate(left, 46, 286)+","+plate(right, 1006, 286)+"[b]",
+            + plate(left, 46, 225 if edit == "tuning" else 304)+","+plate(right, 1006, 225 if edit == "tuning" else 304)+"[b]",
             "[a][b]concat=n=2:v=1:a=0,fps=30,fade=out:st=9.65:d=0.35[v]"
         ])
     else:
@@ -78,8 +84,8 @@ def export(edit):
         for j in range(5):
             fx("point", .19+j*.523, .053, 1.43)
     if motor == "engines":
-        fx("rupture", 3.079, .87, 1.11, -.29)
-        fx("rupture", 3.259, .89, 1.045, .41)
+        for i, pitch in enumerate((1.18, 1.07, 1.21, 1.12)):
+            fx("rupture", 3.079 + .14*i, .62, pitch, -.42 + i*.28)
     elif motor:
         fx("rupture", 3.08, 1.31)
     else:
@@ -126,12 +132,13 @@ def player(take, name, seconds):
 def reel():
     """A single review cut. Seconds in the exterior camera are condensed."""
     clips = [
-        ("Same-Strike", 0, 10, ""),
-        ("Target-Circle", 0, 2.6, ""),
-        ("Bomb-Spread", 0, 10, ""),
-        ("Through-the-Wall", 0, 12, plate("SATCHEL    /    5 SECOND FUSE", 48, 462, .25, 3.9)),
-        ("Into-the-Ruins", 3, 18, plate("STUKA    /    STREET LEVEL", 48, 424, 0, 2.85)+","+
-            plate("PRONE    /    RUBBLE COVER", 48, 444, 9.47, 11.04)),
+        ("House-16-Opening", 0, 4.8, ""),
+        ("House-16", 0, 10, ""),
+        ("Four-Bomb-Pass", 0, 10, ""),
+        # One placement and both fuses play in real time. Cut across most
+        # of the second hold once the player has reached the next window.
+        ("Chain-Reaction", 0, 17.7, ""),
+        ("Chain-Reaction", 21.65, 34, ""),
     ]
     inputs, filters, parts = [], [], []
     for i, (name, start, end, label) in enumerate(clips):
@@ -143,8 +150,9 @@ def reel():
                        f"atrim=start={start}:end={end},asetpts=PTS-STARTPTS,"
                        f"afade=in:d=0.055,afade=out:st={end-start-.115}:d=0.11[a{i}]")
         parts.append(f"[v{i}][a{i}]")
-    filters.append("".join(parts)+f"concat=n={len(parts)}:v=1:a=1[v][a]")
-    dest = args.out / "House-17.mp4"
+    # Leave headroom for intersample peaks after the final AAC encode.
+    filters.append("".join(parts)+f"concat=n={len(parts)}:v=1:a=1[v][mix];[mix]volume=-2.8dB[a]")
+    dest = args.out / "Twin-Houses.mp4"
     subprocess.run([args.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", *inputs,
                     "-filter_complex", ";".join(filters), "-map", "[v]", "-map", "[a]",
                     "-threads", "8", "-c:v", "libx264", "-preset", "fast", "-crf", "17",
@@ -153,13 +161,15 @@ def reel():
     print(f"Saved {dest}")
 
 
-outdoor = ["compare", "breach", "light", "street", "dive", "scatter"]
-for part in outdoor:
-    if args.edit in (part, "all"):
-        export(part)
+# The review script only needs these four takes. Archived comparisons
+# and individual trials remain optional edits for regression work.
+if args.edit == "all":
+    export("east")
+    export("eastpass")
+elif args.edit not in ("player", "reel"):
+    export(args.edit)
 if args.edit in ("player", "all"):
-    player(10, "Through-the-Wall", 12)
-    player(11, "Into-the-Ruins", 18)
-    player(12, "Target-Circle", 14)
+    player(15, "House-16-Opening", 12)
+    player(16, "Chain-Reaction", 34)
 if args.edit in ("reel", "all"):
     reel()
