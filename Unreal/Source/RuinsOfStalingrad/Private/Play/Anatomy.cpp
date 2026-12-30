@@ -34,9 +34,14 @@ Skeleton Pose(const Man& p,int slot)
     const double droop=.888-crouch+bounce-hit*.052;
     const double waistZ=droop*(1.-flat)+(.187+.026*sway)*flat;
     m.pelvis=p.pos+Up*waistZ-f*(.039+.084*low+.376*flat+.051*rush)+r*(.044*tilt+.014*sway);
-    const double bend=.106+.296*low+.199*rush+.187*hit+1.346*flat+.33*clamber;
+    const double lookUp=Smooth(-.11,.53,p.pitch)*p.aim*(1.-flat);
+    const double bend=.106+.296*low+.199*rush+.187*hit+1.346*flat+.33*clamber-lookUp*(.088+.111*low);
     const Vec up=Unit(f*std::sin(bend)+(Up+r*(tilt*.456))*std::cos(bend));
-    const double twist=(.17+.093*p.aim+.138*sway+.182*hit)*(1.-flat);
+    // A right-handed stance leads with the left shoulder. The torso rotates
+    // under the sights so the support arm can reach a long fore-end.
+    const bool twoHands=p.kit==Primary && !p.Releasing();
+    const double lead=twoHands?(.382+.265*p.aim):.135;
+    const double twist=(-lead+.119*sway+.182*hit+.092*rush)*(1.-flat*.625);
     const Vec right=r*std::cos(twist)+f*std::sin(twist);
     m.right=Unit(right-up*right.Dot(up));
     const Vec front=Unit(Cross(m.right,up));
@@ -54,7 +59,7 @@ Skeleton Pose(const Man& p,int slot)
     const Vec aim=Direction(p.yaw-(.247*(1.-p.aim)+.317*rush+.421*load)*(1.-flat*.81),pitch);
     const Vec side=Unit(aim.Right()),normal=Cross(aim,side);
     m.stock=m.shoulder[1]=m.spine+m.right*.218;
-    m.stock+=up*(.059+.044*p.aim)+m.right*(-.054-.065*p.aim)+aim*(.112-recoil);
+    m.stock+=up*(.059+.044*p.aim)+m.right*(-.054-.065*p.aim)+aim*(.1-recoil);
     const double pistol=p.kit==Secondary?1.:0.;
     m.rifle=m.stock+aim*(.212+.129*pistol)+normal*(.057+.033*pistol);
     m.barrel=m.rifle+aim*(pistol?.321:Class(slot)==Leader?.717:1.046);
@@ -81,8 +86,25 @@ Skeleton Pose(const Man& p,int slot)
         m.toe[j]=m.ankle[j]+Unit(MixPose(toe,-Up*.85+r*(.263*sign)+f*.16,flat))*.157;
         m.toe[j].z=std::max(m.toe[j].z,p.pos.z+.034);
         m.shoulder[j]=m.spine+m.right*(sign*.218);
-        const double grip=j?.083:(pistol?.091:.329);
-        Vec wrist=m.rifle+aim*grip+side*(sign*.021)-normal*(pistol?.084:.068);
+        // Grip coordinates are relative to the receiver. Keep a palm under
+        // the barrel or on the MP 40 magazine well, clear of the drum.
+        constexpr Vec support[Players]={
+            {.333,-.014,-.126},{.435,-.022,-.051},{.387,-.018,-.062},
+            {.392,-.018,-.056},{.428,-.016,-.049},{.388,-.019,-.066}};
+        const bool upright=slot==MP40||slot==MG34;
+        const Vec grip=pistol?Vec{.132,.026*sign,-.086}:
+            (j?(upright?Vec{.142,.02,-.107}:Vec{.129,.02,-.067}):support[slot]);
+        Vec wrist=m.rifle+aim*grip.x+side*grip.y+normal*grip.z;
+        if(!j && twoHands)
+        {
+            // Move the palm along the gun before straightening the elbow.
+            const Vec stretch=wrist-m.shoulder[j];
+            m.shoulder[j]+=Unit(stretch)*Clamp(stretch.Length()-.548,0.,.055);
+            const Vec armSpan=wrist-m.shoulder[j];
+            const double along=armSpan.Dot(aim);
+            const double radial=std::sqrt(std::max(0.,.543*.543-armSpan.Sq()+along*along));
+            wrist=wrist-aim*Clamp(along-radial,0.,slot==MP40?.034:.091);
+        }
         if(j && bolt) wrist+=aim*(.076*handling)+side*(.069*handling)+normal*(.082*handling);
         if(!j) wrist=MixPose(wrist,m.pelvis+front*.231-up*.014,load);
         if(p.kit>=Bomb)

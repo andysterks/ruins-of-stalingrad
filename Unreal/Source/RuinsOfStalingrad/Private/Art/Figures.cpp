@@ -132,10 +132,20 @@ Mesh Soldier(bool olive,bool torsoOnly=false)
         m.Ellipsoid({-.21,0,1.183},{.145,.193,.199},0x896537,7,4);
         m.Tube({-.207,.014,1.28},{-.234,0,1.446},.089,cloth,7,.056);
         m.Tube({-.232,0,1.346},{-.238,0,1.367},.083,trim,7);
-        m.Tube({.135,.21,.891},{.12,-.191,1.431},.068,0x6f5044,8,.076);
-        m.Tube({.12,-.191,1.431},{-.199,-.192,1.417},.076,0x6f5044,8);
-        m.Ellipsoid({.125,-.191,1.423},{.079,.078,.078},0x6f5044,8,4);
-        m.Tube({.139,.215,.884},{.138,.198,.911},.062,0x45372f,8);
+        // A tied greatcoat sits inside the pivot of the shoulder and bends
+        // around the front of the chest so the supporting arm swings clear.
+        const Vec bottom={.116,.211,.913}, chest={.174,.001,1.209}, shoulder={.078,-.145,1.466};
+        m.Tube(bottom,chest,.061,0x6a5042,9,.064);
+        m.Tube(chest,shoulder,.064,0x715646,9,.057);
+        m.Tube(shoulder,{-.197,-.175,1.414},.057,0x705445,9,.062);
+        for(auto p:{bottom,chest,shoulder})m.Ellipsoid(p,{.066,.062,.061},0x6b5242,9,4);
+        const auto bind=[&](Vec a,Vec b,double t)
+        {
+            Vec center=a+(b-a)*t,d=Unit(b-a);
+            m.Tube(center-d*.016,center+d*.016,.067,0x3d2c20,9);
+            m.Tube(center+d*.009,center+d*.014,.068,0x866149,9);
+        };
+        bind(bottom,chest,.085);bind(bottom,chest,.678);bind(chest,shoulder,.702);
     }
     else
     {

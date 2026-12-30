@@ -34,6 +34,43 @@ Arena Range()
     field.Build(w);
     return field;
 }
+void RifleGrip()
+{
+    // Project every palm into the gun's local frame. The support hand
+    // may slide, while the firing hand stays behind the magazine.
+    for(int seat=0;seat<Players;++seat)
+    {
+        bool contact=true,bones=true,behind=true;
+        double farthest=0.,shortest=1.;
+        for(double h:{FullHeight,LowHeight})
+        for(double pitch:{-.47,-.127,0.,.29})
+        for(double aim:{0.,.5,1.})
+        {
+            Man p;
+            p.yaw=2.305;
+            p.height=h;p.pitch=pitch;p.aim=aim;
+            const auto skeleton=Pose(p,seat);
+            const auto direction=Unit(skeleton.barrel-skeleton.rifle);
+            const Vec left=skeleton.hand[0]-skeleton.rifle;
+            const double along=left.Dot(direction);
+            const double dist=(left-direction*along).Length();
+            farthest=std::max(farthest,dist);shortest=std::min(shortest,along);
+            const double limit=seat==MP40?.143:.095;
+            contact&=along>=.272 && dist<=limit;
+            const auto trigger=skeleton.hand[1]-skeleton.rifle;
+            behind&=trigger.Dot(direction)<.194 && trigger.Dot(direction)>.093;
+            for(int i=0;i<2;++i)
+            {
+                bones&=std::abs((skeleton.shoulder[i]-skeleton.elbow[i]).Length()-.305)<.0001;
+                bones&=std::abs((skeleton.elbow[i]-skeleton.hand[i]).Length()-.264)<.0001;
+            }
+        }
+        if(!contact)std::cerr<<"slot "<<seat<<" support max radius "<<farthest<<" min distance "<<shortest<<"\n";
+        Expect(contact,"support palm under bore in standing, crouched and aimed poses");
+        Expect(bones,"two-bone hand reach keeps both sleeve lengths");
+        Expect(behind,"trigger hand behind the feed");
+    }
+}
 void Movement(const Arena& field)
 {
     Man p;
@@ -307,7 +344,7 @@ void Dispatch(const Arena& field)
 int Rules()
 {
     auto stage=Range();
-    Movement(stage);Fighting(stage);Timing(stage);Dispatch(stage);
+    RifleGrip();Movement(stage);Fighting(stage);Timing(stage);Dispatch(stage);
     std::cout<<"rules total="<<checks<<" failed="<<errors<<"\n";
     return errors?1:0;
 }

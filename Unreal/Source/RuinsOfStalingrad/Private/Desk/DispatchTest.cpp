@@ -16,7 +16,11 @@ bool Option(const TCHAR* flag){return FParse::Param(FCommandLine::Get(),flag);}
 void FDispatchTest::Start(FGame& g)
 {
     if(FApp::IsUnattended()&&Option(TEXT("RenderOffscreen"))&&
-        (Option(TEXT("DispatchKeys")) || Option(TEXT("DispatchReview")) || Option(TEXT("DispatchSights")) || Option(TEXT("DispatchAuto")) || Option(TEXT("DispatchSquad"))))
+        (
+#if WITH_EDITOR
+        Option(TEXT("DispatchPortrait")) ||
+#endif
+        Option(TEXT("DispatchKeys")) || Option(TEXT("DispatchReview")) || Option(TEXT("DispatchSights")) || Option(TEXT("DispatchAuto")) || Option(TEXT("DispatchSquad"))))
         g.Survey=MakeShared<FDispatchTest>(g);
 }
 FDispatchTest::FDispatchTest(FGame& game):G(game)
@@ -62,6 +66,23 @@ void FDispatchTest::Advance()
     const double now=FPlatformTime::Seconds();
     if(Step>70 && G.Page==EPage::Playing) Frames.Add((now-Mark)*1000.);
     Mark=now;
+#if WITH_EDITOR
+    if(Option(TEXT("DispatchPortrait")))
+    {
+        // Capture the same original models and lighting used in the live kit screen.
+        if(Step==15) { G.Act(EAction::Solo); G.Clean=true; }
+        const int frame=Step-20;
+        if(frame>=0)
+        {
+            int index=frame/12;
+            if(index>=Players*DistrictCount)Finish();
+            else if(frame%12==0) { G.PickMap(index/Players); G.Pick(index%Players); }
+            else if(frame%12==8)Photo();
+        }
+        ++Step;
+        return;
+    }
+#endif
     if(Option(TEXT("DispatchKeys")))
     {
         Keyboard();

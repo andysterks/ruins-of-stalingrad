@@ -150,6 +150,9 @@ void FPrint::Emblem(float x,float y,int role,uint32 ink)
 void FPrint::Render()
 {
     const bool play=G.Stage.IsValid();
+#if WITH_EDITOR
+    if(!play && G.Survey && G.Clean)return;
+#endif
     if(play && G.Picture && G.Picture->started && G.Page==EPage::Playing) MatchHud();
     else if(!play) Brush(G.Page!=EPage::Front);
     switch(G.Page)
