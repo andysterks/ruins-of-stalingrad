@@ -72,13 +72,14 @@ bool Observer::Predict(const Input& action)
     const bool atHome=(p.pos-field.Info().Home(Team(slot))).FlatSq()<Square(HomeRadius);
     if(atHome)
     {
-        p.throwing=false;p.arm=0.;
+        p.throwing=false;p.arm=0.;p.fireGrace=0;
         return false;
     }
     if(p.kit==Bomb && p.throwing && (action.Press(ReleaseThrow)||!action.Down(ShortLob|HoldTrigger)))
     {
         p.throwing=false;
-        p.arm=p.lastShot=0.;
+        p.arm=ThrowFollow;p.lastShot=9.;p.fireGrace=0;
+        --p.ammo[Bomb];
         p.change=.54;p.cooldown=.71;
         p.kit=Primary;
         return false;
@@ -134,8 +135,13 @@ void Observer::Show(double dt,double partial,Angles view)
     for(int i=0;i<Packets;++i)
     {
         const auto& x=a.charges[i];const auto& y=b.charges[i];
-        if(x.time>0.&&y.time>0.&&y.time<=x.time&&x.owner==y.owner)
-            display.charges[i].pos=Mix(x.pos,y.pos,t);
+        auto& shown=display.charges[i];
+        if(shown.time>0. && x.time>0. && y.time>0. && y.time<=x.time && shown.time<=y.time &&
+           x.owner==y.owner && y.owner==shown.owner)
+        {
+            shown.pos=Mix(x.pos,y.pos,t);
+            shown.time=Mix(x.time,y.time,t);
+        }
     }
     if(display.men[slot].Alive())
     {

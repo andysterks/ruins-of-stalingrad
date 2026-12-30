@@ -45,7 +45,7 @@ Skeleton Pose(const Man& p,int slot)
     const double headAngle=Clamp(p.pitch,-.634,.638)-hit*.21-flat*.422;
     m.head=m.neck+Up*(.163*std::cos(headAngle))+f*(.023-.163*std::sin(headAngle));
     const double handling=Clamp((p.lastShot-.065)/.145)*(1.-Smooth(.568,.929,p.lastShot));
-    const bool bolt=p.kit==Primary && Class(slot)==Rifle;
+    const bool bolt=p.kit==Primary && Class(slot)==Rifle && !p.Releasing();
     const double recoil=(1.-Smooth(.017,.181,p.lastShot))*(p.Down()?.041:.085);
     const double draw=Clamp(p.change/.288);
     const double load=p.load>0.?std::sin(Pi*Clamp(p.load/std::max(.01,Weapons[Gun(slot,p.kit)].reload))):0.;
@@ -88,7 +88,18 @@ Skeleton Pose(const Man& p,int slot)
         if(p.kit>=Bomb)
         {
             const double pull=p.throwing?Smooth(.04,.37,p.arm):0.;
-            wrist=m.shoulder[j]+f*(j?.383-.552*pull:.434)+Up*(j?-.149+.489*pull:-.19+.221*pull)-r*(sign*.129);
+            const Vec raised=m.shoulder[j]+f*(.383-(p.underhand?.322:.552)*pull)
+                +Up*(-.149+(p.underhand?-.313:.489)*pull)-r*(.129-.31*pull);
+            wrist=j?raised:m.shoulder[j]+f*.434+Up*(-.19+.221*pull)+r*.129;
+        }
+        if(p.Releasing())
+        {
+            const double t=ThrowFollow-p.arm;
+            const double extension=Smooth(0.,.122,t);
+            const Vec start=m.shoulder[j]+f*(p.underhand?.061:-.169)+Up*(p.underhand?-.462:.34)+r*.181;
+            const Vec reachHand=m.shoulder[j]+f*.556+Up*(p.underhand?-.037:.113)-r*.086;
+            const Vec gesture=j?MixPose(start,reachHand,extension):m.shoulder[j]+f*.382+r*.121-Up*.049;
+            wrist=MixPose(gesture,wrist,Smooth(.156,ThrowFollow,t));
         }
         wrist=MixPose(wrist,m.spine+f*.271+up*.178+m.right*(sign*.179),clamber);
         wrist=MixPose(wrist,m.pelvis+up*.24+front*.245+m.right*(sign*.027),Smooth(.0,.23,p.aid));

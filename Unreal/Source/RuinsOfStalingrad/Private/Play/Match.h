@@ -62,6 +62,8 @@ private:
     int order=1,historyCount=0;
     int lastTeam=-1;
 };
+bool Settle(const Arena& map,Vec raw,Vec& ground);
+Refusal SupportTarget(const Arena& map,const Round& game,int slot,Vec& target);
 bool CanRelay(const Round& game,int team,const Arena& map);
 bool RelayPad(const Arena& map,const Round& game,int team,Vec& spot);
 bool Protected(const Arena& map,Vec goal,double radius);

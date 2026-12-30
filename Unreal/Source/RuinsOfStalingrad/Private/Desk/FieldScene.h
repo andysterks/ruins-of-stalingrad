@@ -17,7 +17,7 @@ struct FInventory
         UProceduralMeshComponent *Base=nullptr,*Slide=nullptr,*Magazine=nullptr,*Left=nullptr;
     };
     FWeapon Guns[2];
-    UProceduralMeshComponent *Frag=nullptr,*Hand=nullptr,*Chart=nullptr;
+    UProceduralMeshComponent *Frag=nullptr,*Hand=nullptr,*Release=nullptr,*Chart=nullptr;
     void Init(AWorksSite& Site,int Slot);
     void Present(int Slot,const Volga::Play::Man& Player,double Time,double Dt,FVector Eye,FRotator Angle,bool Show);
     double Bob=0.,Motion=0.,Run=0.,Tilt=0.,Drift=0.,Previous=0.,Lower=0.,Lift=0.,Load=0.;
@@ -71,7 +71,7 @@ public:
     void Immediate(int Gun);
     void Sound(ECue Cue,float Volume,float Pitch=1.f,const FVector* Where=nullptr);
 private:
-    Arsenal::FInstances Guns[Volga::Play::Frag],Satchel,Station[2],Bombs,Held,Smoke[2];
+    Arsenal::FInstances Guns[Volga::Play::Frag],Satchel,Station[2],Bombs[2],Held[2],Smoke[2];
     int Lives[6]{},Equipment[6]{},Shoe[6]{},Call[2]{};
     double Footing[6]{},ShotAt[6]{},Charge[6]{},Fall[6]{};
     bool Ready[6]{},Toss[6]{},Cycle[6]{};

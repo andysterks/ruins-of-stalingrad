@@ -189,7 +189,7 @@ void FDispatchTest::Review()
 }
 void FDispatchTest::Sights()
 {
-    const int shot=(Step-30)/168,k=(Step-30)%168;
+    const int shot=(Step-30)/264,k=(Step-30)%264;
     if(Step<30)return;
     if(shot>=Players){Finish();return;}
     auto& c=G.Controls;
@@ -201,8 +201,16 @@ void FDispatchTest::Sights()
     if(k==10)Position();
     if(k>=34 && k<86)c.held|=AimIn|Sprint;
     if(k==88)c.tap|=BringSidearm;
-    if(k>=115)c.held|=AimIn;
-    if(k==32 || k==71 || k==113 || k==155)Photo();
+    if(k>=115 && k<162)c.held|=AimIn;
+    if(k==165)c.tap|=BringFrag;
+    if(k>=192 && k<233)c.held|=shot%3==1?ShortLob:HoldTrigger;
+    if(k==233)c.tap|=ReleaseThrow;
+    if(k==239)
+    {
+        const auto& p=G.Local->state.men[shot];
+        Expect(p.Releasing() && p.underhand==(shot%3==1) && p.lastShot>1.,TEXT("Throw and recover without cycling rifle"));
+    }
+    if(k==32 || k==71 || k==113 || k==155 || k==189 || k==228 || k==239 || k==246)Photo();
 }
 void FDispatchTest::Endurance()
 {

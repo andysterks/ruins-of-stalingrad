@@ -19,16 +19,20 @@ void Match::Use(int i,const Input& cmd)
     auto& p=state.men[i];
     if(cmd.Press(MarkPress)) Mark(i);
     if(cmd.Press(RelayPress)) Relay(i);
-    if(p.Climbing()) return;
+    if(p.Climbing()){p.fireGrace=p.loadGrace=0;return;}
     if(state.InHome(i))
     {
         if(cmd.Press(FirePress) || (p.throwing && cmd.Press(ReleaseThrow))) Deny(i,Refusal::Restricted);
-        p.throwing=false;p.arm=0.;
+        p.throwing=false;p.arm=0.;p.fireGrace=0;
         return;
     }
     if(p.kit>=SmokeCall)
     {
-        if(cmd.Press(FirePress) && p.change<=0.) SupportOrder(i);
+        if(p.fireGrace && p.change<=0.)
+        {
+            p.fireGrace=0;
+            SupportOrder(i);
+        }
         return;
     }
     if(p.kit==Bomb)
@@ -105,14 +109,18 @@ void Match::Bullets(int i,const Input& cmd)
 void Match::Throw(int i)
 {
     auto& p=state.men[i];
-    p.throwing=false;p.arm=0.;
+    p.throwing=false;
+    const Charge primed=Prime(p,i,state.tick);
+    p.arm=0.;
     auto found=std::find_if(state.charges.begin(),state.charges.end(),[](const Charge& g){return g.time<=0.;});
     if(found==state.charges.end() || p.ammo[Bomb]<=0) return;
-    *found=Prime(p,i,state.tick);
+    *found=primed;
     p.cooldown=.71;
+    p.arm=ThrowFollow;
+    p.fireGrace=0;
     --p.ammo[Bomb];
     p.protection=0.;
-    p.lastShot=0.;
+    p.lastShot=9.; // Returning to the rifle must not cycle its bolt.
     Emit({Kind::Thrown,i,-1,int(p.underhand),0,found->pos,found->velocity});
     p.kit=Primary;p.change=.54;
 }

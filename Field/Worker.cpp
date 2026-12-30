@@ -60,8 +60,10 @@ struct Session
         received[i]=sim.state.tick;
         serial[i]=cmd.serial;
         const uint16_t edges=orders[i].tap;
+        const bool lowToss=(edges&FirePress)&&orders[i].Down(ShortLob);
         orders[i]=cmd;
         orders[i].tap|=edges;
+        if(lowToss)orders[i].held|=ShortLob;
     }
     bool Pump(uint32_t id)
     {

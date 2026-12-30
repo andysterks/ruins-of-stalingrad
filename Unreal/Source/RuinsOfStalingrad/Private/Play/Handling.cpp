@@ -29,6 +29,7 @@ void Select(Man& p,int slot,const Input& cmd)
     if(next==p.kit || p.Climbing()) return;
     p.change=next>=SmokeCall?.081:.287;
     p.kit=next;
+    p.fireGrace=p.loadGrace=0;
     p.throwing=false;
     p.arm=p.load=p.aim=p.aid=0.;
     p.steady=false;
@@ -44,7 +45,26 @@ void Prepare(Man& p,int slot,const Input& cmd)
     p.yawKick*=.847;
     p.lastShot=std::min(9.,p.lastShot+TickTime);
     p.lastHit=std::min(9.,p.lastHit+TickTime);
+    const int previous=p.kit;
     if(cmd.Press(KitMask)) Select(p,slot,cmd);
+    // A click in the last 120 ms of a bolt cycle or reload should count.
+    // A long wait, vault, switch or bandage must never fire a stale shot.
+    p.fireGrace=std::max(p.fireGrace-1,0);
+    p.loadGrace=std::max(p.loadGrace-1,0);
+    if(p.Climbing() || cmd.Down(Dress))p.fireGrace=p.loadGrace=0;
+    else if(p.kit==previous)
+    {
+        if(cmd.Press(FirePress))
+        {
+            p.fireGrace=7;
+            p.loadGrace=0;
+        }
+        else if(cmd.Press(LoadPress) && p.kit<=Secondary && p.load<=0.)
+        {
+            p.loadGrace=7;
+            p.fireGrace=0;
+        }
+    }
     int k=p.kit;
     const auto& gun=Weapons[Gun(slot,k)];
     if(k<=Secondary && p.load>0.)
@@ -56,8 +76,12 @@ void Prepare(Man& p,int slot,const Input& cmd)
             p.ammo[k]+=count;p.reserve[k]-=count;
         }
     }
-    else if(k<=Secondary && !p.Climbing() && cmd.Press(LoadPress) && p.ammo[k]<gun.clip
-        && p.reserve[k] && p.lastShot>.127 && p.change==0.) p.load=gun.reload;
+    else if(k<=Secondary && !p.Climbing() && p.loadGrace && p.ammo[k]<gun.clip
+        && p.reserve[k] && p.lastShot>.127 && p.change==0.)
+    {
+        p.load=gun.reload;
+        p.loadGrace=0;
+    }
     const bool ready=p.load<=0. && !p.Climbing() && p.change<=.078;
     const bool aid=cmd.Down(Dress) && ready && p.grounded && p.lastHit>.36 && p.hp<100 && p.dressing &&
         !cmd.Down(HoldTrigger|ShortLob) && !p.throwing && p.velocity.FlatSq()<.34;
@@ -69,19 +93,22 @@ void Prepare(Man& p,int slot,const Input& cmd)
     if(p.steady) p.breath=Approach(p.breath,0.,TickTime*.288);
     else if(!cmd.Down(Sprint)) p.breath=Approach(p.breath,1.,TickTime*.222);
     else if(p.running) p.breath=Approach(p.breath,.066,TickTime*.147);
+    if(p.Releasing()) p.arm=Approach(p.arm,0.,TickTime);
+    if(k==Bomb && p.fireGrace && !p.throwing && cmd.Press(FirePress)) p.underhand=cmd.Down(ShortLob);
     if(k==Bomb && p.ammo[Bomb] && ready && !p.throwing && p.cooldown<=.0 &&
-        (cmd.Down(ShortLob|HoldTrigger) || cmd.Press(FirePress)))
+        (cmd.Down(ShortLob|HoldTrigger) || p.fireGrace))
     {
         p.throwing=true;
-        p.underhand=cmd.Down(ShortLob);
+        if(!p.fireGrace)p.underhand=cmd.Down(ShortLob);
+        p.fireGrace=0;
     }
-    if(p.throwing) p.arm=std::min(.827,p.arm+TickTime);
+    if(p.throwing) p.arm=std::min(FullThrow,p.arm+TickTime);
 }
 bool PeekShot(Man& p,int slot,const Input& cmd)
 {
     if(!p.Alive() || p.kit>Secondary || p.change>0. || p.load>0. || p.Climbing() ||
         p.cooldown>0. || p.running || p.aid>0. || p.ammo[p.kit]<=0) return false;
-    return cmd.Press(FirePress) || (Weapons[Gun(slot,p.kit)].automatic && cmd.Down(HoldTrigger));
+    return p.fireGrace || cmd.Press(FirePress) || (Weapons[Gun(slot,p.kit)].automatic && cmd.Down(HoldTrigger));
 }
 Angles Sight(const Man& p,int slot,uint32_t tick)
 {
@@ -103,6 +130,7 @@ void Kick(Man& p,int slot,uint32_t tick)
     p.yawKick+=rise*.447*std::sin((tick+slot)*2.649);
     p.lastShot=0.;
     p.protection=0.;
+    p.fireGrace=0;
     --p.ammo[p.kit];
 }
 Charge Prime(const Man& p,int slot,uint32_t tick)
@@ -114,7 +142,9 @@ Charge Prime(const Man& p,int slot,uint32_t tick)
     // Start on the eye ray. There is no magic reach through a thin wall.
     bomb.pos=p.Eye();
     bomb.time=FragDelay;
-    bomb.velocity=d*(p.underhand?6.14:15.37)+Up*(p.underhand?1.55:2.042)+p.velocity*.49;
+    const double strength=Smooth(0.,FullThrow,p.arm);
+    const double pace=p.underhand?3.91+2.23*strength:10.83+4.54*strength;
+    bomb.velocity=d*pace+Up*(p.underhand?1.55:2.042)+p.velocity*.49;
     return bomb;
 }
 bool AdvanceCharge(Charge& bomb,const Arena& stage,double dt)
@@ -177,6 +207,8 @@ const char* Hint(Refusal r)
     case Refusal::Invalid:return "Aim at a visible patch of ground";
     case Refusal::Jammed:return "Hostiles too close to deploy";
     case Refusal::Distance:return "Keep clear of both shelters and the satchel";
+    case Refusal::TooClose:return "Aim farther away";
+    case Refusal::Shelter:return "Too close to a shelter";
     case Refusal::LeadOnly:return "Only your squad lead can call support";
     case Refusal::Spent:return "Mortar section spent this round";
     default:return "";

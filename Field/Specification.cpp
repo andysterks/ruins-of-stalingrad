@@ -165,6 +165,67 @@ void Fighting(const Arena& field)
         }
     }
 }
+void Timing(const Arena& field)
+{
+    Match m(field);
+    m.Begin(63,63,0.);
+    auto& p=m.state.men[2];
+    p.pos={-19.5,0.,0.};p.protection=0.;
+    Orders o{};
+    const auto one=[&](uint16_t edge=0)
+    {
+        o[2].tap=edge;
+        m.Advance(o);
+    };
+    const auto wait=[&](int ticks){for(int n=0;n<ticks;++n)one();};
+    o[2].held=Sprint;
+    o[2].forward=1.;
+    wait(6);
+    Expect(p.running,"short sprint");
+    one(FirePress);
+    Expect(p.ammo[0]==4&&!p.running,"quick tap breaks sprint before firing");
+    o={};
+    one(LoadPress);
+    wait(7);
+    Expect(p.load>2.29,"reload just after bolt shot was accepted");
+    wait(127);
+    one(FirePress);
+    wait(10);
+    Expect(p.ammo[0]==4&&p.lastShot<.23,"shot on the final reload frames fires once");
+    one(FirePress);
+    wait(58);
+    Expect(p.ammo[0]==4,"no deferred shot after long bolt lock");
+    one(FirePress);
+    wait(47);
+    one(FirePress);
+    wait(7);
+    Expect(p.ammo[0]==2 && p.lastShot<.13,"tap near end of bolt cycle fires once");
+    wait(46);
+    one(FirePress);
+    one(BringSidearm);
+    wait(20);
+    Expect(p.ammo[1]==8,"switching cancels a pending tap");
+    m.Begin(77,63,0.);
+    p.pos={-21.,3.,0.};
+    p.kit=Bomb;
+    o[2].held=ShortLob;
+    one(FirePress|ReleaseThrow);
+    const auto tap=m.state.charges[0].velocity;
+    Expect(p.ammo[2]==1 && tap.Length()<6.,"quick underhand tap never becomes a long throw");
+    auto thrower=p;
+    thrower.arm=FullThrow;
+    const auto shortFull=Prime(thrower,2,1);
+    thrower.underhand=false;
+    const auto longFull=Prime(thrower,2,1);
+    thrower.arm=0.;
+    Expect(tap.Length()+1.5<shortFull.velocity.Length(),"holding builds toss strength");
+    Expect(Prime(thrower,2,1).velocity.Length()+3.<longFull.velocity.Length() &&
+        longFull.velocity.Length()>15.,"full throw retains the long arc");
+    m.Begin(76,63,0.);
+    p.change=.076;one(FirePress);
+    p.pos={-21.,3.,0.};wait(15);
+    Expect(p.ammo[0]==5,"no shelter fire carried beyond the exit");
+}
 void Dispatch(const Arena& field)
 {
     Match m(field);m.Begin(51,63,0.);
@@ -192,7 +253,20 @@ void Dispatch(const Arena& field)
     t.bank=100;p.pos={-20.,0.,0.};
     o[0].tap=BringBarrage;o[0].pitch=-.128;m.Advance(o);o[0].tap=0;
     for(int k=0;k<7;++k)m.Advance(o);
+    Vec preview;
+    Expect(SupportTarget(field,state,0,preview)==Refusal::Accepted && t.bank==100 && !t.mortarSpent,"preview checks support without spending it");
+    auto probe=state;
+    probe.men[0].pitch=-1.;
+    Expect(SupportTarget(field,probe,0,preview)==Refusal::TooClose,"preview flags dangerously close strike");
+    probe=state;
+    probe.men[0].pos=field.Info().Home(0);
+    Expect(SupportTarget(field,probe,0,preview)==Refusal::Restricted,"preview blocks base use");
+    probe=state;
+    probe.teams[0].bank=40;
+    Expect(SupportTarget(field,probe,0,preview)==Refusal::NoSupply,"preview respects supply cost");
+    SupportTarget(field,state,0,preview);
     o[0].tap=FirePress;m.Advance(o);o[0].tap=0;
+    Expect((t.call.target-preview).Sq()<.11,"sight and server agree on support landing");
     Expect(t.call.delay>5.5 && t.mortarSpent && t.bank==10,"mortar warns before impact and spends shared supply");
     int pops=0;
     for(int k=0;k<357;++k){m.Advance(o);pops+=KindIn(m,Kind::Explosion);}
@@ -233,7 +307,7 @@ void Dispatch(const Arena& field)
 int Rules()
 {
     auto stage=Range();
-    Movement(stage);Fighting(stage);Dispatch(stage);
+    Movement(stage);Fighting(stage);Timing(stage);Dispatch(stage);
     std::cout<<"rules total="<<checks<<" failed="<<errors<<"\n";
     return errors?1:0;
 }

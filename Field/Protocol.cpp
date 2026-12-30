@@ -38,6 +38,7 @@ int Protocol()
         for(int j=0;j<6;++j)
         {
             const auto& p=copy.round.men[j];const auto& s=game.state.men[j];
+            check(p.fireGrace==s.fireGrace && p.loadGrace==s.loadGrace);
             check(p.spawn==s.spawn && p.hp==s.hp && (p.pos-s.pos).Sq()<.000021 && (p.Eye()-s.Eye()).Length()<.009);
         }
         for(size_t j=0;j<events.size();++j)

@@ -42,7 +42,7 @@ void FFieldScene::Display(const Round& state,double dt,bool seeHands)
         if(visible&&!pistol)
         {
             FTransform at=man.Pose[LongGun];
-            if(p.Alive()&&(p.kit>=Bomb||p.aid>0.))
+            if(p.Alive()&&(p.kit>=Bomb||p.aid>0.||p.Releasing()))
             {
                 auto base=man.Pose[Tunic];
                 at=FTransform(FRotator(62.,0.,91.),FVector(-.287,-.06,.049))*base;
@@ -55,12 +55,12 @@ void FFieldScene::Display(const Round& state,double dt,bool seeHands)
         if(visible&&p.kit==Bomb&&p.Alive())
         {
             const auto& grip=man.Pose[Hand+SideCount];
-            Held.Set(i,FTransform(grip.GetRotation(),grip.TransformPosition({.024,-.032,.021})));
+            Held[team].Set(index,FTransform(grip.GetRotation(),grip.TransformPosition({.024,-.032,.021})));
         }
-        else Held.Hide(i);
+        else Held[team].Hide(index);
     }
     Soldiers.Flush();
-    Held.Flush();
+    for(auto& held:Held)held.Flush();
     for(auto& gun:Guns)gun.Flush();
 }
 void FFieldScene::World(const Round& state,double dt)
@@ -100,15 +100,32 @@ void FFieldScene::World(const Round& state,double dt)
     for(int i=0;i<Packets;++i)
     {
         const auto& g=state.charges[i];
-        if(g.time<=0.)Bombs.Hide(i);
-        else
+        for(int side=0;side<2;++side)
         {
+            if(g.time<=0. || Team(g.owner)!=side){Bombs[side].Hide(i);continue;}
             const double age=FragDelay-g.time;
-            Bombs.Set(i,FTransform(FRotator(g.rest?84.:age*516.,i*103.+(g.rest?0.:age*357.),g.rest?5.:age*138.),
-                Unreal(g.pos),FVector(1.067)));
+            FVector at=Unreal(g.pos);
+            double scale=1.067;
+            // Leave the palm before converging with the eye-based collision
+            // trace. Never draw a just-released grenade inside the camera.
+            if(age<.166 && !g.rest)
+            {
+                const double release=Smooth(0.,.166,age);
+                FVector hand;
+                if(g.owner==Slot)
+                {
+                    const bool shortToss=mine.underhand;
+                    hand=Eye*.01+Angle.RotateVector(FVector(.144,.087,shortToss?-.073:-.022));
+                    scale=.25+release*.817;
+                }
+                else hand=Soldiers.Men[g.owner].Pose[Hand+SideCount].GetTranslation();
+                at=FMath::Lerp(hand,at,release);
+            }
+            Bombs[side].Set(i,FTransform(FRotator(g.rest?89.:age*516.,i*103.+(g.rest?0.:age*357.),g.rest?5.:age*138.),
+                at,FVector(scale)));
         }
     }
-    Bombs.Flush();
+    for(auto& bombs:Bombs)bombs.Flush();
     InCloud=0.;
     for(int j=0;j<Bursts;++j)
     {

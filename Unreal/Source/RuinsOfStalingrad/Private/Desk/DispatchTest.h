@@ -28,6 +28,13 @@ private:
     void Sights();
     void Endurance();
     void Network();
+    // Full-match peers steer only via normal controller commands.
+    bool CompleteRound=false,CheckMixer=false;
+    Volga::Play::Brain Pilot;
+    double NextOrder=0.;
+    int Life=-1;
+    TArray<double> Pings;
+    void PlayRound();
     FPlatformMemory::FSharedMemoryRegion* Bench=nullptr;
     int Peer=-1,Seats=0,Phase=0,Voices=0,Heard=0,Pulses=0,Motion=0,Clips=0;
     uint32 Tick=0;

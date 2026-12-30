@@ -143,8 +143,17 @@ void FPrint::Reticle()
         }
         if(p.kit>=SmokeCall)
         {
-            Diamond(CX,CY,6.76f,Brass);
-            Type(p.kit==SmokeCall?TEXT("LMB    SMOKE   /   35"):TEXT("LMB    MORTARS   /   90"),CX,CY+35,18,Brass,Mono,.5,320,1,true);
+            Volga::Vec point;
+            const auto result=SupportTarget(*G.Owner.Site->Land,state,G.Slot,point);
+            const bool available=result==Refusal::Accepted;
+            const bool shell=p.kit==BarrageCall;
+            const uint32 shade=available?Brass:Foe;
+            Diamond(CX,CY,6.76f,shade);
+            FString text=available?FString::Printf(TEXT("LMB   %s   /   %dm"),shell?TEXT("MORTARS"):TEXT("SMOKE"),
+                FMath::RoundToInt32((point-p.pos).Length())):Upper(Volga::Play::Hint(result));
+            const float span=FMath::Min(594.f,12.6f*text.Len()+29.f);
+            Rect(CX-span*.5f,CY+27,span,34,Ink,.827f);
+            Type(text,CX,CY+35,18,shade,Mono,.5,span-18,1,true);
         }
     }
     if(feedback.Hit>0.)
@@ -172,6 +181,10 @@ void FPrint::Reticle()
     {
         if(bomb.time<=0. || bomb.owner<0)continue;
         const auto dir=bomb.pos-p.Eye();
+        // Leave the sight clear on release. A rebound or a throw that
+        // finishes at the thrower's feet still gets the normal warning.
+        if(bomb.owner==G.Slot && !bomb.rest && bomb.time>FragDelay-.82 &&
+            dir.Dot(bomb.velocity)>=0.)continue;
         const float d=dir.Length();
         if(d>threat||!G.Owner.Site->Land->scene.Clear(p.Eye(),bomb.pos,.111))continue;
         threat=d;
@@ -228,7 +241,8 @@ void FPrint::Combat()
         Emblem(l+242,bottom-22,Class(G.Slot),Ivory);
         Type(Upper(Roles[Class(G.Slot)]),l+270,bottom-32,19,Silver,Label,0,260,aim,true);
     }
-    const FString name=call?(me.kit==SmokeCall?TEXT("SMOKE"):TEXT("MORTARS")):Upper(weapon.name);
+    const FString name=call?(me.kit==SmokeCall?TEXT("SMOKE"):TEXT("MORTARS")):
+        me.kit==Bomb?(Team(G.Slot)?TEXT("F1 GRENADE"):TEXT("M24 GRENADE")):Upper(weapon.name);
     const int count=call?team.bank:me.ammo[me.kit];
     const uint32 tint=!count?Low:gun&&count<=(weapon.clip/5)?Brass:Ivory;
     Type(name,r-181,bottom-41,22,Ivory,Bold,1,212,aim,true);
@@ -241,11 +255,11 @@ void FPrint::Combat()
     if(me.aid>0.){hint=TEXT("BANDAGING");progress=me.aid/2.45;}
     else if(me.load>0.){hint=TEXT("RELOADING");progress=1.-me.load/weapon.reload;}
     else if(news.Alert>0.)hint=news.Notice;
-    else if(me.throwing){hint=me.underhand?TEXT("RELEASE    SHORT TOSS"):TEXT("RELEASE    THROW");progress=me.arm/.827;}
+    else if(me.throwing){hint=me.underhand?TEXT("RELEASE    SHORT TOSS"):TEXT("RELEASE    THROW");progress=me.arm/FullThrow;}
     else if(gun&&!count)hint=me.reserve[me.kit]?TEXT("R    RELOAD"):TEXT("OUT OF AMMO    /    SWITCH WEAPON");
-    else if(G.Preferences.Guides && me.kit==Bomb)hint=TEXT("Hold and release    /    LMB   Throw     RMB   Short toss");
+    else if(G.Preferences.Guides && me.kit==Bomb)hint=TEXT("Hold for power    /    LMB   Throw     RMB   Short toss");
     else if(call)
-        hint=team.call.cool>0.?FString::Printf(TEXT("Radio ready in %d seconds"),FMath::CeilToInt32(team.call.cool)):FString(TEXT("Aim at open ground    /    1   Cancel"));
+        hint=team.call.cool>0.?FString::Printf(TEXT("Radio ready in %d seconds"),FMath::CeilToInt32(team.call.cool)):FString(me.kit==SmokeCall?TEXT("SMOKE   35 SUP    /    1   Cancel"):TEXT("MORTARS   90 SUP    /    1   Cancel"));
     if(!hint.IsEmpty())
     {
         const float span=FMath::Clamp(10.61f*hint.Len()+51.f,223.f,620.f);

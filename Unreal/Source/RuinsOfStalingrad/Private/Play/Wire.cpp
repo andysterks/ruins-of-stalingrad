@@ -41,7 +41,8 @@ void WriteMan(Writer& out,const Man& p)
     for(int n:p.reserve)out.U16(n);
     out.U16(p.spawn);
     out.U16(int(p.grounded)|int(p.running)<<1|int(p.duck)<<2|int(p.flat)<<3|int(p.steady)<<4|int(p.dressing)<<5|
-        int(p.throwing)<<6|int(p.underhand)<<7|int(p.preferHome)<<8|int(p.Climbing())<<9);
+        int(p.throwing)<<6|int(p.underhand)<<7|int(p.preferHome)<<8|int(p.Climbing())<<9|
+        p.fireGrace<<10|p.loadGrace<<13);
     if(p.Climbing()){out.Pos(p.climbFrom);out.Pos(p.climbTo);out.Time(p.climb);out.Time(p.climbLength);}
 }
 void ReadMan(Reader& in,Man& p)
@@ -62,6 +63,7 @@ void ReadMan(Reader& in,Man& p)
     const int flags=in.U16();
     p.grounded=flags&1;p.running=flags&2;p.duck=flags&4;p.flat=flags&8;p.steady=flags&16;
     p.dressing=flags&32;p.throwing=flags&64;p.underhand=flags&128;p.preferHome=flags&256;
+    p.fireGrace=(flags>>10)&7;p.loadGrace=(flags>>13)&7;
     p.climb=p.climbLength=0.;
     if(flags&512)
     {

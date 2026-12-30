@@ -10,7 +10,7 @@ constexpr int TickRate=50;
 constexpr double DownTime=10.,ReturnTime=3.,HomeRadius=5.66;
 constexpr int Goal=3, RoundTime=420;
 constexpr int Packets=12, Bursts=8;
-constexpr double FragDelay=3.12;
+constexpr double FragDelay=3.12,FullThrow=.58,ThrowFollow=.32;
 constexpr double ObjectiveReach=1.65;
 enum Role { Leader, Rifle, Gunner };
 enum Weapon { MP40, Shpagin, Kar98, Mosin, MG34, Degtyaryov, Walther, Tokarev, Frag, WeaponCount };
@@ -75,11 +75,14 @@ struct Man
     int stance=Upright,kit=Primary,hp=100;
     int ammo[3]{},reserve[2]{};
     int spawn=0;
+    // Short press buffers in simulation ticks. Clear them when changing hands.
+    int fireGrace=0,loadGrace=0;
     bool grounded=true,running=false,duck=false,flat=false,steady=false;
     bool dressing=true,throwing=false,underhand=false,preferHome=false;
     bool Alive() const {return hp>0;}
     bool Low() const {return stance==Crouched;}
     bool Down() const {return stance==Prone;}
+    bool Releasing() const {return !throwing && arm>0. && kit==Primary;}
     bool Climbing() const {return climbLength>0.;}
     double Eyes() const
     {
@@ -159,7 +162,7 @@ enum class Kind : uint8_t
     RelayBuilt,RelayHit,RelayLost,SupportCalled,Smoke,Denied,Return,Heal,Jump,Clamber,Empty,Load,
     Distant,ImpactBody
 };
-enum class Refusal { Blocked, NoSupply, Cooling, Already, Restricted, Overhead, Invalid, Jammed, Distance, LeadOnly, Spent };
+enum class Refusal { Blocked, NoSupply, Cooling, Already, Restricted, Overhead, Invalid, Jammed, Distance, LeadOnly, Spent, TooClose, Shelter, Accepted };
 struct Event
 {
     Kind what=Kind::Fired;

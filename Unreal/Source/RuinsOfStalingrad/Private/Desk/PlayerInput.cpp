@@ -196,6 +196,15 @@ void FGame::Keys(APlayerController& pc,double dt)
     if(MapOpen||Guide||Roster||!FocusOK||!Picture || !Picture->started)
     {
         Controls={};
+        // A glance at the map or roster shouldn't leave you standing in
+        // the street. Full menus and loss of focus still stop all motion.
+        if((MapOpen||Roster) && !Guide && FocusOK && Picture && Picture->started)
+        {
+            Controls.forward=axis(EKeys::W,EKeys::S);
+            Controls.strafe=axis(EKeys::D,EKeys::A);
+            if(held(EKeys::LeftShift)||held(EKeys::RightShift))Controls.held|=Sprint;
+            if(held(EKeys::LeftControl)||held(EKeys::RightControl))Controls.held|=HoldDuck;
+        }
         HoldFire=.083;
         return;
     }
@@ -211,14 +220,17 @@ void FGame::Keys(APlayerController& pc,double dt)
     auto& cmd=Controls;
     cmd.forward=axis(EKeys::W,EKeys::S);
     cmd.strafe=axis(EKeys::D,EKeys::A);
+    const bool pendingShort=cmd.Press(FirePress)&&cmd.Down(ShortLob);
     cmd.held=0;
     const bool lh=held(EKeys::LeftMouseButton),rh=held(EKeys::RightMouseButton);
     if(HoldFire<=0.)
     {
         if(lh)cmd.held|=HoldTrigger;
-        if(rh)cmd.held|=p.kit==Bomb?ShortLob:AimIn;
+        if(p.kit==Bomb && (rh||pendingShort||tap(EKeys::RightMouseButton)))cmd.held|=ShortLob;
+        else if(rh)cmd.held|=AimIn;
         if(tap(EKeys::LeftMouseButton) || (p.kit==Bomb&&tap(EKeys::RightMouseButton)))cmd.tap|=FirePress;
-        if(pc.WasInputKeyJustReleased(EKeys::LeftMouseButton) || pc.WasInputKeyJustReleased(EKeys::RightMouseButton))cmd.tap|=ReleaseThrow;
+        if(!lh&&!rh && (pc.WasInputKeyJustReleased(EKeys::LeftMouseButton) ||
+            pc.WasInputKeyJustReleased(EKeys::RightMouseButton)))cmd.tap|=ReleaseThrow;
     }
     if(held(EKeys::LeftShift)||held(EKeys::RightShift))cmd.held|=Sprint;
     if(held(EKeys::LeftControl)||held(EKeys::RightControl))cmd.held|=HoldDuck;

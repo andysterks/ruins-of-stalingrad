@@ -27,13 +27,13 @@ void FFieldScene::Init(ARuinsWalker& Walker,int Player)
             if(k==LongGun)continue;
             Soldiers.Kits[side].Mesh[k].Init(*Site,uniform[k],Site->Paint,Players/2,true);
         }
+        Held[side].Init(*Site,side?Grenade(true):StickGrenade(true),Site->Paint,Players/2,true);
+        Bombs[side].Init(*Site,side?Grenade(false):StickGrenade(false),Site->Paint,Packets,true);
         Station[side].Init(*Site,Gear::Telephone(side),Site->Paint,1,true);
         Smoke[side].Init(*Site,Gear::Cloud(side),Site->Soot,Bursts*3);
     }
     for(int gun=0;gun<Play::Frag;++gun)Guns[gun].Init(*Site,Gear::Body(gun,false),Site->Paint,gun>=Walther?Players/2:1,true);
     Satchel.Init(*Site,Gear::Case(),Site->Paint,1,true);
-    Held.Init(*Site,Grenade(true),Site->Paint,Players,true);
-    Bombs.Init(*Site,Grenade(false),Site->Paint,Packets,true);
     Hands.Init(*Site,Slot);
     Fx.Init(*Site);
     Equip();

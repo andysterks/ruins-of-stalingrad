@@ -25,8 +25,9 @@ void FInventory::Init(AWorksSite& Site,int Slot)
         gun.Magazine=Piece(Gear::Magazine(id,true));
         gun.Left=Piece(Gear::SupportHand(id,Team(Slot)));
     }
-    Frag=Piece(Grenade(true));
-    Hand=Piece(ThrowingHand());
+    Frag=Piece(Team(Slot)?Grenade(true):StickGrenade(true));
+    Hand=Piece(ThrowingHand(Team(Slot)));
+    Release=Piece(ThrowingHand(Team(Slot),true));
     if(Class(Slot)==Leader)Chart=Piece(Gear::FieldGlass(Team(Slot)));
 }
 namespace
@@ -53,12 +54,13 @@ void FInventory::Present(int slot,const Man& p,double time,double dt,FVector eye
     const double loading=Smooth(0.,.19,progress)*(1.-Smooth(.78,1.,progress));
     for(int index=0;index<2;++index)
     {
-        bool here=show && index==kit;
+        bool here=show && index==kit && !p.Releasing();
         Visible(Guns[index].Base,here);Visible(Guns[index].Slide,here);
         Visible(Guns[index].Left,here);
         Visible(Guns[index].Magazine,here&&(!clip||(progress>.103&&progress<.756)));
     }
     Visible(Hand,show&&kit==Bomb);
+    Visible(Release,show&&p.Releasing());
     Visible(Frag,show&&kit==Bomb);
     Visible(Chart,show&&kit>=SmokeCall);
     if(!show)return;
@@ -78,11 +80,23 @@ void FInventory::Present(int slot,const Man& p,double time,double dt,FVector eye
     const double step=std::cos(2.*p.stride)*Motion;
     const double change=Smooth(0.,.284,p.change);
     const double lower=.24*change+.089*Run+.38*Lower;
+    if(p.Releasing())
+    {
+        const double t=ThrowFollow-p.arm;
+        const double extend=Smooth(0.,.119,t),drop=Smooth(.103,ThrowFollow,t);
+        const double start=p.underhand?-.219:-.097;
+        const FVector point(.326+.214*extend-.117*drop,.256-.141*extend+.139*drop,
+            start+((p.underhand?-.133:-.052)-start)*extend-.357*drop);
+        const FRotator offset(14.-27.*extend-21.*drop,-19.+19.*drop,-22.+(p.underhand?39.:-27.)*extend);
+        Release->SetWorldTransform(FTransform(angle.Quaternion()*offset.Quaternion(),
+            eye+angle.RotateVector(point)*25.,FVector(.25)));
+        return;
+    }
     if(kit==Bomb)
     {
         const double prep=p.throwing?Smooth(.0,.33,p.arm):0.;
         const bool shortLob=p.underhand;
-        const FVector pt(.426-.111*prep,.21+.054*prep+.01*Bob,
+        const FVector pt((Team(slot)?.426:.472)-.111*prep,.21+.054*prep+.01*Bob,
             -.161+(shortLob?-.039:.056)*prep-lower+.006*step+.002*std::sin(breathe));
         const FRotator offset(-2.+prep*16.,12.-prep*34.,-17.-prep*9.);
         const FTransform place(angle.Quaternion()*offset.Quaternion(),eye+angle.RotateVector(pt)*25.,FVector(.25));

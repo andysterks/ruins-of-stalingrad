@@ -31,7 +31,7 @@ void FDispatchTest::Network()
         if(now-PhaseStart>.49)Finish();
         return;
     }
-    if(now-Time>(Seats==2?612.:102.) ||
+    if(now-Time>((CompleteRound || Seats==2)?612.:102.) ||
         (!G.Online && Phase!=Waiting && Phase!=Gone))
     {
         Expect(false,G.Note.IsEmpty()?FString::Printf(TEXT("Session timed out in phase %d"),Phase):G.Note);
@@ -52,6 +52,8 @@ void FDispatchTest::Network()
         {
             Expect(false,TEXT("Missing launcher for the peer test"));Finish();return;
         }
+        CompleteRound=FParse::Param(args,TEXT("FullMatch"));
+        CheckMixer=FParse::Param(args,TEXT("CheckMixer"));
         G.Preferences.Tag=FString::Printf(TEXT("DELTA%d"),Peer+1);
         if(!Peer){G.Act(A::Private);G.Act(A::Seat,0);G.Act(A::Start);phase(Connecting);}
     }
@@ -108,7 +110,7 @@ void FDispatchTest::Network()
     if(Phase==Barrier)
     {
         for(int i=0;i<Seats;++i)if(!static_cast<volatile uint8*>(shared)[20+i])return;
-        if(Seats==2)
+        if(Seats==2 || CompleteRound)
         {
             if(!Peer&&now-PhaseStart>1.&&G.Page==EPage::Finished){G.Act(A::Rematch);phase(Reforming);}
             if(Peer&&G.Page==EPage::Room)phase(Reforming);
@@ -122,8 +124,9 @@ void FDispatchTest::Network()
         shared[36+Peer]=1;
         phase(Returned);
     }
-    if(Phase==Returned && shared[36] && shared[37])
+    if(Phase==Returned)
     {
+        for(int i=0;i<Seats;++i)if(!static_cast<volatile uint8*>(shared)[36+i])return;
         G.Front();phase(Leaving);
     }
     if(!G.Picture || !G.Picture->started || !G.Stage)return;
@@ -145,7 +148,12 @@ void FDispatchTest::Network()
         }
         const auto& me=round.men[G.Slot];
         if(!round.InHome(G.Slot) && me.Alive())Motion=1;
-        if(round.Live())March();
+        if(client->PingSamples>uint32(Pings.Num()))Pings.Add(client->LastPing);
+        if(round.Live())
+        {
+            if(CompleteRound) PlayRound();
+            else March();
+        }
         if(round.tick>=255 && round.tick<424 && !duo && now-LastRadio>.04 && Voices<25)
         {
             // An attenuated test tone exercises normal voice encode, receive,
@@ -160,14 +168,14 @@ void FDispatchTest::Network()
         if(!Peer&&round.tick>=267 && !Shots)Photo();
         if(!Peer&&round.tick>=412 && Shots==1)Photo();
         if(!Peer&&round.tick>=551 && Shots==2)Photo();
-        if(!duo && !Peer && Phase==InPlay && round.tick>=620)
+        if(!duo && !CompleteRound && !Peer && Phase==InPlay && round.tick>=620)
         {
             Proof();
             Expect(G.Host(),TEXT("Host is still in control"));
             G.Front();
             phase(Gone);return;
         }
-        if(!duo&&round.tick>967)
+        if(!duo&&!CompleteRound&&round.tick>967)
         {
             if(Peer!=0)Proof();
             Expect(Relieved && Transferred && Joined(room.Humans)==Seats,TEXT("Host handed off, bot filled in, peer rejoined"));
@@ -175,10 +183,22 @@ void FDispatchTest::Network()
             shared[20+Peer]=1;
             phase(Barrier);
         }
-        if(duo&&G.Page==EPage::Finished)
+        if((duo || CompleteRound)&&G.Page==EPage::Finished)
         {
             Record+=FString::Printf(TEXT("End score %d-%d  ticks %d   final deliveries %d\n"),round.teams[0].score,
-                round.teams[1].score,int(round.tick),round.stats[0].delivered+round.stats[1].delivered);
+                round.teams[1].score,int(round.tick),round.teams[0].score+round.teams[1].score);
+            int kills=0,deaths=0,deliveries=0;
+            for(const auto& stats:round.stats)
+            {
+                kills+=stats.kills;deaths+=stats.deaths;deliveries+=stats.delivered;
+            }
+            Record+=FString::Printf(TEXT("Totals kills %d losses %d deliveries %d\n"),kills,deaths,deliveries);
+            Expect(deliveries==round.teams[0].score+round.teams[1].score,TEXT("Team and individual deliveries agree"));
+            if(CompleteRound)
+            {
+                Expect(Joined(room.Humans)==Seats,TEXT("All clients still connected at victory"));
+                Expect(kills>0 && deaths>=kills,TEXT("Live hits and casualties across clients"));
+            }
             Proof();
             Expect(round.phase==Victory,TEXT("Online round ended in the game"));
             if(!Peer)Photo();
@@ -186,6 +206,33 @@ void FDispatchTest::Network()
             phase(Barrier);
         }
     }
+}
+void FDispatchTest::PlayRound()
+{
+    // Only enabled with the local test launcher's private, ephemeral ticket.
+    // Run the normal offline bot's movement and aim through the same input
+    // packets, prediction, audiovisual feedback and server rules as a player.
+    const auto& round=G.Picture->display;
+    const auto& p=round.men[G.Slot];
+    if(!p.Alive())return;
+    if(p.spawn!=Life)
+    {
+        Life=p.spawn;
+        Pilot.Reset(189478u+round.tick+Life*44579u,G.Slot);
+        NextOrder=G.Lifetime;
+    }
+    NextOrder=FMath::Max(NextOrder,G.Lifetime-.079);
+    const auto& field=*G.Owner.Site->Land;
+    auto taps=G.Controls.tap;
+    while(G.Lifetime+.000001>=NextOrder)
+    {
+        Pilot.last=Pilot.Decide(G.Slot,round,field);
+        taps|=Pilot.last.tap;
+        NextOrder+=TickTime;
+    }
+    G.Controls=Pilot.last;
+    G.Controls.tap=taps;
+    G.Aim={G.Controls.yaw,G.Controls.pitch};
 }
 void FDispatchTest::March()
 {
@@ -218,6 +265,12 @@ void FDispatchTest::Proof()
     const auto& socket=*G.Online;
     Record+=FString::Printf(TEXT("Seat %d  district %d  frames %d  drops %d  RTT %.1fms  peak gap %.0fms  in %.1fKB/s  out %.1fKB/s   spoke %d  received %d  fired %d\n"),
         G.Slot,G.Map,socket.Count,socket.Lost,Latency/FMath::Max(1,Pulses),MaxGap,socket.ReceivedRate*.001,socket.SentRate*.001,Voices,Clips,G.Stage->Bullets);
+    if(!Pings.IsEmpty())
+    {
+        Pings.Sort();
+        Record+=FString::Printf(TEXT("Latency n=%d p50=%.1fms p95=%.1fms queuedAudio=%d\n"),
+            Pings.Num(),Pings[Pings.Num()/2],Pings[Pings.Num()*95/100],G.Radio.Queued);
+    }
     Expect(G.Radio.Captured==0,TEXT("Hardware microphone was not used"));
     Expect(socket.Count>215 && socket.PingMs>0. && socket.Fault.IsEmpty(),TEXT("Live snapshot stream and RTT"));
     Expect(Motion!=0,TEXT("Movement acknowledged outside safe spawn"));
@@ -225,6 +278,7 @@ void FDispatchTest::Proof()
     if(Seats==6)
     {
         const int mask=Team(G.Slot)?42:21;
+        if(CheckMixer)Expect(G.Radio.Queued>=44,TEXT("Audio components accepted the squad test signal"));
         Expect(Voices==25&&Clips>=44&&Heard==(mask&~(1<<G.Slot)),TEXT("Only the two squadmates heard over the radio"));
     }
 }

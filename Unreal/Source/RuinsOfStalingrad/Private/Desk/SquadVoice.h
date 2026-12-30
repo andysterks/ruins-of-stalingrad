@@ -19,7 +19,7 @@ public:
     void ToggleMute();
     bool Speaking(int Seat) const {return FPlatformTime::Seconds()-LastWord[Seat]<.26;}
     bool Muted=false,Talking=false,NoMic=false;
-    int Played=0,Captured=0;
+    int Played=0,Captured=0,Queued=0;
     float Volume=1.f,Level=0.f;
 private:
     TSharedPtr<IVoiceCapture> Device;

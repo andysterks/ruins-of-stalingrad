@@ -135,31 +135,41 @@ void Match::Mark(int i)
     side.ping={target,8.,i};
     Emit({Kind::Mark,i,Team(i),int(red),0,target});
 }
+// The radio operator sees the same ground and roof checks used on the server.
+// This query spends no supplies and never inspects unseen opponents.
+Refusal SupportTarget(const Arena& field,const Round& state,int i,Vec& q)
+{
+    const auto& p=state.men[i];
+    const auto& team=state.teams[Team(i)];
+    const bool shells=p.kit==BarrageCall;
+    if(Class(i)!=Leader)return Refusal::LeadOnly;
+    if(!shells && p.kit!=SmokeCall)return Refusal::Invalid;
+    if(state.InHome(i))return Refusal::Restricted;
+    if(shells && team.mortarSpent)return Refusal::Spent;
+    if(team.bank<(shells?90:35))return Refusal::NoSupply;
+    if(team.call.cool>0.)return Refusal::Cooling;
+    Impact hit{69.};
+    const Vec eye=p.Eye(),dir=Sight(p,i,state.tick).Ray();
+    if(!field.scene.Ray(eye,dir,hit))return Refusal::Invalid;
+    if(hit.range<(shells?9.:3.45))return Refusal::TooClose;
+    const Vec raw=eye+dir*hit.range+hit.normal*.066;
+    if(raw.z>7. || raw.z< -3.5 || !Settle(field,raw,q))return Refusal::Invalid;
+    if((raw-q).Sq()>Square(3.66) || field.walk.Find(q,3.12,field.walk.Largest)<0)return Refusal::Invalid;
+    if(Protected(field,q,shells?12.72:9.25))return Refusal::Shelter;
+    Impact ceiling{19.};
+    if(shells && field.scene.Ray(q+Up*.23,Up,ceiling))return Refusal::Overhead;
+    return Refusal::Accepted;
+}
 void Match::SupportOrder(int i)
 {
+    Vec q;
+    const auto result=SupportTarget(field,state,i,q);
+    if(result!=Refusal::Accepted){Deny(i,result);return;}
     auto& p=state.men[i];
     auto& team=state.teams[Team(i)];
     auto& call=team.call;
     const bool shells=p.kit==BarrageCall;
-    const int cost=shells?90:35;
-    if(Class(i)!=Leader){Deny(i,Refusal::LeadOnly);return;}
-    if(shells && team.mortarSpent){Deny(i,Refusal::Spent);return;}
-    if(team.bank<cost){Deny(i,Refusal::NoSupply);return;}
-    if(call.cool>0.){Deny(i,Refusal::Cooling);return;}
-    Impact hit{69.};
-    const Vec eye=p.Eye(),dir=Sight(p,i,state.tick).Ray();
-    if(!field.scene.Ray(eye,dir,hit) || hit.range<(shells?9.:3.45))
-    {
-        Deny(i,Refusal::Invalid);return;
-    }
-    Vec raw=eye+dir*hit.range+hit.normal*.066;
-    if(raw.z>7. || raw.z< -3.5){Deny(i,Refusal::Invalid);return;}
-    Vec q=DropToGround(raw);
-    if((raw-q).Sq()>Square(3.66) || field.walk.Find(q,3.12,field.walk.Largest)<0){Deny(i,Refusal::Invalid);return;}
-    if(Protected(field,q,shells?12.72:9.25)){Deny(i,Refusal::Distance);return;}
-    Impact ceiling{19.};
-    if(shells && field.scene.Ray(q+Up*.23,Up,ceiling)){Deny(i,Refusal::Overhead);return;}
-    team.bank-=cost;
+    team.bank-=shells?90:35;
     if(shells) team.mortarSpent=true;
     call={q,shells?5.6:1.43,shells?44.:25.,p.kit,0};
     Emit({Kind::SupportCalled,i,Team(i),p.kit,0,q,{},call.delay});
@@ -198,7 +208,8 @@ void Match::Services()
             const Vec r=Direction((call.target-state.men[t].pos).Heading()).Right();
             for(int j=-1;j<=1;++j)
             {
-                Vec p=DropToGround(call.target+r*(3.124*j));
+                Vec p;
+                if(!Settle(field,call.target+r*(3.124*j),p) || (p-call.target).Sq()>Square(5.14))continue;
                 auto& slot=*std::min_element(state.clouds.begin(),state.clouds.end(),
                     [](const auto& a,const auto& b){return a.time<b.time;});
                 slot={p,14.};

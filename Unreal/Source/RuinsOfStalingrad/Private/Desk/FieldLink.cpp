@@ -49,7 +49,7 @@ void FFieldLink::Call(int Map,int Seat,const FString& Invite,const FString& Tag)
     Drop();
     Fault.Reset();Tip.Reset();
     Heard=SampleTime=FPlatformTime::Seconds();
-    SentPing=-20.;LastFrame=0.;
+    SentPing=-20.;LastFrame=0.;PingSamples=0;LastPing=0.;
     Socket=FWebSocketsModule::Get().CreateWebSocket(TEXT("wss://tanks.sterkowitz.com/ruins/play"));
     Socket->SetTextMessageMemoryLimit(1024);
     TWeakPtr<FFieldLink> Weak=AsShared();
@@ -151,6 +151,7 @@ void FFieldLink::Parse(std::span<const uint8> Data)
         if(In.U32()==Stamp && In.End())
         {
             const double Sample=FMath::Clamp((Heard-SentPing)*1000.,.1,3000.);
+            LastPing=Sample;++PingSamples;
             PingMs=PingMs>0.?PingMs+.36*(Sample-PingMs):Sample;
         }
         return;

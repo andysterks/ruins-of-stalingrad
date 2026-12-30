@@ -88,12 +88,14 @@ void FDispatchTest::Keyboard()
     press(EKeys::W,702,51);
     press(EKeys::SpaceBar,764);
     press(EKeys::E,831,25);
+    press(EKeys::W,855,18);
     press(EKeys::M,860);
     press(EKeys::Escape,879);
-    press(EKeys::Tab,888,18);
+    press(EKeys::Tab,888,18);press(EKeys::S,890,12);
     press(EKeys::Escape,911);press(EKeys::Enter,942);
     press(EKeys::H,959);
     press(EKeys::H,974);
+    press(EKeys::G,1003);press(EKeys::RightMouseButton,1025,1);
     if(Step==981)pc.InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),EKeys::MouseX,
                 130.f,1.f/60.f,1,FPlatformTime::Cycles64()));
     switch(Step)
@@ -113,15 +115,21 @@ void FDispatchTest::Keyboard()
     case 743:Expect(p.running&&(p.pos-StartSpot).FlatSq()>.8,TEXT("Shift opens stance and accelerates"));break;
     case 778:Expect(!p.grounded,TEXT("Space jumps"));Photo();break;
     case 850:Expect(p.lean>.6,TEXT("E leans right"));break;
+    case 868:Expect(G.MapOpen && G.Controls.forward>0.,TEXT("Read the map while advancing"));break;
     case 871:Expect(G.MapOpen,TEXT("M opens map"));Photo();break;
     case 886:Expect(!G.MapOpen&&G.Page==EPage::Playing,TEXT("Escape closes map"));break;
+    case 896:Expect(G.Roster && G.Controls.forward<0.,TEXT("Check scores without stopping movement"));break;
     case 899:Expect(G.Roster,TEXT("Tab shows squad score"));break;
     case 921:Expect(G.Page==EPage::Break,TEXT("Escape pauses"));Tick=state.tick;break;
     case 939:Expect(state.tick==Tick,TEXT("Offline simulation paused"));break;
     case 955:Expect(G.Page==EPage::Playing&&state.tick>Tick,TEXT("Enter resumes"));break;
     case 969:Expect(G.Guide,TEXT("H shows controls"));break;
     case 995:Expect(FMath::Abs(Wrap(G.Aim.yaw-ViewYaw))>.025,TEXT("Mouse turns the camera"));Photo();break;
-    case 1008:Finish();break;
+    case 1023:Expect(p.kit==Bomb && p.change==0.,TEXT("Grenade drawn for underhand throw"));Photo();break;
+    case 1031:Expect(p.Releasing() && p.underhand && p.ammo[2]==1,TEXT("Short right mouse click tosses one grenade"));Photo();break;
+    case 1042:Photo();break;
+    case 1076:Expect(p.kit==Primary && !p.change && !p.Releasing(),TEXT("Return to primary after the toss"));Photo();break;
+    case 1085:Finish();break;
     }
 }
 }

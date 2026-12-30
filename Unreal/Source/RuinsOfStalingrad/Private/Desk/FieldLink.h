@@ -35,7 +35,8 @@ public:
     FString Fault,Tip;
     TArray<Volga::Play::Wire::Message> Inbox;
     TArray<FSoundByte> Speech;
-    double PingMs=0.,JitterMs=0.,ReceivedRate=0.,SentRate=0.;
+    double PingMs=0.,LastPing=0.,JitterMs=0.,ReceivedRate=0.,SentRate=0.;
+    uint32 PingSamples=0;
     uint32 RosterId=0;
     int Count=0,Lost=0,RadioPackets=0;
 private:

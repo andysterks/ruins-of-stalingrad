@@ -42,6 +42,7 @@ void Match::Attendance(int mask)
         crew[i].Reset(seed^state.tick,i);
         state.men[i].throwing=false;
         state.men[i].arm=0.;
+        state.men[i].fireGrace=state.men[i].loadGrace=0;
         state.men[i].preferHome=false;
     }
     humans=mask;
@@ -89,14 +90,21 @@ void Match::Spawn(int i,bool initial)
     assist[i]={};
     if(!initial) Emit({Kind::Respawn,i,i,int(front),0,soldier.pos});
 }
+bool Settle(const Arena& field,Vec p,Vec& spot)
+{
+    spot=p;
+    if(field.floor.CanStand(spot,FlatHeight,.39,.117)) return true;
+    const auto space=field.floor.Room(p,.284,.149);
+    if(space.floor>NoFloor+.1 && space.floor<12.) {spot=p;spot.z=space.floor;return true;}
+    int id=field.walk.Find(p,4.,field.walk.Largest);
+    if(id<0)return false;
+    spot=field.walk.nodes[id].p;
+    return true;
+}
 Vec Match::DropToGround(Vec p) const
 {
-    auto spot=p;
-    if(field.floor.CanStand(spot,FlatHeight,.39,.117)) return spot;
-    const auto space=field.floor.Room(p,.284,.149);
-    if(space.floor>NoFloor+.1 && space.floor<12.) {spot.z=space.floor;return spot;}
-    int id=field.walk.Find(p,4.,field.walk.Largest);
-    return id<0?field.Info().pickups[state.parcel]:field.walk.nodes[id].p;
+    Vec spot;
+    return Settle(field,p,spot)?spot:field.Info().pickups[state.parcel];
 }
 void Match::Drop(int i)
 {

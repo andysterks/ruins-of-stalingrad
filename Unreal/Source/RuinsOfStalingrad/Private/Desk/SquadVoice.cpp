@@ -119,6 +119,7 @@ void FSquadVoice::Receive(UObject* Context,const FSoundByte& Block)
     Wave->QueueAudio(reinterpret_cast<const uint8*>(Words.data()),sizeof(Words));
     Speaker->SetVolumeMultiplier(Volume);
     if(!Speaker->IsPlaying()) Speaker->Play();
+    if(Speaker->IsPlaying())++Queued;
 }
 void FSquadVoice::Tick(UObject* Context,FFieldLink& Room,bool KeyDown)
 {

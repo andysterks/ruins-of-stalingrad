@@ -77,7 +77,8 @@ Mesh Rifle(bool firstPerson=true);
 Mesh Bolt();
 Mesh Clip();
 Mesh Grenade(bool held=false);
-Mesh ThrowingHand();
+Mesh StickGrenade(bool held=true);
+Mesh ThrowingHand(int team=1,bool released=false);
 struct Entry
 {
     const char* name;

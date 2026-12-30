@@ -97,7 +97,7 @@ void Locomotion(Man& p,int slot,const Arena& stage,const Input& cmd,bool carryin
     }
     const bool steadyAim=p.kit<=Secondary && cmd.Down(AimIn);
     const bool rush=cmd.Down(Sprint) && !steadyAim && !cmd.Down(Dress) &&
-        !cmd.Down(HoldTrigger) && !p.throwing && !cmd.Down(ShortLob);
+        !cmd.Down(HoldTrigger) && !p.fireGrace && !p.throwing && !cmd.Down(ShortLob);
     if(rush){p.duck=false;p.flat=false;}
     const bool rise=cmd.Press(JumpPress) && p.stance!=Upright;
     if(rise){p.flat=false;p.duck=false;}
