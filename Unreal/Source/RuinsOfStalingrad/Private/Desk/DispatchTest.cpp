@@ -1,4 +1,7 @@
 #include "Desk/DispatchTest.h"
+#include "Engine/Engine.h"
+#include "RenderingThread.h"
+#include "RHICommandList.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -20,7 +23,8 @@ void FDispatchTest::Start(FGame& g)
 #if WITH_EDITOR
         Option(TEXT("DispatchPortrait")) || Option(TEXT("DispatchScenes")) || Option(TEXT("DispatchReel")) ||
 #endif
-        Option(TEXT("DispatchKeys")) || Option(TEXT("DispatchReview")) || Option(TEXT("DispatchSights")) || Option(TEXT("DispatchAuto")) || Option(TEXT("DispatchSquad"))))
+        Option(TEXT("DispatchKeys")) || Option(TEXT("DispatchReview")) || Option(TEXT("DispatchSights")) ||
+        Option(TEXT("DispatchAuto")) || Option(TEXT("DispatchFalls")) || Option(TEXT("DispatchSquad"))))
         g.Survey=MakeShared<FDispatchTest>(g);
 }
 FDispatchTest::FDispatchTest(FGame& game):G(game)
@@ -28,6 +32,17 @@ FDispatchTest::FDispatchTest(FGame& game):G(game)
     Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Dispatch"));
     IFileManager::Get().MakeDirectory(*Folder,true);
     Mark=Time=FPlatformTime::Seconds();
+    if(FApp::CanEverRender() && GDynamicRHI && RHIGetInterfaceType()==ERHIInterfaceType::D3D11)
+        PreviousDraw=RHICreateGPUFence(TEXT("DispatchOffscreen"));
+    // A frame limit changes how often the renderer runs. The simulation
+    // still advances from elapsed time, just as in the desktop game.
+    int32 cap=0;
+    if(GEngine && Option(TEXT("DispatchAuto")) &&
+       FParse::Value(FCommandLine::Get(),TEXT("TrialCap="),cap) && cap>=30 && cap<=240)
+    {
+        GEngine->SetMaxFPS(float(cap));
+        Record+=FString::Printf(TEXT("Trial cap %d\n"),cap);
+    }
     Fast=Option(TEXT("NoPhotos"));
     FParse::Value(FCommandLine::Get(),TEXT("District="),Index);
     Index=FMath::Clamp(Index,0,int(DistrictCount)-1);
@@ -54,8 +69,9 @@ void FDispatchTest::Finish()
 {
     Closed=true;
     Frames.Sort();
-    if(Frames.Num()>30)Record+=FString::Printf(TEXT("realIntervalMedianMs=%.3f p95Ms=%.3f samples=%d\n"),
-        Frames[Frames.Num()/2],Frames[int(Frames.Num()*.95)],Frames.Num());
+    if(Frames.Num()>30)Record+=FString::Printf(TEXT("realIntervalMedianMs=%.3f p95Ms=%.3f samples=%d p99Ms=%.3f peakMs=%.3f\n"),
+        Frames[Frames.Num()/2],Frames[int(Frames.Num()*.95)],Frames.Num(),
+        Frames[int(Frames.Num()*.99)],Frames.Last());
     Record+=FString::Printf(TEXT("elapsed=%.3f frames=%d views=%d failures=%d\n"),FPlatformTime::Seconds()-Time,Step,Shots,Errors);
     FFileHelper::SaveStringToFile(Record,*(Folder/TEXT("report.txt")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
     FPlatformMisc::RequestExitWithStatus(false,Errors?1:0);
@@ -63,6 +79,25 @@ void FDispatchTest::Finish()
 void FDispatchTest::Advance()
 {
     if(Closed)return;
+    // An offscreen Slate texture skips the desktop swap chain and its
+    // previous-frame wait. Bound queued GPU work even while looking into a
+    // wall or down at the pavement, where occlusion queries can disappear.
+    // Only the unattended renderer needs this. The visible game already
+    // gets this pacing at presentation. The render thread owns fence state.
+    if(PreviousDraw)
+    {
+        ENQUEUE_RENDER_COMMAND(PaceDispatchTrial)(
+            [fence=PreviousDraw,prior=DrawBegun](FRHICommandListImmediate& list)
+            {
+                if(prior)
+                {
+                    fence->Wait(list,list.GetGPUMask());
+                    fence->Clear();
+                }
+                list.WriteGPUFence(fence.GetReference());
+            });
+        DrawBegun=true;
+    }
     const double now=FPlatformTime::Seconds();
     if(Step>70 && G.Page==EPage::Playing) Frames.Add((now-Mark)*1000.);
     Mark=now;
@@ -101,6 +136,7 @@ void FDispatchTest::Advance()
     G.Controls.tap=pending;
     if(Option(TEXT("DispatchSquad")))Network();
     else if(Option(TEXT("DispatchAuto")))Endurance();
+    else if(Option(TEXT("DispatchFalls")))Falls();
     else if(Option(TEXT("DispatchSights")))Sights();
     else Review();
     ++Step;
@@ -240,6 +276,88 @@ void FDispatchTest::Sights()
     }
     if(k==32 || k==71 || k==113 || k==155 || k==189 || k==228 || k==239 || k==246)Photo();
 }
+// Offline presentation drill. Freeze the other five soldiers and compare
+// the same patch of ground with and without blasts and smoke. Each view
+// includes a complete fall, ground hold and automatic return.
+void FDispatchTest::Falls()
+{
+    if(Step<13)return;
+    if(Step==13)
+    {
+        G.PickMap(Index);G.Pick(0);
+        G.BeginRound(823199u+Index);
+        Position();
+        return;
+    }
+    auto& round=G.Local->state;
+    auto& me=round.men[G.Slot];
+    const auto& stage=*G.Stage;
+    if(G.ElapsedMatch>130.||FPlatformTime::Seconds()-Time>226.||G.Page!=EPage::Playing ||
+        stage.Eye.ContainsNaN() || stage.Angle.ContainsNaN() || stage.Eye.SizeSquared()>1.0e9)
+    {
+        Expect(false,TEXT("Fall camera left the test area or the round stalled"));
+        Finish();return;
+    }
+    if(Life!=me.spawn)
+    {
+        if(Life>=1)
+        {
+            // At 30 Hz, two simulation ticks can land in one displayed frame.
+            // Keep the comparison in whole match ticks. Converting 652 ticks
+            // to seconds and subtracting 13 rounds above the 40 ms boundary.
+            const int ageTicks=int(round.tick-uint32(Wait));
+            constexpr int scheduled=int((DownTime+ReturnTime)*TickRate+.5);
+            Record+=FString::Printf(TEXT("Return life=%d observedTicks=%d scheduledTicks=%d\n"),Life,ageTicks,scheduled);
+            Expect(Phase==2 && FMath::Abs(ageTicks-scheduled)<=2,
+                TEXT("Fall held until reinforcement"));
+            ReportClock(TEXT("casualty"),Combat);
+            Combat=FIntervals{};
+            if(Life>=8)
+            {
+                Expect(stage.Blasts==4 && stage.Severed>=4,TEXT("Four point-blank detonations"));
+                Finish();return;
+            }
+        }
+        Life=me.spawn;
+        Wait=int(round.tick);Phase=0;Tick=0;
+        me.pos=StartSpot;
+        G.Aim={Wrap(ViewYaw+Pi*.25*(Life-1)),-.028};
+        me.yaw=G.Aim.yaw;
+        me.protection=0.;
+        for(auto& cloud:round.clouds)cloud={};
+        if((Life-1)&2)round.clouds[0]={StartSpot,13.};
+    }
+    if(Phase==0 && int(round.tick)-Wait>=48)
+    {
+        Phase=1;
+        if(!(Life&1))round.charges[0]={me.pos+Up*.18,{},.08,1,true};
+        else
+        {
+            // A control fall adds no marks or blast effects.
+            me.hp=0;me.knocked=DownTime+ReturnTime;
+        }
+    }
+    if(Phase==1 && !me.Alive())
+    {
+        Phase=2;Wait=int(round.tick);
+        Record+=FString::Printf(TEXT("Life %d burst=%d smoke=%d\n"),Life,int(!(Life&1)),int(((Life-1)&2)!=0));
+    }
+    if(Phase==2 && PreviousFrame>0.)
+    {
+        const double frame=(Mark-PreviousFrame)*1000.;
+        const double work=FMath::Clamp((G.LastFrame-PreviousFrame)*1000.,0.,frame);
+        const auto age=round.tick-uint32(Wait);
+        if((Tick<26 && age>=26)||(Tick<194 && age>=194))Photo();
+        Tick=age;
+        Combat.Wall.Add(frame);
+        Combat.GameMax=FMath::Max(Combat.GameMax,work);
+        if(frame>Combat.PeakFrame){Combat.PeakFrame=frame;Combat.WorstFrameAt=age;}
+        if(frame>80. && ++Combat.LongFrames<=6)
+            Record+=FString::Printf(TEXT("Interval age=%u total=%.1fms game=%.1fms position=%s view=%s\n"),
+                age,frame,work,*stage.Eye.ToString(),*stage.Angle.ToString());
+    }
+    PreviousFrame=Mark;
+}
 void FDispatchTest::Endurance()
 {
     if(Step<13)return;
@@ -253,7 +371,9 @@ void FDispatchTest::Endurance()
     const auto& p=G.Local->state.men[G.Slot];
     G.Aim={p.yaw,p.pitch};
     if(Step==95||Step==382||(Step>900 && Step%1579==0))Photo();
-    if(G.Page==EPage::Finished||G.ElapsedMatch>527.||Step>70000)
+    // A high-refresh client can render 70,000 frames before the round ends.
+    // Bound both clocks independently, including when simulation stalls.
+    if(G.Page==EPage::Finished||G.ElapsedMatch>527.||FPlatformTime::Seconds()-Time>620.)
     {
         const auto& state=G.Local->state;
         Record+=FString::Printf(TEXT("District %d clock %.2f score %d-%d shots %d impacts %d losses %d blasts %d breaks %d\n"),

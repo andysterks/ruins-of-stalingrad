@@ -2,14 +2,19 @@
 # match. Never put the invite in a file, a screenshot, argv or a report.
 [CmdletBinding()]
 param(
-    [ValidateSet(2,6)][int]$Peers=6,
+    [ValidateSet(1,2,6)][int]$Peers=6,
+    [ValidateSet(720,1080,1440,2160)][int]$HostHeight=720,
     [ValidateRange(0,4)][int]$District=1,
     [string]$Game=(Join-Path $PSScriptRoot '..\Builds\Walk\Windows\RuinsOfStalingrad.exe'),
     [string]$Output=(Join-Path $PSScriptRoot '..\Saved\Peers'),
     [switch]$WithSound,
-    [switch]$FullMatch
+    [switch]$FullMatch,
+    [switch]$HeadlessGuests,
+    [switch]$NoPhotos
 )
 $ErrorActionPreference='Stop'
+if ($Peers -eq 1 -and !$FullMatch) {throw 'Use -FullMatch to measure a single client with five hosted bots.'}
+$HostWidth=[int]($HostHeight*16/9)
 $Game=(Get-Item -LiteralPath $Game).FullName
 $Output=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 $Id=[Guid]::NewGuid().ToString('B').ToUpperInvariant()
@@ -25,12 +30,17 @@ try {
     foreach ($Index in 0..($Peers-1)) {
         $Folder=Join-Path $Output "Test$Index"
         New-Item -Path $Folder -ItemType Directory -Force | Out-Null
-        $Flags='-DispatchSquad -RenderOffscreen -unattended -d3d11 -windowed -ForceRes -NoVSync -NoSplash -corelimit=3'
+        $EmptyRhi=$HeadlessGuests -and $Index -gt 0
+        $Flags='-DispatchSquad -RenderOffscreen -unattended -windowed -ForceRes -NoVSync -NoSplash -corelimit=3'
+        if ($EmptyRhi) {$Flags+=' -nullrhi'} else {$Flags+=' -d3d11'}
         $Flags+=" -Peer=$Index -Peers=$Peers -Drill=$Id -District=$District"
         $Flags+=' -UserDir="'+$Folder+'"'
-        if ($WithSound) {$Flags+=' -DeterministicAudio -CheckMixer'} else {$Flags+=' -nosound'}
+        # A headless guest still injects, transmits and decodes the radio
+        # signal. Only rendered copies check playback through the mixer.
+        if ($WithSound -and !$EmptyRhi) {$Flags+=' -DeterministicAudio -CheckMixer'} else {$Flags+=' -nosound'}
         if ($FullMatch) {$Flags+=' -FullMatch'}
-        if ($Index -eq 0) {$Flags+=' -ResX=1280 -ResY=720'} else {$Flags+=' -ResX=640 -ResY=360 -NoPhotos'}
+        if ($Index -eq 0) {$Flags+=" -ResX=$HostWidth -ResY=$HostHeight"} else {$Flags+=' -ResX=640 -ResY=360'}
+        if ($Index -ne 0 -or $NoPhotos) {$Flags+=' -NoPhotos'}
         $Proc=Start-Process -FilePath $Game -ArgumentList $Flags -WorkingDirectory (Split-Path -Parent $Game) -WindowStyle Hidden -PassThru
         $Tests+=[pscustomobject]@{Client=$Proc; Folder=$Folder; Index=$Index}
     }
@@ -51,7 +61,7 @@ try {
         }
         $Lines=Get-Content -LiteralPath $Record.FullName
         Write-Output "Peer $($Test.Index)"
-        $Lines | Where-Object {$_ -match '^(Seat|FAIL|End score|Totals|Latency n|elapsed|realInterval)'}
+        $Lines | Where-Object {$_ -match '^(Seat|FAIL|End score|Totals|Latency n|Clock |Interval |elapsed|realInterval)'}
         $Scores+=@($Lines | Where-Object {$_ -like 'End score *'})
         $Totals+=@($Lines | Where-Object {$_ -like 'Totals kills *'})
         if ($Test.Client.ExitCode -or ($Lines -match '^FAIL') -or !($Lines -match 'failures=0$')) {$ErrorsFound++}

@@ -1,4 +1,5 @@
 #include "Desk/DispatchTest.h"
+#include "Engine/Engine.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Guid.h"
 
@@ -45,13 +46,17 @@ void FDispatchTest::Network()
         const auto* args=FCommandLine::Get();
         if(FParse::Value(args,TEXT("Drill="),id)&&FGuid::Parse(id,key) &&
             FParse::Value(args,TEXT("Peer="),Peer)&&FParse::Value(args,TEXT("Peers="),Seats)
-            &&(Seats==6||Seats==2)&&Peer>=0&&Peer<Seats)
+            &&(Seats==6||Seats==2||(Seats==1&&FParse::Param(args,TEXT("FullMatch"))))&&Peer>=0&&Peer<Seats)
             Bench=FPlatformMemory::MapNamedSharedMemoryRegion(key.ToString(EGuidFormats::DigitsWithHyphensInBraces),false,
                 FPlatformMemory::ESharedMemoryAccess::Read|FPlatformMemory::ESharedMemoryAccess::Write,64);
         if(!Bench || *static_cast<const uint32*>(Bench->GetAddress())!=BenchSignature)
         {
             Expect(false,TEXT("Missing launcher for the peer test"));Finish();return;
         }
+        // A NullRHI client can exceed 5,000 frames/sec. WorldSettings
+        // clamps each tick to at least 0.5 ms, which would run its clock
+        // and controls faster than wall time. Pace just these test guests.
+        if(GEngine && FParse::Param(args,TEXT("nullrhi")))GEngine->SetMaxFPS(90.f);
         CompleteRound=FParse::Param(args,TEXT("FullMatch"));
         CheckMixer=FParse::Param(args,TEXT("CheckMixer"));
         G.Preferences.Tag=FString::Printf(TEXT("DELTA%d"),Peer+1);
@@ -75,6 +80,14 @@ void FDispatchTest::Network()
     }
     if(!client||!client->Ready())return;
     const auto& room=client->Room;
+    // A lost host can leave the rest of a full-match drill waiting at its
+    // end barrier. Only the short handover test expects anyone to leave.
+    if((CompleteRound || Seats==2) && Phase>=Launching && Phase<=Reforming &&
+        Joined(room.Humans)!=Seats)
+    {
+        Expect(false,TEXT("Participant disconnected during full-match test"));
+        G.Front();phase(Leaving);return;
+    }
     if(Phase==Connecting && G.Page==EPage::Room)
     {
         if(Peer==0)
@@ -141,6 +154,7 @@ void FDispatchTest::Network()
         if(Phase==CameBack || !room.Human(0))Relieved=true;
         if(Relieved&&room.Host!=0)Transferred=true;
         const bool duo=Seats==2;
+        ObserveClock(now);
         if(round.tick>Tick)
         {
             MaxGap=FMath::Max(MaxGap,Tick?double(round.tick-Tick)*20.:0.);
@@ -154,7 +168,7 @@ void FDispatchTest::Network()
             if(CompleteRound) PlayRound();
             else March();
         }
-        if(round.tick>=255 && round.tick<424 && !duo && now-LastRadio>.04 && Voices<25)
+        if(round.tick>=255 && round.tick<424 && Seats==6 && now-LastRadio>.04 && Voices<25)
         {
             Tone();
             LastRadio=now;++Voices;
@@ -168,6 +182,8 @@ void FDispatchTest::Network()
         {
             Proof();
             Expect(G.Host(),TEXT("Host is still in control"));
+            PreviousFrame=0.;
+            PreviousSkips=0;
             G.Front();
             phase(Gone);return;
         }
@@ -256,11 +272,56 @@ void FDispatchTest::March()
     if(!round.InHome(G.Slot) && player.markWait<=0. && Tick<550)c.tap|=MarkPress;
     if(Tick>=790&&Tick<835)c.held|=HoldDuck;
 }
+void FDispatchTest::ObserveClock(double now)
+{
+    const auto& state=G.Picture->authority;
+    auto& period=state.phase==Muster?Countdown:Combat;
+    period.Skipped+=G.Online->Lost-PreviousSkips;
+    PreviousSkips=G.Online->Lost;
+    if(PreviousFrame>0.)
+    {
+        const double frame=(now-PreviousFrame)*1000.;
+        // FGame::Frame ends at LastFrame. Its remaining time covers work
+        // elsewhere in the engine, rendering, pacing and OS scheduling.
+        const double game=FMath::Clamp((G.LastFrame-PreviousFrame)*1000.,0.,frame);
+        period.GameMax=FMath::Max(period.GameMax,game);
+        if(frame>80. && ++period.LongFrames<=12)
+            Record+=FString::Printf(TEXT("Interval tick=%u total=%.1fms game=%.1fms other=%.1fms hp=%d\n"),
+                state.tick,frame,game,frame-game,state.men[G.Slot].hp);
+        if(frame>period.PeakFrame)
+        {
+            period.PeakFrame=frame;
+            period.WorstFrameAt=state.tick;
+        }
+        if(state.tick>Tick)
+        {
+            const double step=double(state.tick-Tick)*TickTime*1000.;
+            if(step>period.PeakStep)
+            {
+                period.PeakStep=step;
+                period.WorstStepAt=state.tick;
+            }
+        }
+        period.Wall.Add(frame);
+    }
+    PreviousFrame=now;
+}
+void FDispatchTest::ReportClock(const TCHAR* name,FIntervals& intervals)
+{
+    const int n=intervals.Wall.Num();
+    if(!n)return;
+    intervals.Wall.Sort();
+    Record+=FString::Printf(TEXT("Clock %s n=%d p99=%.1fms maxFrame=%.1fms atTick=%u maxAdvance=%.0fms atTick=%u skipped=%d gameMax=%.1fms over80=%d\n"),
+        name,n,intervals.Wall[int(n*.99)],intervals.PeakFrame,intervals.WorstFrameAt,
+        intervals.PeakStep,intervals.WorstStepAt,intervals.Skipped,intervals.GameMax,intervals.LongFrames);
+}
 void FDispatchTest::Proof()
 {
     const auto& socket=*G.Online;
     Record+=FString::Printf(TEXT("Seat %d  district %d  frames %d  drops %d  RTT %.1fms  peak gap %.0fms  in %.1fKB/s  out %.1fKB/s   spoke %d  received %d  fired %d\n"),
         G.Slot,G.Map,socket.Count,socket.Lost,Latency/FMath::Max(1,Pulses),MaxGap,socket.ReceivedRate*.001,socket.SentRate*.001,Voices,Clips,G.Stage->Bullets);
+    ReportClock(TEXT("countdown"),Countdown);
+    ReportClock(TEXT("live"),Combat);
     if(!Pings.IsEmpty())
     {
         Pings.Sort();
