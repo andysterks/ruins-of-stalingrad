@@ -1,0 +1,16 @@
+{
+  "name": "ruins-field",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "test": "node Prove.mjs",
+    "start": "node gateway.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}

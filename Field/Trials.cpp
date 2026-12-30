@@ -111,12 +111,14 @@ void Routes(const Arena& world,const std::string& root)
 }
 int Simulate(const std::string& test,const std::string& root);
 int Rules();
+int Protocol();
 int main(int argc,char** argv)
 {
     if(argc<2) return 2;
     const std::string test=argv[1];
     const std::string root=argc>2?argv[2]:".";
     if(test=="rules")return Rules();
+    if(test=="wire")return Protocol();
     if(test!="routes") return Simulate(test,root);
     for(int district=0;district<DistrictCount;++district)
     {

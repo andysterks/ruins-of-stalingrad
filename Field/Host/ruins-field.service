@@ -1,0 +1,35 @@
+[Unit]
+Description=Ruins of Stalingrad | Dispatch match host
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=6
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ruins/current/Field
+ExecStart=/usr/local/bin/node gateway.mjs
+Environment=NODE_ENV=production
+Environment=RUINS_PORT=3264
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=5
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+TasksMax=64
+MemoryMax=620M
+LimitNOFILE=1024
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
