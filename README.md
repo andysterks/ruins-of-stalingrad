@@ -1,6 +1,6 @@
 # Ruins of Stalingrad
 
-**Dispatch · October 1942 · Windows 0.3.1**
+**Dispatch · October 1942 · Windows 0.3.2**
 
 [Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/dispatch.mp4) · [One-page field guide](Field/Depot/controls.pdf) · [District maps and routes](Field/Depot/districts.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
 
@@ -39,6 +39,12 @@ Pick up the satchel by walking over it and take it back to your desk. Your locat
 | H / F8 / F3 / Esc | Controls / hide HUD / performance / menu |
 
 In matches and on the firing range, tap **C** to crouch or **Z** to go prone while running. You can keep holding Shift. Release it and press it again while moving forward to stand and sprint. **Ctrl** crouches only while held. From prone, **C** brings you up to a crouch and **Z** stands you up.
+
+### Breaking contact
+
+Bots take longer to pick you out across a street, at the edge of their view or behind partial cover. Crouch or go prone to lower your silhouette. Sprinting and firing make you easier to spot. A bot can turn toward gunfire without knowing your exact position.
+
+Once spotted, break sight with a wall or smoke and move to another opening. Bots briefly watch the last place they saw you. Returning to the same window is risky. The [spotting tests](Field/Spotting.md) show how this plays out at different ranges.
 
 ### Choose your kit
 
@@ -129,12 +135,12 @@ The [Dispatch recorder](Unreal/Tools/Press/README.md) captures the gameplay trai
 The Windows client and Linux worker compile the same C++ in `Private/Play`. Offline matches use it in the client process. Online, the server validates movement, shots, explosives, support calls, relay placement, respawns and scoring. Clients predict their own movement and interpolate the rest. The private service runs a fixed 50 Hz match clock and sends state at 25 Hz. Capacity per match is six seats. See the [playtest results and reproduction steps](Field/Playtest.md) for the five districts, private rooms, frame times and balance.
 
 ```powershell
-.\Field\Check.ps1 -Suite rules,wire,delay,routes
+.\Field\Check.ps1 -Suite rules,contacts,wire,delay,routes
 .\Field\Check.ps1 -Suite validation,replicate
 node Field/Results.mjs scratch/Field/validation-rounds.csv scratch/Field/replicate-rounds.csv
 ```
 
-The first command exercises game rules, packet validation, simulated network conditions and map navigation. The next two run and summarize 1,850 seeded bot rounds. The build uses the Visual Studio 2022 CMake tools. The live check below contacts the room server. It launches six Shipping clients in their own user directories and uses synthetic tones for radio.
+The first command exercises game rules, bot spotting, packet validation, simulated network conditions and map navigation. The next two run and summarize 1,850 seeded bot rounds. The build uses the Visual Studio 2022 CMake tools. The live check below contacts the room server. It launches six Shipping clients in their own user directories and uses synthetic tones for radio.
 
 ```powershell
 .\Unreal\Tools\Peers.ps1 -Peers 6 -District 0 -WithSound -FullMatch

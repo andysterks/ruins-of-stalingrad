@@ -115,6 +115,7 @@ void Routes(const Arena& world,const std::string& root)
 }
 int Simulate(const std::string& test,const std::string& root);
 int Rules();
+int Contacts();
 int Protocol();
 int Prediction();
 int Capacity(const std::string& root);
@@ -129,6 +130,7 @@ int main(int argc,char** argv)
     if(test=="sheets")return MapSheets(root);
     if(test=="returns")return Returns();
     if(test=="rules")return Rules();
+    if(test=="contacts")return Contacts();
     if(test=="wire")return Protocol();
     if(test=="delay")return Prediction();
     if(test!="routes") return Simulate(test,root);

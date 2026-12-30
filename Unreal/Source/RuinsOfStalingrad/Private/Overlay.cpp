@@ -304,5 +304,5 @@ void ARuinsOverlay::DrawHUD()
             return;
         }
     }
-    label(TEXT("LOCAL BUILD    /    0.3.1"),x+39,y+674,15,faint,true);
+    label(TEXT("LOCAL BUILD    /    0.3.2"),x+39,y+674,15,faint,true);
 }

@@ -55,6 +55,9 @@ int Simulate(const std::string& test,const std::string& root)
     std::vector<double> cpu;
     const auto start=Clock::now();
     Count all;
+    // Range at the remembered aim point, including misses that travel
+    // farther than the player. Use identical seeds for before/after runs.
+    int attempts[3]{},connected[3]{};
     std::ofstream detail(root+"/"+test+".csv",std::ios::binary);
     detail<<"district,round,tick,slot,spawn,x,y,z,hp,kit,ammo,carrier,goalx,goaly,node,end,stuck,target,facing,forward,strafe,visible\n";
     std::ofstream summary(root+"/"+test+"-rounds.csv");
@@ -91,6 +94,17 @@ int Simulate(const std::string& test,const std::string& root)
                 for(const auto& e:match.events)
                 {
                     city.Add(e);all.Add(e);
+                    if(e.what==Kind::Fired && e.from>=0)
+                    {
+                        const auto& b=match.Thinking(e.from);
+                        if(b.visible)
+                        {
+                            const double dist=(b.seen-state.men[e.from].Eye()).Length();
+                            const int lane=dist<12.?0:dist<25.?1:2;
+                            ++attempts[lane];
+                            if(e.to==b.quarry && e.to>=0)++connected[lane];
+                        }
+                    }
                     if(!flanks)continue;
                     const char* key=nullptr;
                     switch(e.what)
@@ -137,6 +151,9 @@ int Simulate(const std::string& test,const std::string& root)
     }
     std::sort(cpu.begin(),cpu.end());
     std::cout<<"All ";all.Print();
+    std::cout<<"Hits on selected target / shots while visible (<12m, 12-25m, 25m+)";
+    for(int i=0;i<3;++i)std::cout<<" "<<connected[i]<<"/"<<attempts[i];
+    std::cout<<"\n";
     std::cout<<"Tick usec p50 "<<cpu[cpu.size()/2]<<" p95 "<<cpu[cpu.size()*95/100]<<" p99 "<<cpu[cpu.size()*99/100]
         <<" wall "<<std::chrono::duration<double>(Clock::now()-start).count()<<"s\n";
     return 0;

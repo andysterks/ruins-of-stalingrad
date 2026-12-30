@@ -12,6 +12,18 @@ Vec Watch(const Man& target)
 {
     return target.pos+Up*(target.Eyes()*.758)+Direction(target.yaw)*(.078+.116*target.Down());
 }
+// Seconds of clear exposure. A small, still silhouette crossing the edge
+// of vision should be easy to miss. A sustained look should still find it.
+double RecognitionTime(const Man& me,const Man& foe,double distance,double dot,double cover)
+{
+    const double base=.135+.00064*Square(distance);
+    const double edge=1.+1.12*Smooth(.045,.53,1.-dot);
+    const double profile=foe.Down()?2.42:foe.Low()?1.46:1.;
+    const double movement=1.-.49*Smooth(.25,4.36,std::sqrt(foe.velocity.FlatSq()));
+    const double flash=.30+.70*Smooth(.26,.65,foe.lastShot);
+    const double read=me.running?1.23:1.-.21*me.aim*Smooth(.84,.99,dot);
+    return base*edge*profile*cover*std::min(movement,flash)*read*(1.+.48*me.suppressed);
+}
 Vec SafeSpot(const Arena& field,Vec me,Vec threat,int bias,bool flee)
 {
     double best=-1.e8;
@@ -115,6 +127,7 @@ void Brain::Reset(uint32_t seed,int slot)
 {
     *this=Brain{};
     dice.seed=(seed^(uint32_t(slot+18)*2246822519u))|1u;
+    vision.seed=(dice.seed^0x34db661au)|1u;
     scan=dice.Range(.011,.109);
     deploy=dice.Range(1.2,2.21);
     spare=dice.Range(3.,7.);
@@ -126,9 +139,102 @@ void Brain::Hear(Vec point,int source,int slot,const Round& game,double reach)
     if(!game.men[slot].Alive() || source<0 || Team(slot)==Team(source)) return;
     const auto dist=(game.men[slot].pos-point).Length();
     if(dist>reach || (memory>0. && visible)) return;
+    // Repeated rounds from one burst must not restart the orientation delay.
+    if(shotNoise<=0.)orient=vision.Range(.123,.231);
     shotNoise=dice.Range(.79,1.444);
     noise=point+Direction(dice.Unit()*Pi*2.)*dice.Range(.76,1.69+.09*dist);
     noise.z+=1.12;
+}
+void Brain::Scan(int i,const Round& game,const Arena& field)
+{
+    const int team=Team(i);
+    const auto& me=game.men[i];
+    const auto& squad=game.teams[team];
+    const Vec eye=me.Eye();
+    scan=vision.Range(.092,.145);
+    const double elapsed=scanAge;
+    scanAge=0.;
+    const auto facing=Direction(me.yaw,me.pitch);
+    double best=-1.e9;
+    int select=-1;
+    bool familiar=false;
+    Vec look{},velocity{};
+    for(int j=1-team;j<Players;j+=2)
+    {
+        const auto& foe=game.men[j];
+        // Forget any interrupted exposure. Only the last confirmed
+        // location survives cover, smoke or leaving the field of view.
+        auto& glimpse=attention[j];
+        const double prior=glimpse.life==foe.spawn?glimpse.progress:0.;
+        glimpse.progress=0.;
+        if(!foe.Alive() || game.InHome(j) || foe.Safe())continue;
+        const Vec spot=Watch(foe);
+        const auto delta=spot-eye;
+        const double d=delta.Length();
+        if(d>59.6)continue;
+        const double dot=Unit(delta).Dot(facing);
+        if(dot<.46+.15*me.aim)
+        {
+            if(d<7.6 && foe.velocity.FlatSq()>.872 && !foe.Down() && shotNoise<=0.)
+                Hear(foe.pos,j,i,game,foe.running?8.:4.65);
+            continue;
+        }
+        Vec sample=spot;
+        double coverFactor=1.;
+        if(!Sighted(field,game,eye,sample))
+        {
+            sample=foe.Eye()-Up*.046;
+            if(!Sighted(field,game,eye,sample))continue;
+            coverFactor=1.83;
+        }
+        else if(prior<1. && !foe.Down() && !Sighted(field,game,eye,foe.pos+Up*(foe.Eyes()*.47)))
+            coverFactor=1.28;
+        const bool known=j==quarry && quarryLife==foe.spawn && memory>1.12 &&
+            (sample-seen).Sq()<Square(2.14) && dot>.88;
+        if(prior<1.)
+        {
+            // Count no more than half a scan on first exposure. Vary
+            // the threshold once per glimpse, never once per frame.
+            if(prior<=0.)glimpse.scale=vision.Range(.79,1.23);
+            const double need=RecognitionTime(me,foe,d,dot,coverFactor)*glimpse.scale*(known?.26:1.);
+            const double observed=prior>0.?elapsed:std::min(.06,elapsed*.5);
+            glimpse.life=foe.spawn;
+            glimpse.progress=std::min(1.,prior+observed/std::max(.107,need));
+            if(glimpse.progress<1.)continue;
+        }
+        else glimpse.progress=1.;
+        const double score=7.*dot-d*.46+(j==game.carrier?17.:0.)+
+            (j==quarry && memory>0.?6.8:.0)+(foe.lastShot<.42?2.:.0);
+        if(score<best)continue;
+        best=score;select=j;look=sample;velocity=foe.velocity;familiar=known;
+    }
+    const bool held=visible && select>=0 && select==quarry && quarryLife==game.men[select].spawn;
+    visible=select>=0;
+    if(visible)
+    {
+        if(!held)
+        {
+            // Recognition permits turning. A fresh sight picture is
+            // still required even on a quick return to the same window.
+            reaction=familiar?vision.Range(.132,.227):
+                vision.Range(.245,.410)+.0017*(look-eye).Length()+(me.running?.082:0.);
+            tracking=0.;
+            burst=rest=0.;
+            if(squad.ping.duration<1.71 && Class(i)==Leader && dice.Unit()<.44) recent=.77;
+        }
+        quarry=select;
+        quarryLife=game.men[select].spawn;
+        seen=look;
+        lead=velocity*Clamp(dice.Range(-.127,.047),-.12,.043);
+        memory=2.56;
+        if(!burst || dice.Unit()<.19)
+        {
+            const double distance=(look-eye).Length();
+            const double bias=.133+distance*(Class(i)==Rifle?.0051:.0076);
+            errX=dice.Range(-bias,bias);errY=dice.Range(-bias,bias);
+        }
+    }
+    else if(memory<=0.)quarry=-1;
 }
 Input Brain::Decide(int i,const Round& game,const Arena& field)
 {
@@ -142,65 +248,15 @@ Input Brain::Decide(int i,const Round& game,const Arena& field)
     const auto tick=[](double& q){q=Approach(q,0.,TickTime);};
     tick(scan);tick(memory);tick(shotNoise);tick(reaction);tick(think);
     tick(burst);tick(rest);tick(decision);tick(deploy);tick(duck);tick(dodge);
-    tick(spare);tick(recent);tick(patience);
+    tick(spare);tick(recent);tick(patience);tick(orient);
     Input cmd;
     cmd.yaw=me.yaw;cmd.pitch=me.pitch;
     if(patience>0.) return cmd;
     const bool inBase=game.InHome(i);
+    scanAge+=TickTime;
     if(scan<=0.)
     {
-        scan=dice.Range(.127,.193);
-        const auto facing=Direction(me.yaw);
-        double best=-1.e9;
-        int select=-1;
-        Vec look{},velocity{};
-        for(int j=1-team;j<Players;j+=2)
-        {
-            const auto& foe=game.men[j];
-            if(!foe.Alive() || game.InHome(j) || foe.Safe())continue;
-            const Vec spot=Watch(foe);
-            const auto delta=spot-eye;
-            const double d=delta.Length();
-            if(d>59.6 || (foe.Down() && d>34. && foe.lastShot>1.27 && foe.velocity.FlatSq()<.032)) continue;
-            const double dot=Unit(delta.Flat()).Dot(facing);
-            if(dot<.419 && (j!=quarry || memory<=0.))
-            {
-                if(d<7.6 && foe.velocity.FlatSq()>.872 && !foe.Down() && shotNoise<=0.)
-                    Hear(foe.pos,j,i,game,foe.running?8.:4.65);
-                continue;
-            }
-            Vec sample=spot;
-            if(!Sighted(field,game,eye,sample))
-            {
-                sample=foe.Eye()-Up*.046;
-                if(!Sighted(field,game,eye,sample))continue;
-            }
-            const double score=7.*dot-d*.46+(j==game.carrier?17.:0.)+
-                (j==quarry && memory>0.?6.8:.0)+(foe.lastShot<.42?2.:.0);
-            if(score<best)continue;
-            best=score;select=j;look=sample;velocity=foe.velocity;
-        }
-        visible=select>=0;
-        if(visible)
-        {
-            if(select!=quarry || !memory)
-            {
-                reaction=dice.Range(.343,.682)+.00212*(look-eye).Length();
-                burst=rest=0.;
-                if(squad.ping.duration<1.71 && Class(i)==Leader && dice.Unit()<.44) recent=.77;
-            }
-            quarry=select;
-            seen=look;
-            lead=velocity*Clamp(dice.Range(-.127,.047),-.12,.043);
-            memory=2.56;
-            if(!burst || dice.Unit()<.19)
-            {
-                const double distance=(look-eye).Length();
-                const double bias=.133+distance*(Class(i)==Rifle?.0051:.0076);
-                errX=dice.Range(-bias,bias);errY=dice.Range(-bias,bias);
-            }
-        }
-        else if(memory<=0.)quarry=-1;
+        Scan(i,game,field);
         const auto& order=enemy.call;
         if(order.kind==BarrageCall && order.delay>0. && order.delay<4.2 && (here-order.target).Sq()<Square(10.5))
         {
@@ -285,7 +341,7 @@ Input Brain::Decide(int i,const Round& game,const Arena& field)
     Vec focus=eye+(gap>.23?travel:Direction(me.yaw))*14.;
     if(gap<.52 && !visible) focus=eye+Direction(me.yaw+.12*side)*9.;
     if(squad.ping.duration>5.4 && !inBase && (squad.ping.pos-here).Sq()<Square(27.)) focus=squad.ping.pos;
-    if(shotNoise>0. && !carrying) focus=noise;
+    if(shotNoise>0. && orient<=0. && !carrying) focus=noise;
     if(memory>0.) focus=seen;
     if(visible)
     {
@@ -356,9 +412,11 @@ Input Brain::Decide(int i,const Round& game,const Arena& field)
         speed=.117;
     }
     const double angle=Wrap(yaw-me.yaw);
-    const double turn=TickTime*(me.aim>.6?2.37:4.38);
+    if(visible) tracking+=TickTime;
+    const double ease=visible?.24+.76*Smooth(0.,.194,tracking):1.;
+    const double turn=TickTime*(me.aim>.6?2.37:4.38)*ease;
     cmd.yaw=Wrap(me.yaw+Clamp(angle,-turn,turn));
-    cmd.pitch=Approach(me.pitch,pitch,TickTime*2.31);
+    cmd.pitch=Approach(me.pitch,pitch,TickTime*2.31*ease);
     const bool aligned=std::abs(angle)<.084 && std::abs(pitch-me.pitch)<.059;
     if(aligned && recent>0. && visible){cmd.tap|=MarkPress;recent=0.;}
     if(aligned && !inBase && me.kit>=SmokeCall && !me.change)

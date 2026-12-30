@@ -8,7 +8,11 @@ using Formation=std::array<Man,Players>;
 struct Brain
 {
     Input last;
-    int quarry=-1;
+    int quarry=-1,quarryLife=-1;
+    // An unconfirmed glimpse has no location that aiming or orders can use.
+    struct Glimpse {int life=-1;double progress=0.,scale=1.;};
+    std::array<Glimpse,Players> attention{};
+    double scanAge=0.,tracking=0.,orient=0.;
     double scan=0.,reaction=0.,memory=0.,decision=0.,patience=0.,stuck=0.,burst=0.,rest=0.,duck=0.;
     double shotNoise=0.,sweep=0.,think=0.,deploy=0.,dodge=0.,recent=0.,spare=0.,throwTime=0.;
     double errX=0.,errY=0.;
@@ -18,9 +22,12 @@ struct Brain
     Travel way;
     size_t node=0;
     Random dice{1u};
+    Random vision{1u};
     void Reset(uint32_t seed,int slot);
     Input Decide(int slot,const Round& round,const Arena& scene);
     void Hear(Vec point,int source,int slot,const Round& round,double reach);
+private:
+    void Scan(int slot,const Round& round,const Arena& scene);
 };
 class Match
 {
