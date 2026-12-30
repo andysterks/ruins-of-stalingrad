@@ -2,20 +2,33 @@
 
 namespace Volga
 {
-void Works::Build()
+void Works::Build(int id)
 {
-    BuildHall();
-    BuildGantry();
-    BuildWings();
-    BuildCellar();
-    BuildYard();
-    BuildScars();
+    district=std::clamp(id,0,int(DistrictCount)-1);
+    switch(district)
+    {
+    case Tenements: BuildHouses();break;
+    case Granary: BuildElevator();break;
+    case Landing: BuildLanding();break;
+    case Station: BuildStation();break;
+    default:
+        BuildHall();
+        BuildGantry();
+        BuildWings();
+        BuildCellar();
+        BuildYard();
+        BuildScars();
+        BuildFoundry();
+        BuildPeople();
+        break;
+    }
+    for(int i=0;i<2;++i) Shelter(i);
     BuildSky();
-    BuildPeople();
 }
 
 const char* Zone(Vec eye)
 {
+    if (eye.x<-23.2) return eye.x<-33.8?"Foundry":"Mill sidings";
     if (eye.x<-16.55 && eye.x>-20.45 && std::abs(eye.y)<17.7) return "Steam cellar";
     if (eye.x<-8.) return "Rail yard";
     if (eye.y<-21.9) return "Gatehouse";

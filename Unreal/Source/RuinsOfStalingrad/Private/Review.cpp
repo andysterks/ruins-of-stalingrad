@@ -22,7 +22,8 @@ FSiteReview::FSiteReview()
 {
     bFilm=FParse::Param(FCommandLine::Get(),TEXT("WorksFilm"));
     bWalk=FParse::Param(FCommandLine::Get(),TEXT("WorksWalk"));
-    Directory=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/(bFilm?TEXT("Tour"):bWalk?TEXT("Checks"):TEXT("Survey")));
+    bViews=FParse::Param(FCommandLine::Get(),TEXT("WorksViews"));
+    Directory=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/(bViews?TEXT("Districts"):bFilm?TEXT("Tour"):bWalk?TEXT("Checks"):TEXT("Survey")));
     IFileManager::Get().MakeDirectory(*Directory,true);
 }
 void FSiteReview::Snapshot(const FString& label)
@@ -53,6 +54,7 @@ void FSiteReview::Advance(ARuinsWalker& p,float dt)
     // A cold material cache must not put checkerboards in the survey.
     if(Frame==8 && GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
 #endif
+    if(bViews) { Views(p);return; }
     if(Frame<120) return;
     if(bWalk) { Check(p); return; }
     if(bFilm) { Tour(p,dt); return; }
@@ -105,6 +107,27 @@ void FSiteReview::Advance(ARuinsWalker& p,float dt)
     }
     ++Phase;
     if(Phase>=35) { ++Index;Phase=0; }
+}
+void FSiteReview::Views(ARuinsWalker& p)
+{
+    if(Index>=Volga::DistrictCount*4) {Finish(p);return;}
+    const int map=Index/4;
+    const auto& area=Volga::Block(map);
+    if(!Phase)
+    {
+        p.ChangeSite(map);
+        p.GetCharacterMovement()->DisableMovement();
+        p.Site->ShowFigures(false);
+        if(p.Rifle) p.Rifle->SetHiddenInGame(true);
+        if(!(Index%4))
+            Report+=FString::Printf(TEXT("%s triangles=%d collision=%d cells=%d setup=%.2fms\n"),
+                UTF8_TO_TCHAR(area.name),p.Site->SurfaceCount,p.Site->SolidCount,p.Site->Batches,p.Site->BuildMs);
+        auto v=area.views[Index%4];
+        p.Eye=FVector(v.eye.x,v.eye.y,v.eye.z)*100.;
+        p.Look=(FVector(v.subject.x,v.subject.y,v.subject.z)*100.-p.Eye).Rotation();
+    }
+    if(Phase==28) Snapshot(FString::Printf(TEXT("View%02d"),Index));
+    if(++Phase>=32){Phase=0;++Index;}
 }
 void FSiteReview::Check(ARuinsWalker& p)
 {

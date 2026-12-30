@@ -80,7 +80,7 @@ Mesh Soldier(bool olive,bool torsoOnly=false)
 {
     Mesh m;
     const Color cloth=olive?0x9e7b42:0x525e5c, trim=Tint(cloth,.8), belt=0x563b2b;
-    const Color leather=0x483632, hide=0xbd8259;
+    const Color hide=0xbd8259;
     const Color trousers=olive?0x806337:0x444d4f, boots=0x342f2c;
     if(!torsoOnly) for(double s:{-1.,1.})
     {

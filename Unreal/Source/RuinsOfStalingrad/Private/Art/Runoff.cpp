@@ -61,10 +61,22 @@ void Leaf(Mesh& slab,Random& r,Vec p)
 }
 }
 
-Mesh MakeRunoff(Mesh& ground)
+Mesh MakeRunoff(Mesh& ground,int district)
 {
     Mesh water;
     Random r{10432};
+    const District& area=Block(district);
+    const double last=district==WorksBlock?-23.:area.east;
+    for(int i=0;i<97;++i)
+    {
+        const Vec point{r.Range(area.west+1.8,last-1.8),r.Range(-area.depth+1.8,area.depth-1.8),.008};
+        if(i%4==0 || (district==WorksBlock && i%7==0))
+            Pool(water,ground,r,{point,r.Range(.49,1.77),r.Range(.24,.83),r.Range(0.,Pi)});
+        for(int j=0;j<10;++j)
+            Leaf(ground,r,point+Direction(r.Range(0.,2.*Pi))*r.Range(.09,1.7)+Up*(.00027*j));
+    }
+    if(district!=WorksBlock) return water;
+    r=Random{10432};
     // Footprints are authored in metres at the height of the visible paving.
     // Only the upper sheet in the shell hole meets a sloping surface.
     const Basin basins[]={

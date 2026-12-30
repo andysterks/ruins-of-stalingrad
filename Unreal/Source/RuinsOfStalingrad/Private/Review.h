@@ -10,7 +10,7 @@ struct FSiteReview
 
     int32 Frame=0,Index=0,Phase=0;
     int32 KeyFrame=0,Shots=0,Errors=0;
-    bool bFilm=false,bWalk=false;
+    bool bFilm=false,bWalk=false,bViews=false;
     double KeyTime=0.;
     double LastSecond=0.;
     double Elapsed=0., MinZ=1.e8,MaxZ=-1.e8;
@@ -21,6 +21,7 @@ struct FSiteReview
     void Check(ARuinsWalker& P);
     void CheckRange(ARuinsWalker& P);
     void ReviewRange(ARuinsWalker& P);
+    void Views(ARuinsWalker& P);
     void Tour(ARuinsWalker& P,float Dt);
     void Finish(ARuinsWalker& P);
 };

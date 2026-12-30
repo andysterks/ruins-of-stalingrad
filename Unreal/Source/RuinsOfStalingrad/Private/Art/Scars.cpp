@@ -84,7 +84,7 @@ void Rag(Mesh& g,Random& r,Vec p,Vec side,double w,double h,Color c)
         g.Quad(l,q,t,u,col);g.Quad(u,t,q,l,col);
     }
 }
-void Cable(Mesh& g,Vec from,Vec to,double sag,double size= .014)
+void FrayedCable(Mesh& g,Vec from,Vec to,double sag,double size= .014)
 {
     const auto point=[&](double t){return from+(to-from)*t-Up*(4.*t*(1.-t)*sag);};
     for(int j=0;j<12;++j) g.Beam(point(j/12.),point((j+1)/12.),size,size,Tar);
@@ -200,12 +200,12 @@ void Works::BuildScars()
     main.Beam({-8.34,-10.185,6.75},{-8.6,-4.69,4.53},.26,.31,Iron);
     main.Beam({-8.603,-4.69,4.53},{-8.891,-3.51,4.34},.096,.192,0x614333);
     main.Beam({-8.41,-6.89,7.39},{-8.65,-5.648,4.83},.14,.136,0x55413d);
-    Cable(main,{-8.261,-11.21,7.02},{-8.439,-4.76,4.642},2.12,.027);
-    Cable(main,{-8.436,-4.76,4.642},{-8.419,-4.1,2.718},.15,.023);
-    Cable(main,{-7.711,6.8,7.43},{1.429,6.8,7.48},2.71,.036);
-    Cable(main,{1.49,6.8,7.45},{9.94,6.8,6.7},1.77,.021);
-    Cable(main,{-7.702,-6.8,7.43},{4.91,-6.8,7.43},1.48,.019);
-    Cable(main,{-8.416,9.63,6.51},{-8.791,7.633,4.024},1.08,.018);
+    FrayedCable(main,{-8.261,-11.21,7.02},{-8.439,-4.76,4.642},2.12,.027);
+    FrayedCable(main,{-8.436,-4.76,4.642},{-8.419,-4.1,2.718},.15,.023);
+    FrayedCable(main,{-7.711,6.8,7.43},{1.429,6.8,7.48},2.71,.036);
+    FrayedCable(main,{1.49,6.8,7.45},{9.94,6.8,6.7},1.77,.021);
+    FrayedCable(main,{-7.702,-6.8,7.43},{4.91,-6.8,7.43},1.48,.019);
+    FrayedCable(main,{-8.416,9.63,6.51},{-8.791,7.633,4.024},1.08,.018);
     Rag(main,r,{-8.67,-6.6,5.282},East,1.372,2.1,0x933b26);
     Rag(main,r,{6.89,-10.12,5.22},East,1.73,1.78,0x97322a);
     Rag(main,r,{6.89,7.7,5.22},East,1.125,1.136,0x823429);

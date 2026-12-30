@@ -87,7 +87,7 @@ void Works::BuildCellar()
             main.Box(post+Up*1.921,{.435,.542,.177},0x92775d);
         }
         main.Box(o+East*y+Up*2.772,{3.8,.442,.366},0x623c33);
-        Lamp(o+East*y+Up*2.681,.116,y==0.?370:290,3.65f);
+        Lamp(o+East*y+Up*2.681,.116,y==0.?370.f:290.f,3.65f);
     }
     for(int i=-10;i<=10;++i)
     {

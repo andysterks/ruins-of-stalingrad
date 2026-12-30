@@ -139,14 +139,16 @@ void Works::BuildYard()
     wagon(-22.45,8.29,0x4a5852);
 
     // A patched perimeter with bricked-in sidings and angled ruin silhouettes.
-    Wall({-22.95,-34.,0},{-22.95,34.,0},.59,2.22,Brick);
+    // Breaches from the sidings to the mill, on both sides of the cellar.
+    const double spans[][2]={{-34.,-21.8},{-16.9,-5.8},{-1.64,1.77},{5.74,16.43},{21.59,34.}};
+    for(const auto& span:spans) Wall({-22.95,span[0],0},{-22.95,span[1],0},.59,2.22,Brick);
     for(int j=-4;j<=4;++j)
     {
         const double y=7.47*j;
         const double h=rng.Range(2.74,5.11);
-        main.Box({-22.89,y,h*.5},{.968,1.029,h},0x874936);
+        Mass({-22.89,y,h*.5},{.968,1.029,h},0x874936);
         main.Box({-22.89,y,h},{1.06,1.15,.219},StoneGrey);
-        if(j==-4 || j==-1 || j==2)
+        if(j==-4 || j==3)
             Broken({-22.92,y,2.22},{-22.92,y+6.16,2.22},.546,3.68,.13,Brick);
     }
     for(double s:{-1.,1.})

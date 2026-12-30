@@ -1,0 +1,122 @@
+#pragma once
+#include "Art/Works.h"
+
+namespace Volga::Play
+{
+constexpr double Radius=.267, StairRise=.278, FullHeight=1.785, LowHeight=1.213, FlatHeight=.496;
+constexpr double HumanEye=1.623, LowEye=1.049, FlatEye=.347;
+constexpr double NoFloor=-48.;
+struct Impact
+{
+    double range=192.;
+    Vec normal{};
+    Color paint=0;
+};
+class SightLines
+{
+public:
+    void Build(const Mesh& model);
+    bool Ray(Vec eye,Vec unit,Impact& hit) const;
+    bool Clear(Vec a,Vec b,double trim=.02) const
+    {
+        const auto d=b-a;
+        Impact hit{d.Length()-trim};
+        return !Ray(a,Unit(d),hit);
+    }
+    size_t Cost() const;
+private:
+    struct Point
+    {
+        float x,y,z;
+        Vec Read() const {return {x,y,z};}
+        static Point Pack(Vec p){return {float(p.x),float(p.y),float(p.z)};}
+        float Component(int i) const {return i==0?x:i==1?y:z;}
+    };
+    struct Triangle {Point a,b,c;Color color;};
+    struct Leaf {Point lo,hi;int first,count;};
+    std::vector<Triangle> faces;
+    std::vector<Leaf> nodes;
+    int Divide(int left,int right);
+    bool Visit(int index, Vec origin,Vec direction,Vec inverse,Impact& hit) const;
+};
+struct Clearance
+{
+    double floor=NoFloor,ceiling=128.;
+    bool fits(double z,double h) const {return std::max(z,floor)+h<=ceiling+.001;}
+};
+// Vertical intervals retain separate playable floors at the same XY.
+// A cell contains the surfaces swept inside its square, even a thin rail.
+class Paving
+{
+public:
+    static constexpr double UnitSize=.125;
+    void Build(const Mesh& model,const District& map);
+    Clearance Room(Vec p,double step,double radius=Radius) const;
+    bool CanStand(Vec& p,double height=FullHeight,double step=StairRise,double radius=Radius) const;
+    bool Path(Vec a,Vec b,double height=FullHeight,double radius=Radius) const;
+    std::vector<double> Levels(double x,double y) const;
+    size_t Cost() const;
+private:
+    struct Span {int16_t bottom,top;};
+    struct Strip
+    {
+        Span spans[8]{};
+        int16_t count=0;
+        void Add(double bottom,double top);
+    };
+    std::vector<Strip> grid;
+    int width=0,height=0;
+    Vec origin;
+    void Paint(Vec a,Vec b,Vec c);
+};
+struct Waypoint
+{
+    Vec p;
+    std::array<int,8> next{};
+    int count=0;
+    int island=-1;
+};
+struct Travel
+{
+    bool found=false;
+    double cost=0.;
+    int visited=0;
+    std::vector<Vec> steps;
+};
+struct Avoid
+{
+    Vec spot;
+    double distance=0.,cost=0.;
+};
+class Streets
+{
+public:
+    static constexpr double Spacing=.625;
+    void Build(const Paving& floor,const District& map);
+    int Find(Vec p,double distance=2.9,int island=-1) const;
+    Travel Route(const Paving& floor,Vec start,Vec end,std::span<const Avoid> danger={}) const;
+    std::vector<Waypoint> nodes;
+    int Largest=0;
+    size_t Cost() const;
+private:
+    Vec origin;
+    int width=0,height=0;
+    std::vector<int> heads,links;
+};
+struct Arena
+{
+    int district=0;
+    Paving floor;
+    Streets walk;
+    SightLines scene;
+    const District& Info() const {return Block(district);}
+    void Build(const Works& w,bool routes=true)
+    {
+        district=w.district;
+        floor.Build(w.solid,Info());
+        if(routes) walk.Build(floor,Info());
+        scene.Build(w.main);
+    }
+    size_t Cost() const {return floor.Cost()+scene.Cost()+walk.Cost();}
+};
+}

@@ -30,6 +30,13 @@ struct Vec
     Vec operator+(Vec p) const { return {x + p.x, y + p.y, z + p.z}; }
     Vec operator-(Vec p) const { return {x - p.x, y - p.y, z - p.z}; }
     Vec operator*(double s) const { return {x * s, y * s, z * s}; }
+    Vec operator-() const { return {-x,-y,-z}; }
+    Vec& operator+=(Vec p) { x+=p.x;y+=p.y;z+=p.z;return *this; }
+    Vec& operator-=(Vec p) { x-=p.x;y-=p.y;z-=p.z;return *this; }
+    double Sq() const {return Dot(*this);}
+    Vec Flat() const {return {x,y,0.};}
+    double Heading() const {return std::atan2(y,x);}
+    double Elevation() const {return std::atan2(z,std::sqrt(FlatSq()));}
     double Dot(Vec p) const { return x * p.x + y * p.y + z * p.z; }
     double FlatSq() const { return Square(x) + Square(y); }
     double Length() const { return std::sqrt(Dot(*this)); }

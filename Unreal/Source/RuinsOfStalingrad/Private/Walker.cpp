@@ -74,12 +74,20 @@ void ARuinsWalker::BeginPlay()
     if(auto* sound=FindSound(TEXT("S_drizzle"))) RainBed=UGameplayStatics::SpawnSound2D(this,sound,.185f,1.f);
     if(auto* sound=FindSound(TEXT("S_roof"))) Eaves=UGameplayStatics::SpawnSound2D(this,sound,.04f,1.f);
     if(FParse::Param(FCommandLine::Get(),TEXT("WorksReview")) || FParse::Param(FCommandLine::Get(),TEXT("WorksFilm"))
+       || FParse::Param(FCommandLine::Get(),TEXT("WorksViews"))
        || FParse::Param(FCommandLine::Get(),TEXT("WorksWalk"))) Review=MakeShared<FSiteReview>();
-    if(Site)
+    if(Site && !(Review && Review->bViews))
     {
         Range=MakeShared<Arsenal::FRange>();
         Range->Init(*this,Review?194210u:FPlatformTime::Cycles());
     }
+}
+void ARuinsWalker::ChangeSite(int32 district)
+{
+    if(Site && Site->DistrictId==district) return;
+    if(Site) Site->Destroy();
+    Site=GetWorld()->SpawnActor<AWorksSite>();
+    Site->ConstructSite(district);
 }
 FVector ARuinsWalker::Feet() const
 {
@@ -354,6 +362,7 @@ void ARuinsWalker::Tick(float dt)
     FrameMs=FMath::FInterpTo(FrameMs,dt*1000.f,dt,3.4f);
     if(Review) Review->Advance(*this,dt);
     else HandleKeys(*pc,dt);
+    if(Review && Review->bViews) return;
     if(Feet().Z<-870.) Place(Selected);
     UpdatePose(dt);
 }

@@ -77,11 +77,14 @@ void Works::BuildSky()
     const auto apron=[&](double x0,double y0,double x1,double y1) {
         distant.Quad({x0,y0,-.27},{x1,y0,-.27},{x1,y1,-.27},{x0,y1,-.27},0x534c46);
     };
-    apron(10.45,-111.,111.,111.);
-    apron(-111.,-111.,-22.96,111.);
+    const auto& city=Block(district);
+    const bool river=district==Landing;
+    if(!river) apron(city.east-.05,-142.,142.,142.);
+    apron(-142.,-142.,city.west+.05,142.);
     for(double sign:{-1.,1.})
     {
-        apron(-22.96,sign<0.?-111.:33.95,10.45,sign<0.?-33.95:111.);
+        apron(city.west+.05,sign<0.?-142.:city.depth-.05,city.east-.05,sign<0.?-city.depth+.05:142.);
+        if(district!=WorksBlock) continue;
         const double y=sign*15.6;
         // Rail siding and abandoned loading sheds beyond the glazing.
         distant.Box({21.,y,-.21},{1.32,31.17,.53},0x68594c);
@@ -114,17 +117,21 @@ void Works::BuildSky()
             distant.Tube(foot+Up*(h*fraction),foot+Up*(h*fraction+.25),radius*(1.07-.37*fraction),Iron,10);
         vents.push_back(foot+Up*h);
     };
-    stack({18.4,14.2,0},25.71,2.19,true);
-    stack({38.78,-30.5,0},29.,1.84,false);
-    stack({31.61,-36.,0},24.69,1.81,true);
-    stack({-31.,42.,0},35.,2.42,true);
-    stack({-49.,32.,0},24.,2.29,false);
-    stack({-48.27,-68.96,0},40.,3.86,true);
-    for(int i=0;i<38;i++)
+    if(!river)
     {
-        const double yaw=2.*Pi*i/38.;
-        const double r=clouds.Range(56.,91.);
-        const Vec p=Direction(yaw)*r;
+        stack({city.east+9.,14.2,0},25.71,2.19,true);
+        stack({city.east+28.,-30.5,0},29.,1.84,false);
+        stack({city.east+21.,-36.,0},24.69,1.81,true);
+    }
+    stack({-31.,city.depth+11.,0},35.,2.42,true);
+    stack({city.west-9.,32.,0},24.,2.29,false);
+    stack({-48.27,-68.96,0},40.,3.86,true);
+    for(int i=0;i<43;i++)
+    {
+        const double yaw=2.*Pi*i/43.;
+        const double r=clouds.Range(69.,99.);
+        const Vec p=city.Center()+Direction(yaw)*r;
+        if(river && p.x>22.) continue;
         const double dx=clouds.Range(12.,24.),dy=clouds.Range(12.,25.);
         const double h=clouds.Range(8.,20.);
         const Color c=Mix(0x5a4d4e,0x9e6650,clouds.Unit());
@@ -144,7 +151,7 @@ void Works::BuildSky()
     }
     for (double s:{-1.,1.})
     {
-        const Vec c={-38.,s*12.4,0};
+        const Vec c={city.west-13.,s*12.4,0};
         distant.Box(c+Up*4.27,{9.43,20.,8.54},0x8f5040);
         for(int k=0;k<8;k++)
         {
@@ -154,7 +161,7 @@ void Works::BuildSky()
         }
         for(int i=0;i<5;++i)
         {
-            const Vec q={4.,s*(42.5+i*6.),10.7};
+            const Vec q={4.,s*(city.depth+9.5+i*6.),10.7};
             distant.Beam(q-North*15.,q+North*15.,.31,.41,Iron);
             distant.Beam(q-North*15.,q+Up*5.23,.31,.37,Iron);
             distant.Beam(q+North*15.,q+Up*5.23,.31,.37,Iron);

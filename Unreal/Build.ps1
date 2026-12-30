@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Check','Editor','Assets','Play','Test','Survey','Film','Package','Verify')]
+    [ValidateSet('Check','Editor','Assets','Play','Test','Survey','Districts','Film','Package','Verify')]
     [string]$Task = 'Play',
     [string]$Engine = 'C:\Program Files\Epic Games\UE_5.9\Engine',
     [string]$FFmpeg = 'ffmpeg',
@@ -29,7 +29,7 @@ function Test-WalkReport([string]$Path,[datetime]$Start) {
     }
     $Report = Get-Content -LiteralPath $Path -Raw
     Write-Output $Report
-    if ($Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 52) {
+    if ($Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 82) {
         throw 'Movement checks did not pass.'
     }
 }
@@ -87,15 +87,17 @@ $Start = [datetime]::UtcNow
 $Options = switch ($Task) {
     Test { @('-WorksWalk','-nosound',"-FPS=$TestFPS",'-ResX=768','-ResY=432') }
     Survey { @('-WorksReview','-nosound','-FPS=60','-ResX=1920','-ResY=1080') }
+    Districts { @('-WorksViews','-nosound','-FPS=60','-ResX=1920','-ResY=1080') }
     Film { @('-WorksFilm','-DeterministicAudio','-FPS=30','-ResX=1600','-ResY=900') }
 }
 & $Editor $Project -game @Options -RenderOffscreen -d3d11 -unattended -nop4 -nosplash -windowed -ForceRes -NoVSync -corelimit=6 -UseFixedTimeStep -stdout
 Assert-ProcessOK 'Running walkthrough'
 if ($Task -eq 'Test') { Test-WalkReport "$Output\Checks\report.txt" $Start }
-if ($Task -eq 'Survey') {
-    $Stills = @(Get-ChildItem "$Output\Survey\View*.png" | Where-Object LastWriteTimeUtc -GE $Start)
-    if ($Stills.Count -lt 27) {throw "Captured only $($Stills.Count) views."}
-    Write-Output "Captured $($Stills.Count) views to $Output\Survey"
+if ($Task -in @('Survey','Districts')) {
+    $Expected = if ($Task -eq 'Districts') {20} else {43}
+    $Stills = @(Get-ChildItem "$Output\$Task\View*.png" | Where-Object LastWriteTimeUtc -GE $Start)
+    if ($Stills.Count -lt $Expected) {throw "Captured only $($Stills.Count) views."}
+    Write-Output "Captured $($Stills.Count) views to $Output\$Task"
 }
 if ($Task -eq 'Film') {
     $Sound = Join-Path $Output 'BouncedWavFiles\MachineWorks.wav'

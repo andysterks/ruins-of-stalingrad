@@ -33,7 +33,8 @@ class AWorksSite : public AActor
 public:
     AWorksSite();
     virtual void Tick(float DeltaSeconds) override;
-    void ConstructSite();
+    void ConstructSite(int32 District=0);
+    int32 DistrictId=0;
     void ShowFigures(bool show);
     double ExposureAt(FVector point) const;
     UProceduralMeshComponent* MakeRifle(AActor& owner);
@@ -62,6 +63,7 @@ public:
     virtual void CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult) override;
     virtual void Landed(const FHitResult& Hit) override;
     void Place(int32 Index);
+    void ChangeSite(int32 District);
     void MoveToFeet(FVector Point,FRotator Aim);
     void SetMenu(bool Open);
     FVector Feet() const;

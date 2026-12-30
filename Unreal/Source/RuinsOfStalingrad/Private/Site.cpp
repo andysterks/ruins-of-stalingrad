@@ -217,7 +217,7 @@ UProceduralMeshComponent* AWorksSite::MakePiece(AActor& owner,const Volga::Mesh&
     prop->SetHiddenInGame(true);
     return prop;
 }
-void AWorksSite::ConstructSite()
+void AWorksSite::ConstructSite(int32 district)
 {
     using namespace Volga;
     const double stamp=FPlatformTime::Seconds();
@@ -230,10 +230,11 @@ void AWorksSite::ConstructSite()
     auto* water=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Water.M_Water"));
     auto* rain=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Rain.M_Rain"));
     Works site;
-    site.Build();
+    site.Build(district);
+    DistrictId=site.district;
     ShotSurface=MakeShared<Arsenal::FSurface>();
     ShotSurface->Build(site.main);
-    auto pools=MakeRunoff(site.main);
+    auto pools=MakeRunoff(site.main,DistrictId);
     Weather=MakeShared<FWorksWeather>();
     Weather->Rain.Project(site.main);
     auto drops=Weather->Rain.MakeDrizzle();

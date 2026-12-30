@@ -86,6 +86,7 @@ void Mesh::Lettering(Vec base, Vec normal,const char* text,double h, Color color
             case 'U': a={18,18,18,18,18,31,1};break; // Ц
             case 'X': a={17,17,10,4,10,17,17};break;
             case 'L': a={7,9,9,9,9,9,17};break; // Л
+            case 'G': a={31,16,16,16,16,16,16};break; // Г
             case 'V': a={31,17,17,17,17,17,17};break; // П
             case '-': a={0,0,0,31,0,0,0};break;
             case '>': a={8,4,2,31,2,4,8};break;

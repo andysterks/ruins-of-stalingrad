@@ -6,7 +6,7 @@ namespace Volga
 Vec Catchment::Grid(Vec p)
 {
     const Vec q=p+Wind*p.z;
-    return {(q.x+25.)/Cell-.5,(q.y+36.)/Cell-.5,p.z};
+    return {(q.x+57.)/Cell-.5,(q.y+49.)/Cell-.5,p.z};
 }
 
 void Catchment::Project(const Mesh& scene)
@@ -59,13 +59,13 @@ Mesh Catchment::MakeDrizzle() const
     // The material moves each strip along its own length using absolute time.
     for(int y=0;y<Depth;y++) for(int x=0;x<Width;x++)
     {
-        if(r.Unit()>.147) continue;
+        if(r.Unit()>.109) continue;
         const double base=Height(x,y)+.043;
         const double span=r.Range(13.7,17.2)-base;
         if(span<1.) continue;
         const double phase=r.Unit();
         const Vec axis=Up-Wind;
-        const Vec mid=Vec{(x+.5)*Cell-25.,(y+.5)*Cell-36.,0.}+axis*(base+span*.5);
+        const Vec mid=Vec{(x+.5)*Cell-57.,(y+.5)*Cell-49.,0.}+axis*(base+span*.5);
         const Vec width=Direction(r.Unit()*Pi)*r.Range(.004,.0092);
         const Vec h=axis*r.Range(.065,.175);
         const Color color=Mix(0x560000,0x770000,r.Unit());

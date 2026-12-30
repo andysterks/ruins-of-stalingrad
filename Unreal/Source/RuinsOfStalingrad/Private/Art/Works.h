@@ -1,5 +1,6 @@
 #pragma once
 #include "Art/Form.h"
+#include "Art/District.h"
 #include <string>
 
 namespace Volga
@@ -27,6 +28,7 @@ struct Works
     std::vector<Vec> vents;
     std::vector<Fixture> lights;
     Random rng{4271942};
+    int district=WorksBlock;
     void Mass(Vec p, Vec size, Color color, double yaw=0.)
     {
         main.Box(p,size,color,yaw);
@@ -52,7 +54,24 @@ struct Works
     void BuildCellar();
     void BuildSky();
     void BuildPeople();
-    void Build();
+    void Build(int id=WorksBlock);
+    void BuildFoundry();
+    void BuildHouses();
+    void BuildElevator();
+    void BuildLanding();
+    void BuildStation();
+    void Precinct(Color paving, Color edge, bool river=false);
+    void Shelter(int team);
+    void Stair(Vec from, Vec along, double rise,double run,double width,Color cap=Brass);
+    void Truss(Vec a,Vec b,double rise,int count,Color c);
+    void Barricade(Vec p,double yaw,double length,Color wood=Wood);
+    void Lantern(Vec foot, double yaw,bool lit=true);
+    void Tree(Vec foot, double scale);
+    void Track(Vec from, Vec to, double gauge=1.52);
+    void Carriage(Vec center, double yaw,bool tram);
+    void Luggage(Vec p,double yaw,int count);
+    void Canopy(Vec foot,Vec along, double size, Color cloth);
+    void Cable(Vec from,Vec to,double sag);
 };
 Mesh Rifle(bool firstPerson=true);
 Mesh Bolt();
