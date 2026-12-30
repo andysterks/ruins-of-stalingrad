@@ -67,7 +67,18 @@ h3{font-size:23px;margin:0 0 10px;line-height:1.25;letter-spacing:-.022em}
 .three .digit{display:flex;align-items:center;gap:15px;color:var(--brass);margin:35px 0 18px;font-size:15px;font-weight:500}
 .digit:after{content:"";flex:1;height:1px;background:var(--line)}
 #enter{padding-block:55px 60px}
-@media(min-width:861px){#enter .guide{display:none}}
+.screen{width:min(95vw,1312px,147vh);max-width:none;max-height:96vh;color:var(--cream);background:#101718;border:1px solid #62727388;padding:0;box-shadow:0 18px 92px #000a}
+.screen::backdrop{background:#050a0be3}
+.screen video{width:100%;aspect-ratio:16/9;display:block;background:black}
+.screen form{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 20px}
+.screen button{display:flex;align-items:center;gap:9px;border:none;color:inherit;font:600 14px var(--type);background:none;cursor:pointer;min-height:42px}
+.screen button:hover{color:var(--brass)}
+.screen button:focus-visible{outline:2px solid var(--brass)}
+.screen form p{font-size:14px;font-weight:500;color:#c9d0cb}
+.screen a{color:var(--brass);font-size:13px;margin-left:.72em}
+.screen .tag{margin:0 auto 0 0;letter-spacing:.075em}
+html:has(.screen[open]){overflow:hidden}
+@media(max-width:721px){.screen form p{display:none}.screen form{padding:6px 12px}.screen .tag{font-size:11px}}
 #enter p{max-width:26em;overflow-wrap:anywhere}
 .title{gap:22px}
 .title .guide{flex:none}
@@ -120,7 +131,7 @@ details p{padding:12px 0 0;font-size:15px;max-width:80ch}
  .three .digit{margin-top:27px}
  header{min-height:68px}
  section{padding-block:51px 55px}
- .actions .guide{display:none}
+ .actions{gap:14px;margin-bottom:12px}.actions .guide{min-height:40px}
 }
 @media(max-width:700px){
  :root{--gutter:6vw}
@@ -134,7 +145,7 @@ details p{padding:12px 0 0;font-size:15px;max-width:80ch}
  header{min-height:60px}
  .frame{min-height:auto;padding-block:clamp(174px,46vw,235px) 28px}
  .pitch{margin-top:22px;max-width:28em;font-size:18px}
- h1 img{max-width:465px}.actions{margin-top:22px;margin-bottom:12px}
+ h1 img{max-width:465px}.actions{margin-top:22px;margin-bottom:12px;justify-content:center;gap:7px} .minor{text-align:center}
  .get{width:100%;font-size:18px;min-height:58px}
  .bottom{justify-content:center;padding-bottom:22px}
  .type{font-size:11px;letter-spacing:.045em;gap:5px}
@@ -170,19 +181,19 @@ details p{padding:12px 0 0;font-size:15px;max-width:80ch}
       <div class="frame">
         <div class="lead">
           <h1><img width="1405" height="330" alt="Ruins of Stalingrad" src="wordmark.svg"></h1>
-          <p class="pitch">A 3v3 first-person shooter set in the ruins of Stalingrad. Play across five maps with friends online or take on bots offline.</p>
+          <p class="pitch">Fight for the satchel in a 3v3 first-person shooter across five districts. The first squad to bring it home three times wins.</p>
           <div class="actions">
             <a class="get" href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/Ruins-of-Stalingrad-Windows.zip">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M6.5 10.25 12 16l5.5-5.75M3 16v5h18v-5"/></svg>
               Download for Windows
             </a>
-            <a class="guide" href="controls.pdf"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h10l6 6v14H4zM14 2v6h6M8 12h8m-8 5h8"/></svg>Field guide <span>PDF</span></a>
+            <a class="guide" id="watch" href="dispatch.mp4"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.3"/><path d="M10 7.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg>Watch trailer <span>0:43</span></a>
           </div>
           <p class="minor">Free &nbsp; / &nbsp; 64-bit ZIP &nbsp; / &nbsp; <a href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest">Build 0.3.0</a></p>
         </div>
       </div>
       <div class="bottom">
-        <span class="type">Private rooms<i></i>Squad voice<i></i>Offline play</span>
+        <span class="type">Private rooms<i></i>Squad voice<i></i>Offline bots</span>
         <span class="location"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9c0 5-8 13-8 13S4 14 4 9a8 8 0 1 1 16 0Z"/><circle cx="12" cy="9" r="2.7"/></svg>Volga Landing &nbsp; / &nbsp; October 1942</span>
       </div>
     </div>
@@ -285,5 +296,16 @@ details p{padding:12px 0 0;font-size:15px;max-width:80ch}
   <a href="https://github.com/andysterks/ruins-of-stalingrad">Source</a>
   <a href="#hero">Back to top ↑</a>
 </footer>
+<dialog class="screen" aria-label="Ruins of Stalingrad gameplay trailer">
+  <form method="dialog">
+    <strong class="tag">Dispatch &nbsp;/&nbsp; Gameplay</strong>
+    <p>Captured in offline matches <a href="dispatch.mp4" download="Dispatch.mp4">Save video</a></p>
+    <button type="submit" autofocus>Close <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </form>
+  <video controls playsinline preload="none" aria-label="Gameplay across five districts">
+    <track kind="captions" srclang="en" label="English" src="dispatch.vtt">
+  </video>
+</dialog>
+<script defer src="film.js"></script>
 </body>
 </html>

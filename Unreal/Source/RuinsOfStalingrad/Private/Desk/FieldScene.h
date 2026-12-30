@@ -66,6 +66,12 @@ public:
     float FieldOfView=92.f;
     double MotionScale=1.,Time=0.,InCloud=0.,Whitening=0.,Danger=0.;
     int Blasts=0,Bullets=0,Impacts=0,Drops=0,Severed=0,Steps=0,Received=0,Settled=0;
+#if WITH_EDITOR
+    // Optional offline camera rail for the editor's replay recorder.
+    FVector RailEye{};
+    FRotator RailAngle{};
+    float RailFOV=0.f;
+#endif
     void Init(ARuinsWalker& Walker,int Player);
     void Update(const Volga::Play::Observer& State,const Volga::Play::Events& Events,double Dt,bool SeeHands);
     void Immediate(int Gun);

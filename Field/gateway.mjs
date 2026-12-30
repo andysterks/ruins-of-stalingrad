@@ -228,15 +228,15 @@ setInterval(() => {
     }
 }, 1000);
 const files = new Map();
-for (const name of ['index.html', 'square.jpg', 'works.jpg', 'landing.jpg', 'grain.jpg', 'houses.jpg', 'game.jpg', 'wordmark.svg', 'letter.svg', 'controls.pdf']) {
+for (const name of ['index.html', 'square.jpg', 'works.jpg', 'landing.jpg', 'grain.jpg', 'houses.jpg', 'game.jpg', 'wordmark.svg', 'letter.svg', 'controls.pdf', 'film.js', 'dispatch.vtt']) {
     const path = file('./Depot/' + name);
-    const mime = { html: 'text/html; charset=utf-8', jpg: 'image/jpeg', svg: 'image/svg+xml', pdf: 'application/pdf' };
+    const mime = { html: 'text/html; charset=utf-8', jpg: 'image/jpeg', svg: 'image/svg+xml', pdf: 'application/pdf', js: 'text/javascript; charset=utf-8', vtt: 'text/vtt; charset=utf-8' };
     if (existsSync(path)) files.set('/ruins/' + (name === 'index.html' ? '' : name), [mime[name.split('.').at(-1)], readFileSync(path)]);
 }
 const http = createServer({ requestTimeout: 6000, headersTimeout: 5000, maxHeaderSize: 8192 }, (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
     if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
     if (req.url === '/ruins/healthz') {
         res.writeHead(ready && !stopping ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

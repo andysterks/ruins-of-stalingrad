@@ -215,6 +215,15 @@ void FFieldScene::Update(const Observer& obs,const Events& events,double dt,bool
     for(const auto& event:events)Action(event,state);
     Display(state,dt,seeHands);
     Camera(state,dt);
+#if WITH_EDITOR
+    if(RailFOV>0.f)
+    {
+        Eye=RailEye;
+        Angle=RailAngle;
+        FieldOfView=RailFOV;
+        seeHands=false;
+    }
+#endif
     Hands.Present(Slot,state.men[Slot],Time,dt,Eye,Angle,seeHands&&state.men[Slot].Alive()&&state.phase!=Victory);
     World(state,dt);
     Fx.Advance(dt,Soldiers);

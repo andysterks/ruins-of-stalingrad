@@ -18,7 +18,7 @@ void FDispatchTest::Start(FGame& g)
     if(FApp::IsUnattended()&&Option(TEXT("RenderOffscreen"))&&
         (
 #if WITH_EDITOR
-        Option(TEXT("DispatchPortrait")) ||
+        Option(TEXT("DispatchPortrait")) || Option(TEXT("DispatchScenes")) || Option(TEXT("DispatchReel")) ||
 #endif
         Option(TEXT("DispatchKeys")) || Option(TEXT("DispatchReview")) || Option(TEXT("DispatchSights")) || Option(TEXT("DispatchAuto")) || Option(TEXT("DispatchSquad"))))
         g.Survey=MakeShared<FDispatchTest>(g);
@@ -67,6 +67,13 @@ void FDispatchTest::Advance()
     if(Step>70 && G.Page==EPage::Playing) Frames.Add((now-Mark)*1000.);
     Mark=now;
 #if WITH_EDITOR
+    if(Option(TEXT("DispatchScenes")) || Option(TEXT("DispatchReel")))
+    {
+        if(Option(TEXT("DispatchScenes"))) ShotList();
+        else Take();
+        ++Step;
+        return;
+    }
     if(Option(TEXT("DispatchPortrait")))
     {
         // Capture the same original models and lighting used in the live kit screen.

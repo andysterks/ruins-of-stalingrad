@@ -27,7 +27,10 @@ void FFieldScene::Display(const Round& state,double dt,bool seeHands)
             if(WasMoving&&!man.Moving)++Settled;
             man.PoseFromPins();
         }
-        const bool self=i==Slot;
+        bool self=i==Slot;
+#if WITH_EDITOR
+        if(RailFOV>0.f)self=false;
+#endif
         man.Visible=!self || !p.Alive();
         for(int n=0;n<PieceCount;++n)
         {
@@ -65,7 +68,11 @@ void FFieldScene::Display(const Round& state,double dt,bool seeHands)
 }
 void FFieldScene::World(const Round& state,double dt)
 {
-    if(state.refresh>0. || state.carrier==Slot)Satchel.Hide(0);
+    bool onBack=state.carrier==Slot;
+#if WITH_EDITOR
+    if(RailFOV>0.f)onBack=false;
+#endif
+    if(state.refresh>0. || onBack)Satchel.Hide(0);
     else if(state.carrier>=0)
     {
         const auto& man=Soldiers.Men[state.carrier];

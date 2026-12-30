@@ -29,6 +29,19 @@ private:
     void Endurance();
     void Network();
     void Tone();
+#if WITH_EDITOR
+    struct FTake
+    {
+        int32 District=0,Seat=0,Seed=0,Start=0,Frames=0,Show=0;
+        float Lens=0.f;
+        FVector From{},To{},Subject{},EndSubject{};
+    };
+    TArray<FTake> Takes;
+    int Cut=0,Frame=-1,OutputFrame=0;
+    bool Saving=false;
+    void ShotList();
+    void Take();
+#endif
     // Full-match peers steer only via normal controller commands.
     bool CompleteRound=false,CheckMixer=false;
     Volga::Play::Brain Pilot;

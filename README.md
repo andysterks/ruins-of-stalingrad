@@ -2,7 +2,7 @@
 
 **Dispatch · October 1942 · Windows 0.3.0**
 
-[Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [One-page field guide](Field/Depot/controls.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
+[Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/dispatch.mp4) · [One-page field guide](Field/Depot/controls.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
 
 ![Volga Landing, captured in the game](Field/Depot/game.jpg)
 
@@ -111,6 +111,8 @@ Run these from the repository root.
 - **Package** stages a standalone Windows Shipping build and runs the full walkthrough test against it. After it passes, it replaces the previous local package at the same shortcut path and retires the old files. If the game is open or the outgoing package contains unknown files, the replacement stops to protect them. **Verify** repeats the checks against the installed version. Use the same `-Archive` directory for each build on the project's drive.
 - **Test** and **Verify** accept `-TestFPS` from 30 to 240 for fixed simulation time steps. Use F3 during normal play to check actual performance. Tests exercise the character capsule over both staircases, the gantry, the underground passage, the wings and blocked edges. Controller events are injected into the test player inside Unreal.
 - **Districts** captures four views per map. **Survey** saves 43 views and a scene report in `Unreal\Saved\Survey`, including both stair edges and the gantry windows. **Film** records a 36-second first- and third-person walkthrough including game audio. Supply `-FFmpeg` if FFmpeg with libx264 is outside the system path. Film writes 1,080 PNGs to `Unreal\Saved\Tour` before creating `Unreal\Saved\Machine-Works.mp4`.
+
+The [Dispatch recorder](Unreal/Tools/Press/README.md) captures the gameplay trailer from seeded offline matches. It is separate from the older Machine Works tour.
 
 ### Match tests
 
