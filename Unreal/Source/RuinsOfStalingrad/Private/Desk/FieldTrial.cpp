@@ -156,11 +156,7 @@ void FDispatchTest::Network()
         }
         if(round.tick>=255 && round.tick<424 && !duo && now-LastRadio>.04 && Voices<25)
         {
-            // An attenuated test tone exercises normal voice encode, receive,
-            // and peer filtering. An unattended run never opens a microphone.
-            Radio::Audio tone;
-            for(int j=0;j<Radio::Samples;++j)tone[j]=int16(1123.*std::sin((j+Voices*Radio::Samples)*Pi*2.*(320+G.Slot*50)/Radio::Rate));
-            client->Send(Radio::Encode(tone));
+            Tone();
             LastRadio=now;++Voices;
         }
         for(int j=0;j<Players;++j)if(G.Radio.Speaking(j))Heard|=1<<j;
@@ -271,7 +267,8 @@ void FDispatchTest::Proof()
         Record+=FString::Printf(TEXT("Latency n=%d p50=%.1fms p95=%.1fms queuedAudio=%d\n"),
             Pings.Num(),Pings[Pings.Num()/2],Pings[Pings.Num()*95/100],G.Radio.Queued);
     }
-    Expect(G.Radio.Captured==0,TEXT("Hardware microphone was not used"));
+    Expect(G.Radio.Captured==Voices && !G.Radio.Device && !G.Radio.Talking && !G.Radio.Fill,
+        TEXT("Only the expected test audio was transmitted and push-to-talk released cleanly"));
     Expect(socket.Count>215 && socket.PingMs>0. && socket.Fault.IsEmpty(),TEXT("Live snapshot stream and RTT"));
     Expect(Motion!=0,TEXT("Movement acknowledged outside safe spawn"));
     Expect(G.Stage->Bullets>0,TEXT("Gunfire received at the client"));

@@ -28,6 +28,7 @@ private:
     void Sights();
     void Endurance();
     void Network();
+    void Tone();
     // Full-match peers steer only via normal controller commands.
     bool CompleteRound=false,CheckMixer=false;
     Volga::Play::Brain Pilot;

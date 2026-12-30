@@ -4,6 +4,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "VoiceModule.h"
+#include "Misc/App.h"
 #include "Interfaces/VoiceCapture.h"
 
 namespace Dispatch
@@ -13,6 +14,7 @@ using namespace Volga::Play;
 void FSquadVoice::Release()
 {
     Talking=false;
+    if(!Samples.IsEmpty())FMemory::Memzero(Samples.GetData(),Samples.Num());
     if(Device)
     {
         Device->Stop();
@@ -49,6 +51,8 @@ void FSquadVoice::Transmit(FFieldLink& Room)
     if(NoMic)return;
     if(!Device)
     {
+        // Automated playtests can inject a deterministic input, never a real device.
+        if(FApp::IsUnattended())return;
         Device=FVoiceModule::Get().CreateVoiceCapture(FString(),Radio::Rate,1);
         if(!Device || !Device->Start())
         {
@@ -68,7 +72,11 @@ void FSquadVoice::Transmit(FFieldLink& Room)
     }
     if(State!=EVoiceCaptureState::Ok || Available<2 || Available>131072)return;
     Samples.SetNumUninitialized(int32(Available),EAllowShrinking::No);
-    if(Device->GetVoiceData(Samples.GetData(),Available,Read)!=EVoiceCaptureState::Ok || Read>Available)return;
+    if(Device->GetVoiceData(Samples.GetData(),Available,Read)!=EVoiceCaptureState::Ok || Read>Available)
+    {
+        FMemory::Memzero(Samples.GetData(),Samples.Num());
+        return;
+    }
     // Keep the last 140 ms after a stall. Never transmit old speech on the next press.
     const int32 Total=int32(Read/2);
     for(int32 i=FMath::Max(0,Total-7*Radio::Samples);i<Total;++i)
@@ -131,12 +139,20 @@ void FSquadVoice::Tick(UObject* Context,FFieldLink& Room,bool KeyDown)
     }
     else Transmit(Room);
     if(!Muted && Room.Ready())
-        for(const auto& Line:Room.Speech) Receive(Context,Line);
+        for(const auto& Line:Room.Speech)
+            if(Room.Room.Human(Line.Slot) && Volga::Play::Team(Room.Room.Own)==Volga::Play::Team(Line.Slot) &&
+               Room.Room.Own!=Line.Slot) Receive(Context,Line);
     Room.Speech.Reset();
     for(int i=0;i<Players;++i)
     {
         if(!Speakers[i].IsValid()||!Speakers[i]->IsPlaying())continue;
-        if(!Room.Room.Human(i) || FPlatformTime::Seconds()-LastWord[i]>.819) Speakers[i]->Stop();
+        if(!Room.Room.Human(i) || Room.Room.Own==i || Team(i)!=Team(Room.Room.Own) ||
+           FPlatformTime::Seconds()-LastWord[i]>.819)
+        {
+            Speakers[i]->Stop();
+            if(Lines[i].IsValid()) Lines[i]->ResetAudio();
+            LastWord[i]=0.;
+        }
     }
 }
 }

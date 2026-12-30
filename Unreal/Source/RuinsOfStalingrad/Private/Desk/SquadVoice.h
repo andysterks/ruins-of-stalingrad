@@ -22,6 +22,7 @@ public:
     int Played=0,Captured=0,Queued=0;
     float Volume=1.f,Level=0.f;
 private:
+    friend class FDispatchTest;
     TSharedPtr<IVoiceCapture> Device;
     TStrongObjectPtr<USoundWaveProcedural> Lines[Volga::Play::Players];
     TStrongObjectPtr<UAudioComponent> Speakers[Volga::Play::Players];

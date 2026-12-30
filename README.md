@@ -2,11 +2,17 @@
 
 **Dispatch · October 1942 · Windows 0.3.0**
 
-Read the [game development constitution](AGENTS.md) before working on the project.
+[Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [One-page field guide](Field/Depot/controls.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
+
+![Volga Landing, captured in the game](Field/Depot/game.jpg)
 
 Play a 3v3 first-person match across five fictional districts of Stalingrad. Choose **Play against bots** to play offline. For a private match, choose **Host a private match**, pick a map and kit, and create a room. Share the six-character code with friends. They choose **Join with code**. The host starts when everyone is ready. Bots fill the empty seats.
 
 [Get the latest Windows ZIP](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/Ruins-of-Stalingrad-Windows.zip). Extract the entire folder and launch `RuinsOfStalingrad.exe`. The build is unsigned. Leave Windows security features on if an installation is blocked.
+
+Press **F2** on the main menu to set an optional call sign of up to eight letters or digits. The host can press **C** in the lobby to copy the invitation. Paste it with **Ctrl+V**. Late arrivals can take over for a bot. If the host leaves, another player takes charge. Use the same version on every PC.
+
+Use **V** to talk through your Windows default microphone in an online room. **F10** mutes both directions. The server relays audio to squadmates and has no voice archive. Keep room codes and personal details out of screenshots and public [issue reports](https://github.com/andysterks/ruins-of-stalingrad/issues). This playtest contains fictional wartime violence, blood and injury effects.
 
 ## Dispatch
 
@@ -18,15 +24,36 @@ Pick up the satchel by walking over it and take it back to your desk. Your locat
 | C, Ctrl, Z | Toggle crouch, hold crouch, go prone or stand up |
 | Q / E | Lean |
 | Left mouse, right mouse, Shift while aiming | Shoot, aim, steady |
-| Mouse wheel or middle click, 1 / 2 / G | Cycle, or select primary / pistol / grenade |
-| Grenade equipped | Hold left mouse and release to throw. Right mouse for a short toss. |
+| Mouse wheel or middle click, 1 / 2 / 3 or G | Cycle, or select primary / pistol / grenade |
+| Grenade equipped | Hold left mouse and release to throw. Hold right mouse and release for a short toss. |
 | R / F | Reload / hold still and bandage |
-| X / M / Tab | Mark a location / tactical map / hold for score |
+| X / M / Tab | Mark a location / tactical map / hold for score. Tab + C copies the invite. |
 | V / F10 | Hold to talk to your squad / mute radio |
 | B as leader | Place a three-use relay or pack it up nearby |
 | 4 / 5 as leader | Select smoke or mortars and click on open ground |
 | Space while down | Prefer home or a safe relay |
 | H / F8 / F3 / Esc | Controls / hide HUD / performance / menu |
+
+### Choose your kit
+
+Each side has one of each role. All three carry a sidearm, two grenades and a dressing. A leader can place a wire relay in cover with **B**. It supports three returns. Enemies can jam it by approaching or covering it, and destroy it with gunfire or a blast. Your home shelter remains available. Leaders can spend 35 supply on smoke or 90 on a single mortar barrage per round. Aim at the ground, check the indicator and fire to confirm. Mortars need a clear sky.
+
+| Role | Germany | Soviet Union |
+| --- | --- | --- |
+| Squad lead | MP 40 | PPSh-41 |
+| Rifleman | Kar98k | Mosin 91/30 |
+| Support | MG 34 | DP-27 |
+| Sidearm | P38 | TT-33 |
+
+### Districts
+
+| District | Footprint | Routes to try |
+| --- | --- | --- |
+| Machine Works | 64.5 × 68 m | Take the gantry or the steam cellar under the rail yard. |
+| Twin Houses | 64 × 86 m | Two tenements face each other over a stranded tram. Check the upper windows. |
+| Grain Elevator | 70 × 92 m | Cross the conveyor bridge above the yard or thread between the silos. |
+| Volga Landing | 64 × 92 m | The freight sheds cover a flanking path beside the quay. |
+| Station Square | 76 × 90 m | Push through a railway coach or sprint across the fountain square. |
 
 ## Firing range
 
@@ -44,6 +71,9 @@ Walk through the breach beneath the yellow crane. Turn left at the workbench, wa
 | C or left Ctrl | Toggle crouch or hold to crouch |
 | Space | Jump |
 | Q and E | Lean left and right |
+| Left mouse / R | Shoot / reload |
+| G | Switch between rifle and grenade. Hold left mouse and release to throw. |
+| F5 / F6 | Reset the targets / scatter them again |
 | Right mouse | Hold to shoulder the rifle. First person puts you behind the sights. |
 | V | Lower or raise the rifle |
 | M or Tab | Open the site map. Click a number or location to jump there. |
@@ -61,6 +91,8 @@ For a side view of your stride, start in the rail yard with **1**, tap **T**, th
 
 ## Build and test
 
+Read the [game development constitution](AGENTS.md) before changing the project.
+
 Use Unreal Engine 5.9 on Windows with the Visual Studio C++ toolchain and Windows SDK. The PowerShell script defaults to `C:\Program Files\Epic Games\UE_5.9\Engine`. Pass `-Engine` for a different installation. Generated materials and imported audio are rebuilt from source by the editor commandlet.
 
 Run these from the repository root.
@@ -71,22 +103,43 @@ Run these from the repository root.
 .\Unreal\Build.ps1 -Task Test
 .\Unreal\Build.ps1 -Task Package
 .\Unreal\Build.ps1 -Task Verify
+.\Unreal\Tools\Bundle.ps1
 ```
 
 - **Play** builds the editor module, prepares assets if needed and starts a game window. **Editor** compiles only. **Assets** forces a fresh import.
 - **Check** verifies the shared agent instructions, project identity, version, material and sound sources. **Test** runs the movement and controller checks in the editor.
 - **Package** stages a standalone Windows Shipping build and runs the full walkthrough test against it. After it passes, it replaces the previous local package at the same shortcut path and retires the old files. If the game is open or the outgoing package contains unknown files, the replacement stops to protect them. **Verify** repeats the checks against the installed version. Use the same `-Archive` directory for each build on the project's drive.
 - **Test** and **Verify** accept `-TestFPS` from 30 to 240 for fixed simulation time steps. Use F3 during normal play to check actual performance. Tests exercise the character capsule over both staircases, the gantry, the underground passage, the wings and blocked edges. Controller events are injected into the test player inside Unreal.
-- **Survey** saves 27 views and a scene report in `Unreal\Saved\Survey`, including both stair edges and the gantry windows. **Film** records a 36-second first- and third-person walkthrough including game audio. Supply `-FFmpeg` if FFmpeg with libx264 is outside the system path. Film writes 1,080 PNGs to `Unreal\Saved\Tour` before creating `Unreal\Saved\Machine-Works.mp4`.
+- **Districts** captures four views per map. **Survey** saves 43 views and a scene report in `Unreal\Saved\Survey`, including both stair edges and the gantry windows. **Film** records a 36-second first- and third-person walkthrough including game audio. Supply `-FFmpeg` if FFmpeg with libx264 is outside the system path. Film writes 1,080 PNGs to `Unreal\Saved\Tour` before creating `Unreal\Saved\Machine-Works.mp4`.
+
+### Match tests
+
+The Windows client and Linux worker compile the same C++ in `Private/Play`. Offline matches use it in the client process. Online, the server validates movement, shots, explosives, support calls, relay placement, respawns and scoring. Clients predict their own movement and interpolate the rest. The private service runs a fixed 50 Hz match clock and sends state at 25 Hz. Capacity per match is six seats.
+
+```powershell
+.\Field\Check.ps1 -Suite rules,wire,delay,routes
+.\Field\Check.ps1 -Suite validation,replicate
+node Field/Results.mjs scratch/Field/validation-rounds.csv scratch/Field/replicate-rounds.csv
+```
+
+The first command exercises game rules, packet validation, simulated network conditions and map navigation. The next two run and summarize 1,850 seeded bot rounds. They use the Visual Studio 2022 CMake tools. The live check below contacts the room server. It launches six Shipping clients in their own user directories and uses synthetic tones for radio.
+
+```powershell
+.\Unreal\Tools\Peers.ps1 -Peers 6 -District 0 -WithSound -FullMatch
+```
+
+Omit `-FullMatch` for the host handover and rejoin drill. Use districts 0 through 4 in the order above. The full test checks every client's result, totals and return to the private lobby. After building the worker, run `npm ci --prefix Field --ignore-scripts` and `node Field/Prove.mjs` for an independent local test. To regenerate the field guide use `python Field/FieldGuide.py` with ReportLab.
 
 ## Layout and rendering
 
-The footprint is about 68 × 34 m, with the gantry at +4.20 m and the cellar at −3.36 m. The factory is generated at startup from C++ geometry in `Unreal/Source/RuinsOfStalingrad/Private/Art`. The editor's empty Entry map is expected until play begins. Coordinates in that directory are metres. `Site.cpp` converts them to Unreal centimetres.
+The original range occupies about 68 × 34 m within Machine Works, with the gantry at +4.20 m and the cellar at −3.36 m. The districts are generated at startup from C++ geometry in `Unreal/Source/RuinsOfStalingrad/Private/Art`. The editor's empty Entry map is expected until play begins. Coordinates in that directory are metres. `Site.cpp` converts them to Unreal centimetres.
 
 - `Art/Works.h` holds dimensions, landmarks and the seven review locations. `Overlay.cpp` draws the map. Update its floor plan with structural changes.
 - Separate geometry builders cover the hall, wings, rail yard, overhead walk, cellar, skyline, damage, figures and rifle. Triangles in the main building are grouped in 12 m cells for culling. A much simpler mesh handles collision. The hook and smoke move independently.
 - `Walker.cpp` controls motion, camera, aim and footsteps. Baseline speeds are 2.79 m/s forward, 4.41 m/s sprinting and 1.27 m/s crouching. `Review.cpp` holds repeatable movement, input, screenshot and film paths.
-- `MovementStudy.cpp` poses 15 rigid sections of the local soldier, created on the first switch to third person. Feet, hands and gear follow the actual movement and input. The view adds no collision, speed or movement authority. Derive cosmetic poses locally when networking is introduced.
+- `MovementStudy.cpp` poses 15 rigid sections of the range soldier, created on the first switch to third person. Feet, hands and gear follow the actual movement and input. The view adds no collision, speed or movement authority. Online poses are reconstructed on each client from the same skeleton the server uses for hit detection.
 - `Art/Rain.cpp` projects the building onto a coverage grid at startup. Shelter changes both the rain and the sound. The GPU animates the streaks and puddle ripples without additional scene cameras.
 
 Exterior wind, drizzle, rain on the roof, cellar ambience and the concrete and metal footsteps were made with Sound and edited into loops and step variants. Outdoor footfalls, vault rustle and fallback wind are shared with the original Forest Patrol project.
+
+Additional weapon and equipment sounds combine new Sound effects with material shared with Forest Patrol. Mix scripts are under `Unreal/Tools`. The finished WAV assets are checked in for offline builds.
