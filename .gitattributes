@@ -7,3 +7,8 @@
 *.ico binary
 *.wav binary
 *.pub text eol=lf
+*.pdf binary
+*.jpg binary
+*.svg text eol=lf
+*.html text eol=lf
+*.mjs text eol=lf

@@ -228,7 +228,7 @@ setInterval(() => {
     }
 }, 1000);
 const files = new Map();
-for (const name of ['index.html', 'square.jpg', 'works.jpg', 'landing.jpg', 'grain.jpg', 'houses.jpg', 'game.jpg', 'wordmark.svg', 'controls.pdf']) {
+for (const name of ['index.html', 'square.jpg', 'works.jpg', 'landing.jpg', 'grain.jpg', 'houses.jpg', 'game.jpg', 'wordmark.svg', 'letter.svg', 'controls.pdf']) {
     const path = file('./Depot/' + name);
     const mime = { html: 'text/html; charset=utf-8', jpg: 'image/jpeg', svg: 'image/svg+xml', pdf: 'application/pdf' };
     if (existsSync(path)) files.set('/ruins/' + (name === 'index.html' ? '' : name), [mime[name.split('.').at(-1)], readFileSync(path)]);
