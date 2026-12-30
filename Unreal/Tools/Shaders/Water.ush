@@ -1,0 +1,59 @@
+// Low-poly standing water. Project a reflected ray onto the dominant
+// workshop planes. No scene capture, screen history or second camera.
+float2 q=PlaneUV;
+float h=Profile.x;
+float f=saturate(EyeRay.z);
+float coat=saturate(Paint.r);
+float2 ripple=float2(sin(q.x*17.+q.y*8.2+Seconds*2.9),sin(q.y*36.+q.x*9.1+Seconds*3.2));
+float2 patch=q*2.37;
+float2 cell=floor(patch);
+float3 hash=frac(cell.xyx*float3(.1031,.1017,.0973));
+hash+=dot(hash,hash.yxz+33.33);
+float3 rnd=frac((hash.xxy+hash.yzz)*hash.zyx);
+float t=frac(Seconds*.61+rnd.z);
+float2 drop=frac(patch)-.25-rnd.xy*.5;
+float radial=length(drop);
+float radius=t*.67;
+float band=(1.-smoothstep(.004,.033+fwidth(radial),abs(radial-radius)))*(1.-smoothstep(.03,.26,t));
+float2 ray=(-EyeRay.xy+.009*ripple+drop*band*.39)/max(f,.055);
+float2 rafters=q+ray*(7.55-h);
+float2 truss=q+ray*(10.-h);
+float2 trolley=q+ray*(6.1-h);
+float inside=step(-8.,truss.x)*step(truss.x,10.5)*step(abs(truss.y),21.);
+float hole=1.-step(6.82,abs(truss.y));
+float deck=step(1.45,truss.x)*step(6.8,truss.y)*step(truss.y,20.4);
+float roof=inside*saturate((1.-hole)*.87+deck);
+float beam=1.-smoothstep(.07,.19,abs(frac(rafters.y/6.8+.5)-.5)*6.8);
+beam*=step(5.,abs(rafters.y))*step(abs(rafters.y),21.)*step(-8.,rafters.x)*step(rafters.x,10.5);
+float crane=step(abs(trolley.x+2.75),.4)*step(abs(trolley.y),4.6);
+float2 gal=q+ray*(4.05-h);
+float shelf=step(7.,gal.x)*step(gal.x,10.5)*step(abs(gal.y),18.)*step(h,3.95);
+float dx=(abs(ray.x)<.0001?.0001:ray.x);
+float xwall=(10.46-q.x)/dx;
+float yw=q.y+xwall*ray.y;
+float zw=h+xwall;
+float screen=step(0.,xwall)*step(zw,8.94)*step(abs(yw),22.);
+float arch=1.-smoothstep(1.35,1.59,abs(frac(yw/4.)-.5)*4.);
+float frame=step(.054,abs(frac(yw*1.9+.5)-.5));
+float window=arch*frame*(step(1.,zw)*step(zw,3.38)+step(4.99,zw)*step(zw,8.07));
+float yard=(-8.-q.x)/dx;
+float through=abs(q.y+yard*ray.y);
+float facade=step(0.,yard)*step(5.4,through)*step(h+yard,clamp((through-5.3)*1.5,.0,7.3));
+float sky=1.-saturate(roof+beam+shelf+crane+screen*(1.-window*.64)+facade);
+sky*=lerp(.35,1.,smoothstep(.017,.24,f));
+sky*=1.-step(22.,abs(q.y))*.38;
+float3 env=lerp(float3(.072,.078,.09),float3(.345,.405,.46),sky);
+env=lerp(env,float3(.24,.164,.081),crane*.67);
+float3 basin=float3(.047,.048,.049);
+if(h< -1.) {
+    float2 lamp=q+ray*(-1.2-h);
+    float spot=1.-smoothstep(.0,.23,length(float2(lamp.x+18.5,abs(lamp.y)-5.9)));
+    env=lerp(float3(.053,.046,.047),float3(.95,.51,.18),spot);
+    basin=float3(.013,.012,.012);
+    band=0.;
+} else {
+    float2 lamp=q+ray*(2.94-h)-float2(-2.799,-2.172);
+    env+=float3(1.64,.88,.34)*(1.-smoothstep(.11,.36,length(lamp)));
+}
+float glint=.07+.48*pow(1.-f,3.);
+return lerp(basin,env,glint*coat)+float3(.074,.079,.084)*band*coat;

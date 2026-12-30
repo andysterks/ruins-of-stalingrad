@@ -1,0 +1,28 @@
+// Albedo wear. UVs are planar metres. The second channel carries elevation
+// and face orientation. All scales are shared between panels and props.
+struct Wear {
+    float field(float2 uv) {
+        float2 i=floor(uv);
+        float2 f=frac(uv);
+        float4 x=i.x+float4(0,1,0,1);
+        float4 y=i.y+float4(0,0,1,1);
+        float4 h=frac(x*.1031+y*.13787);
+        h*=h+33.33;
+        h=frac(h*(h+1.37));
+        f=f*f*(3.-2.*f);
+        return lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y);
+    }
+};
+Wear wear;
+float horizontal=saturate(abs(Profile.y));
+float down=1.0-horizontal;
+float2 rolling=PlaneUV*lerp(float2(1.95,.58),float2(1.04,1.17),horizontal);
+float bleed=wear.field(rolling);
+float streak=wear.field(PlaneUV*lerp(float2(8.6,.77),float2(3.6,4.3),horizontal)+.8);
+float grain=wear.field(PlaneUV*22.);
+float joint=saturate(1.-abs(Profile.x)*1.28+streak*.23)*down;
+float tile=saturate(1.-max(fwidth(PlaneUV.x),fwidth(PlaneUV.y))*11.);
+float dirt=smoothstep(.52,.81,bleed*.55+streak*.45);
+float variation=1.035-.13*dirt-.16*joint+(.112*streak-.055)+.113*tile*(grain-.5);
+float browning=saturate(joint*.54+.143*dirt);
+return Paint.rgb*variation*lerp(1.,float3(.81,.86,.90),browning);

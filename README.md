@@ -1,0 +1,72 @@
+# Ruins of Stalingrad
+
+**Machine Works · October 1942 · Windows 0.2.0**
+
+Read the [game development constitution](AGENTS.md) before working on the project.
+
+An offline walkthrough of a fictional industrial block built to judge the art style, scale, movement and sightlines for a future small-team game. It opens in first person. Press **T** to watch your soldier move in third person. The two stationary figures in the hall are uniform studies. The rifle lets you check sightlines. Combat, multiplayer, objectives and scoring are still open design decisions.
+
+This is a separate local Git fork of Forest Patrol at `1815223`. It has its own Unreal module, application identity, save directory and build tasks. It makes no calls to the Forest Patrol launcher, match server or deployment pipeline.
+
+## Walk the block
+
+Run `Unreal\Builds\Walk\Windows\RuinsOfStalingrad.exe` with the rest of its Windows folder alongside it. The installed build starts in the rail yard. Click in the viewport if Windows has given another window focus.
+
+Walk through the breach beneath the yellow crane. Turn left at the workbench, walk past the two soldiers, and take the steel stairs marked **01**. Cross the gantry, descend at **02** and look for the blue tanks in the pump house. Outside, cross the tracks and follow the steps marked **−1**. The cellar connects both ends of the yard. All three elevations are in one scene.
+
+| Input | Action |
+| --- | --- |
+| WASD and mouse | Walk and look. Arrow keys also turn the view. |
+| T | Switch between first person and the third-person movement view |
+| Alt + mouse | Orbit in third person, keeping the soldier's heading. Release Alt to keep the new angle. Alt + arrows also works. |
+| Mouse wheel and middle click | Zoom in or out in third person. Middle-click to reset distance and angle. |
+| Shift + W | Sprint forward, including from a crouch |
+| C or left Ctrl | Toggle crouch or hold to crouch |
+| Space | Jump |
+| Q and E | Lean left and right |
+| Right mouse | Hold to shoulder the rifle. First person puts you behind the sights. |
+| V | Lower or raise the rifle |
+| M or Tab | Open the site map. Click a number or location to jump there. |
+| 1, 2, 3, 4 | Rail yard, machine hall, gantry, steam cellar |
+| 5, 6, 7 | Pump house, gatehouse, uniform studies |
+| P | Hide or show both uniform studies |
+| H and F3 | Toggle the overlay and the frame-time display respectively |
+| − and + | Adjust mouse sensitivity |
+| Esc or F1 | Open the controls, resume, or close the map |
+| Esc then Q | Quit from the controls screen |
+
+Press **7** to show both soldiers with the rifle lowered. Walk out of the display area to restore the previous rifle preference. To check how easily the figures can be distinguished from different angles, try viewing them from the far stairway and from across the factory floor.
+
+For a side view of your stride, start in the rail yard with **1**, tap **T**, then hold **Alt** while turning the camera a quarter turn. Release Alt and hold **W**. Try walking, sprinting and crouching on the same line. The camera moves closer at walls. If there is no room behind you it uses your eyes until the view clears. This camera is for local movement review.
+
+## Build and test
+
+Use Unreal Engine 5.9 on Windows with the Visual Studio C++ toolchain and Windows SDK. The PowerShell script defaults to `C:\Program Files\Epic Games\UE_5.9\Engine`. Pass `-Engine` for a different installation. Generated materials and imported audio are rebuilt from source by the editor commandlet.
+
+Run these from the repository root.
+
+```powershell
+.\Unreal\Build.ps1 -Task Check
+.\Unreal\Build.ps1 -Task Play
+.\Unreal\Build.ps1 -Task Test
+.\Unreal\Build.ps1 -Task Package
+.\Unreal\Build.ps1 -Task Verify
+```
+
+- **Play** builds the editor module, prepares assets if needed and starts a game window. **Editor** compiles only. **Assets** forces a fresh import.
+- **Check** verifies the shared agent instructions, project identity, version, material and sound sources. **Test** runs the movement and controller checks in the editor.
+- **Package** stages a standalone Windows Shipping build and runs the full walkthrough test against it. After it passes, it replaces the previous local package at the same shortcut path and retires the old files. If the game is open or the outgoing package contains unknown files, the replacement stops to protect them. **Verify** repeats the checks against the installed version. Use the same `-Archive` directory for each build on the project's drive.
+- **Test** and **Verify** accept `-TestFPS` from 30 to 240 for fixed simulation time steps. Use F3 during normal play to check actual performance. Tests exercise the character capsule over both staircases, the gantry, the underground passage, the wings and blocked edges. Controller events are injected into the test player inside Unreal.
+- **Survey** saves 27 views and a scene report in `Unreal\Saved\Survey`, including both stair edges and the gantry windows. **Film** records a 36-second first- and third-person walkthrough including game audio. Supply `-FFmpeg` if FFmpeg with libx264 is outside the system path. Film writes 1,080 PNGs to `Unreal\Saved\Tour` before creating `Unreal\Saved\Machine-Works.mp4`.
+
+## Layout and rendering
+
+The footprint is about 68 × 34 m, with the gantry at +4.20 m and the cellar at −3.36 m. The factory is generated at startup from C++ geometry in `Unreal/Source/RuinsOfStalingrad/Private/Art`. The editor's empty Entry map is expected until play begins. Coordinates in that directory are metres. `Site.cpp` converts them to Unreal centimetres.
+
+- `Art/Works.h` holds dimensions, landmarks and the seven review locations. `Overlay.cpp` draws the map. Update its floor plan with structural changes.
+- Separate geometry builders cover the hall, wings, rail yard, overhead walk, cellar, skyline, damage, figures and rifle. Triangles in the main building are grouped in 12 m cells for culling. A much simpler mesh handles collision. The hook and smoke move independently.
+- `Walker.cpp` controls motion, camera, aim and footsteps. Baseline speeds are 2.79 m/s forward, 4.41 m/s sprinting and 1.27 m/s crouching. `Review.cpp` holds repeatable movement, input, screenshot and film paths.
+- `MovementStudy.cpp` poses 15 rigid sections of the local soldier, created on the first switch to third person. Feet, hands and gear follow the actual movement and input. The view adds no collision, speed or movement authority. Derive cosmetic poses locally when networking is introduced.
+- `Art/Rain.cpp` projects the building onto a coverage grid at startup. Shelter changes both the rain and the sound. The GPU animates the streaks and puddle ripples without additional scene cameras.
+
+Exterior wind, drizzle, rain on the roof, cellar ambience and the concrete and metal footsteps were made with Sound and edited into loops and step variants. Outdoor footfalls, vault rustle and fallback wind are shared with the original Forest Patrol project.

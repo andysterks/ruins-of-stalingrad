@@ -1,0 +1,74 @@
+#pragma once
+#include "Art/Form.h"
+#include <string>
+
+namespace Volga
+{
+// Coordinates in metres. The rail line runs along Y. The surface of the shop
+// is the datum. Every art builder can add much simpler collision independently.
+constexpr double WalkZ=4.20;
+constexpr double CellarZ=-3.36;
+constexpr double CellarX=-18.50;
+constexpr double StairY=15.60;
+constexpr double HallBack=10.50;
+constexpr double RimY=34.0;
+constexpr Vec Up{0,0,1};
+constexpr Vec North{1,0,0};
+constexpr Vec East{0,1,0};
+constexpr Color Brick=0x844f42, Burnt=0x663e35, Lintel=0xb1a194, Iron=0x3a4145;
+constexpr Color Gold=0xc4964d, Brass=0xa57a41, Teal=0x42656a, Tar=0x21262b;
+constexpr Color Metal=0x667376, Paper=0xe5d6b6, Wood=0x885e40, Rust=0x714535;
+constexpr Color Floor=0x736e67, StoneGrey=0x8d847c, Dust=0xab937b;
+
+struct Fixture { Vec at; Color color; float power, radius; };
+struct Works
+{
+    Mesh main, glow, solid, sky, distant, people, hoist;
+    std::vector<Vec> vents;
+    std::vector<Fixture> lights;
+    Random rng{4271942};
+    void Mass(Vec p, Vec size, Color color, double yaw=0.)
+    {
+        main.Box(p,size,color,yaw);
+        solid.Box(p,size,0,yaw);
+    }
+    void Wall(Vec a, Vec b, double width, double high, Color color);
+    void Rail(Vec a, Vec b, double height, bool barrier=true);
+    void Arch(Vec center, Vec normal, double half, double rise, double depth, Color color);
+    void Window(Vec center, Vec normal, double width, double height, double rise, bool glass);
+    void Broken(Vec a, Vec b, double width, double h0, double h1, Color color);
+    void Lamp(Vec top, double drop, float power=430., float radius=5.);
+    void Rubble(Vec p,double r,double height, int count=20);
+    void Crate(Vec p,double l,double w,double h,double yaw=0.);
+    void Drum(Vec p,Color enamel=Rust, double yaw=0.);
+    void Spool(Vec p,double yaw=0.,double scale=1.);
+    void Machine(Vec p,double yaw,bool drill=false);
+    void BuildHall();
+    void BuildGantry();
+    void BuildWings();
+    void BuildYard();
+    void BuildScars();
+    void ShellPit(Vec center, double half, Color soil);
+    void BuildCellar();
+    void BuildSky();
+    void BuildPeople();
+    void Build();
+};
+Mesh Rifle(bool firstPerson=true);
+struct Entry
+{
+    const char* name;
+    Vec feet;
+    double yaw, pitch;
+};
+inline constexpr Entry Stops[]={
+    {"Rail yard",{-14.95,-.90,0},4,7},
+    {"Machine hall",{1.74,-5.15,0},129,7},
+    {"Gantry walk",{8.7,11.5,WalkZ},-131,-12},
+    {"Steam cellar",{CellarX,-9.4,CellarZ},90,-3},
+    {"Pump house",{-6.68,27.52,0},2.8,5.5},
+    {"Gatehouse",{-7.,-28.,0},-1.,2},
+    {"Uniform studies",{-4.46,-10.9,0},0.,-12.}
+};
+const char* Zone(Vec eye);
+}

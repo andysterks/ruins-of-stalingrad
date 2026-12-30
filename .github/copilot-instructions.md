@@ -1,0 +1,1 @@
+Before changing or reviewing this project, read and follow the [game development constitution](../AGENTS.md). It is the repository-wide source of design principles and verification steps. Keep this file as a pointer.

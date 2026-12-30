@@ -1,0 +1,165 @@
+#include "Art/Works.h"
+
+namespace Volga
+{
+namespace
+{
+// Sample a continuous cloud field over the hemisphere. At the horizon the
+// cloud deck compresses into overlapping bands above the smokestacks.
+double CloudField(double x,double y)
+{
+    const int u=int(std::floor(x)),v=int(std::floor(y));
+    const auto corner=[](int a,int b) {
+        uint32_t h=uint32_t(a)*0x7feb352du+uint32_t(b)*0x846ca68bu+0xd638fe0bu;
+        h=(h^(h>>16))*0x21f0aaadu;
+        h=(h^(h>>15))*0x735a2d97u;
+        return (h^(h>>15))*(1./4294967296.);
+    };
+    const double t=Smooth(0.,1.,x-u),s=Smooth(0.,1.,y-v);
+    const auto row=[&](int b){ return corner(u,b)*(1.-t)+corner(u+1,b)*t; };
+    return row(v)*(1.-s)+row(v+1)*s;
+}
+Color Cloud(Vec p)
+{
+    const double d=p.z+.16;
+    const double x=(p.x*.94+p.y*.34)/d, y=(p.y*.94-p.x*.34)/d;
+    const double a=CloudField(2.14*x+8.,y*1.8-3.);
+    const double b=CloudField(x*5.44+1.4*a,3.*y+.37*a);
+    const double c=CloudField(11.7*x-2.*b,6.41*y+2.41*b);
+    const double lid=Smooth(.23,.75,a*.52+b*.32+c*.16);
+    // A weak pearly opening towards the light, with no visible disc.
+    const double leak=std::pow(std::max(0.,p.Dot(Direction(218.*Deg,36.*Deg))),5.5);
+    const double breaks=(1.-lid)*.63+leak*.31;
+    const Color shade=Mix(0x525d69,0xb9bcb9,breaks);
+    const Color horizon=Mix(0xabafb0,0xc3bfb7,.69*leak+.29*b);
+    return Mix(horizon,shade,Smooth(.019,.71,p.z)*.88+.105);
+}
+void CloudDeck(Mesh& sky)
+{
+    constexpr int around=112, high=27;
+    const auto vertex=[](int i,int j) {
+        const double az=Pi*2.*(i+.45*(j%2))/around;
+        const double el=Pi*.5*std::pow(double(j)/high,1.38);
+        return Direction(az,el);
+    };
+    std::array<int,around> last{},next{};
+    for(int j=0;j<=high;++j)
+    {
+        for(int i=0;i<around;++i)
+        {
+            const Vec v=vertex(i,j);
+            next[i]=sky.Add(v*660.,v*-1.,Cloud(v));
+        }
+        for(int i=0;i<around;++i)
+        {
+            const int k=(i+1)%around;
+            if(j==0)
+            {
+                const Vec a=vertex(i,0)*660., b=vertex(k,0)*660.;
+                sky.Card(a-Up*640.,b-Up*640.,b,a,0x48494c,Cloud(vertex(k,0)),Unit(a)*-1.);
+            }
+            else
+            {
+                sky.Face(last[i],next[i],last[k]);
+                if(j<high) sky.Face(last[k],next[i],next[k]);
+            }
+        }
+        last=next;
+    }
+}
+}
+
+void Works::BuildSky()
+{
+    CloudDeck(sky);
+    // The high windows look down past the back wall. Continue the yard
+    // beneath the skyline, leaving the cellar and the walkable scene clear.
+    const auto apron=[&](double x0,double y0,double x1,double y1) {
+        distant.Quad({x0,y0,-.27},{x1,y0,-.27},{x1,y1,-.27},{x0,y1,-.27},0x534c46);
+    };
+    apron(10.45,-111.,111.,111.);
+    apron(-111.,-111.,-22.96,111.);
+    for(double sign:{-1.,1.})
+    {
+        apron(-22.96,sign<0.?-111.:33.95,10.45,sign<0.?-33.95:111.);
+        const double y=sign*15.6;
+        // Rail siding and abandoned loading sheds beyond the glazing.
+        distant.Box({21.,y,-.21},{1.32,31.17,.53},0x68594c);
+        for(double side:{-1.,1.})
+            distant.Box({21.+side*.65,y,.084},{.072,31.17,.126},Iron);
+        for(int j=0;j<13;++j)
+            distant.Box({21.,y+sign*(j-6)*2.4,.044},{2.1,.19,.091},0x443a34);
+        for(int k=0;k<3;++k)
+        {
+            const Vec base{32.+sign*2.,sign*(5.2+12.8*k),-.25};
+            const double h=k==1?3.47:5.41;
+            distant.Box(base+Up*(h*.5),{11.5,10.9,h},k==1?0x65433b:0x74493e);
+            distant.Box(base+Up*(h+.071),{12.1,11.38,.18},Iron);
+            for(double side:{-1.,1.})
+                distant.Box(base+Vec{-5.77,side*2.,h-.99},{.13,3.21,1.24},0x29292c);
+        }
+    }
+    Random clouds{728391};
+    // The silhouettes are deliberately cheaper beyond the perimeter.
+    const auto stack=[&](Vec foot,double h,double radius,bool red)
+    {
+        const Color c=red?0x874633:0x584d4c;
+        distant.Tube(foot,foot+Up*(h*.7),radius,c,10,radius*.696);
+        for (int i=0;i<5;++i)
+        {
+            const Vec a=foot+Up*(h*(.7+i*.06));
+            distant.Tube(a,a+Up*(h*.06),radius*(.696-.014*i),i%2?0xe8d4b6:c,10,radius*(.682-.014*i));
+        }
+        for (double fraction:{.31,.6,.975})
+            distant.Tube(foot+Up*(h*fraction),foot+Up*(h*fraction+.25),radius*(1.07-.37*fraction),Iron,10);
+        vents.push_back(foot+Up*h);
+    };
+    stack({18.4,14.2,0},25.71,2.19,true);
+    stack({38.78,-30.5,0},29.,1.84,false);
+    stack({31.61,-36.,0},24.69,1.81,true);
+    stack({-31.,42.,0},35.,2.42,true);
+    stack({-49.,32.,0},24.,2.29,false);
+    stack({-48.27,-68.96,0},40.,3.86,true);
+    for(int i=0;i<38;i++)
+    {
+        const double yaw=2.*Pi*i/38.;
+        const double r=clouds.Range(56.,91.);
+        const Vec p=Direction(yaw)*r;
+        const double dx=clouds.Range(12.,24.),dy=clouds.Range(12.,25.);
+        const double h=clouds.Range(8.,20.);
+        const Color c=Mix(0x5a4d4e,0x9e6650,clouds.Unit());
+        distant.Box(p+Up*(h*.5),{dx,dy,h},c);
+        const bool trimmed=clouds.Unit()>.4;
+        for(int j=0;j<6;++j)
+        {
+            const double offset=dy*((j+.5)/6.-.5);
+            const double rise=trimmed?clouds.Range(.4,4.):.19;
+            distant.Box(p+Vec{0,offset,h+rise*.5},{dx+.21,dy/6.,rise},c);
+            for (int k=0;k<int(h/3.1);++k)
+            {
+                const Vec q=p+Vec{p.x>0.?-dx*.5:dx*.5,offset,1.85+k*3.1};
+                distant.Box(q,{.22,dy*.069,1.694},clouds.Unit()<.04?0xe6893f:0x393743);
+            }
+        }
+    }
+    for (double s:{-1.,1.})
+    {
+        const Vec c={-38.,s*12.4,0};
+        distant.Box(c+Up*4.27,{9.43,20.,8.54},0x8f5040);
+        for(int k=0;k<8;k++)
+        {
+            const Vec a=c+Vec{4.695,-8.75+k*2.5,0};
+            distant.Box(a+Up*4.9,{.38,.4,9.81},0x81412e);
+            distant.Box(a+Vec{0,1.18,5.31},{.15,1.41,3.54},0x343440);
+        }
+        for(int i=0;i<5;++i)
+        {
+            const Vec q={4.,s*(42.5+i*6.),10.7};
+            distant.Beam(q-North*15.,q+North*15.,.31,.41,Iron);
+            distant.Beam(q-North*15.,q+Up*5.23,.31,.37,Iron);
+            distant.Beam(q+North*15.,q+Up*5.23,.31,.37,Iron);
+            for(double side:{-1.,1.}) distant.Box(q+Vec{side*15.,0,-5.35},{.56,.56,10.77},Brick);
+        }
+    }
+}
+}

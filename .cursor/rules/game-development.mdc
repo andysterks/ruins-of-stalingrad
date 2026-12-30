@@ -1,0 +1,6 @@
+---
+description: Shared Ruins of Stalingrad development principles
+alwaysApply: true
+---
+
+Read and follow @AGENTS.md at the repository root before changing this project. Keep the game development constitution there as the single source of design principles and verification steps.

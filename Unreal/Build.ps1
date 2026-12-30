@@ -1,0 +1,110 @@
+[CmdletBinding()]
+param(
+    [ValidateSet('Check','Editor','Assets','Play','Test','Survey','Film','Package','Verify')]
+    [string]$Task = 'Play',
+    [string]$Engine = 'C:\Program Files\Epic Games\UE_5.9\Engine',
+    [string]$FFmpeg = 'ffmpeg',
+    [string]$Archive = (Join-Path $PSScriptRoot 'Builds\Walk'),
+    [ValidateRange(1,24)][int]$Jobs = 3,
+    [ValidateRange(30,240)][int]$TestFPS = 60
+)
+$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\Tools\LocalBuild.ps1"
+if ($Task -in @('Check','Package','Test','Verify')) {
+    & "$PSScriptRoot\Tools\Check.ps1"
+    if ($Task -eq 'Check') {return}
+}
+$Project = Join-Path $PSScriptRoot 'RuinsOfStalingrad.uproject'
+$Editor = Join-Path $Engine 'Binaries\Win64\UnrealEditor-Cmd.exe'
+$Archive = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Archive)
+$Output = Join-Path $PSScriptRoot 'Saved'
+$Game = Join-Path $Archive 'Windows\RuinsOfStalingrad.exe'
+$env:DOTNET_PROCESSOR_COUNT = [string][Math]::Max(4,$Jobs*2)
+function Assert-ProcessOK([string]$Title) {
+    if ($LASTEXITCODE -ne 0) { throw "$Title failed with exit code $LASTEXITCODE." }
+}
+function Test-WalkReport([string]$Path,[datetime]$Start) {
+    if (-not (Test-Path -LiteralPath $Path) -or (Get-Item -LiteralPath $Path).LastWriteTimeUtc -lt $Start) {
+        throw "Missing current walkthrough report $Path"
+    }
+    $Report = Get-Content -LiteralPath $Path -Raw
+    Write-Output $Report
+    if ($Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 52) {
+        throw 'Movement checks did not pass.'
+    }
+}
+function Test-RuinsPackage([string]$Game) {
+    $Verify = Join-Path $Output 'PackagedTest'
+    New-Item -ItemType Directory -Force -Path $Verify | Out-Null
+    $Start = [datetime]::UtcNow
+    $Options = '-WorksWalk -RenderOffscreen -d3d11 -unattended -nosound -windowed -ResX=768 -ResY=432 -ForceRes -NoVSync -UseFixedTimeStep -FPS=' + $TestFPS + ' -UserDir="' + $Verify + '"'
+    $Test = Start-Process -FilePath $Game -WorkingDirectory (Split-Path -Parent $Game) -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru
+    if ($Test.ExitCode -ne 0) { throw "Packaged walk exited with code $($Test.ExitCode)" }
+    $Log = Get-ChildItem -LiteralPath $Verify -Filter report.txt -File -Recurse | Where-Object { $_.Directory.Name -eq 'Checks' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if (-not $Log) { throw 'No packaged walk report.' }
+    Test-WalkReport $Log.FullName $Start
+}
+if ($Task -eq 'Verify') {
+    Test-RuinsPackage $Game
+    return
+}
+if (-not (Test-Path -LiteralPath $Editor)) { throw "Cannot find Unreal Engine $Editor. Set -Engine to the Engine folder." }
+
+& "$Engine\Build\BatchFiles\Build.bat" RuinsOfStalingradEditor Win64 Development "-Project=$Project" -WaitMutex -NoHotReloadFromIDE "-MaxParallelActions=$Jobs" -NoUBA
+Assert-ProcessOK 'Editor compilation'
+if ($Task -eq 'Editor') {return}
+
+# Rebuild material graphs and import audio when missing, when sources change,
+# or for a clean package. These generated uassets have no source control state.
+$Audio = @(Get-ChildItem "$PSScriptRoot\Tools\Audio\*.wav")
+$Inputs = $Audio + @(Get-Item "$PSScriptRoot\Tools\Bake.py") + @(Get-ChildItem "$PSScriptRoot\Tools\Shaders\*.ush")
+$Latest = ($Inputs | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).LastWriteTimeUtc
+$Baked = @(Get-ChildItem "$PSScriptRoot\Content\Ruins\*.uasset" -ErrorAction SilentlyContinue)
+$Old = ($Baked | Sort-Object LastWriteTimeUtc | Select-Object -First 1).LastWriteTimeUtc
+if ($Task -in @('Assets','Package') -or $Baked.Count -lt ($Audio.Count+6) -or $Old -lt $Latest) {
+    & $Editor $Project -run=pythonscript "-script=$PSScriptRoot\Tools\Bake.py" -unattended -nop4 -nosplash -nullrhi -corelimit=4 -nosound -stdout
+    Assert-ProcessOK 'Asset preparation'
+}
+if ($Task -eq 'Assets') {return}
+
+if ($Task -eq 'Package') {
+    $Stage=Join-Path $Output 'StagedBuilds\Windows'
+    Confirm-RuinsPackageIdle $Stage
+    if (Test-Path -LiteralPath $Stage) {$null=Get-RuinsPackageFiles $Stage}
+    & "$Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Project" -platform=Win64 -clientconfig=Shipping -noP4 -unattended -skipbuildeditor '-AdditionalCookerOptions=-corelimit=4' -utf8output -build -cook -stage -pak -iostore -compressed -package "-applocaldirectory=$Engine\Binaries\ThirdParty\AppLocalDependencies" -nodebuginfo "-ubtargs=-NoUBA -MaxParallelActions=$Jobs"
+    Assert-ProcessOK 'Packaging for Windows'
+    Test-RuinsPackage (Join-Path $Stage 'RuinsOfStalingrad.exe')
+    Install-RuinsPackage $Stage $Archive
+    if (-not (Test-Path -LiteralPath $Game)) {throw "Missing $Game"}
+    Write-Output "Ready at $Game"
+    return
+}
+if ($Task -eq 'Play') {
+    & "$Engine\Binaries\Win64\UnrealEditor.exe" $Project -game -windowed -ResX=1600 -ResY=900 -d3d11 -nosplash -nop4
+    return
+}
+$Start = [datetime]::UtcNow
+$Options = switch ($Task) {
+    Test { @('-WorksWalk','-nosound',"-FPS=$TestFPS",'-ResX=768','-ResY=432') }
+    Survey { @('-WorksReview','-nosound','-FPS=60','-ResX=1920','-ResY=1080') }
+    Film { @('-WorksFilm','-DeterministicAudio','-FPS=30','-ResX=1600','-ResY=900') }
+}
+& $Editor $Project -game @Options -RenderOffscreen -d3d11 -unattended -nop4 -nosplash -windowed -ForceRes -NoVSync -corelimit=6 -UseFixedTimeStep -stdout
+Assert-ProcessOK 'Running walkthrough'
+if ($Task -eq 'Test') { Test-WalkReport "$Output\Checks\report.txt" $Start }
+if ($Task -eq 'Survey') {
+    $Stills = @(Get-ChildItem "$Output\Survey\View*.png" | Where-Object LastWriteTimeUtc -GE $Start)
+    if ($Stills.Count -lt 27) {throw "Captured only $($Stills.Count) views."}
+    Write-Output "Captured $($Stills.Count) views to $Output\Survey"
+}
+if ($Task -eq 'Film') {
+    $Sound = Join-Path $Output 'BouncedWavFiles\MachineWorks.wav'
+    $Frames = @(Get-ChildItem "$Output\Tour\Frame-*.png" | Where-Object LastWriteTimeUtc -GE $Start)
+    if ($Frames.Count -ne 1080 -or (Get-Item $Sound).LastWriteTimeUtc -lt $Start -or (Get-Item $Sound).Length -lt 100000) {throw 'Incomplete footage or sound.'}
+    $Movie = Join-Path $Output 'Machine-Works.mp4'
+    $StartFade = [math]::Floor($Frames.Count/30)-1
+    $Fade = "volume=9dB,afade=t=in:st=0:d=0.32,afade=t=out:st=" + $StartFade + ":d=1"
+    & $FFmpeg -loglevel error -y -framerate 30 -start_number 0 -i "$Output\Tour\Frame-%04d.png" -i $Sound -frames:v $Frames.Count -c:v libx264 -threads 5 -preset medium -crf 17 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 192k -af $Fade $Movie
+    Assert-ProcessOK 'Encoding footage'
+    Write-Output "Captured to $Movie"
+}
