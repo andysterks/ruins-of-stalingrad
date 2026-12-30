@@ -119,6 +119,7 @@ int Protocol();
 int Prediction();
 int Capacity(const std::string& root);
 int MapSheets(const std::string& root);
+int Returns();
 int main(int argc,char** argv)
 {
     if(argc<2) return 2;
@@ -126,6 +127,7 @@ int main(int argc,char** argv)
     const std::string root=argc>2?argv[2]:".";
     if(test=="capacity")return Capacity(root);
     if(test=="sheets")return MapSheets(root);
+    if(test=="returns")return Returns();
     if(test=="rules")return Rules();
     if(test=="wire")return Protocol();
     if(test=="delay")return Prediction();

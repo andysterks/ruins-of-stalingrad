@@ -1,13 +1,11 @@
 import WebSocket from 'ws';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { loopback } from './Loopback.mjs';
 import { setTimeout as after } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
 
-const target = process.argv[2] || 'ws://127.0.0.1:36236/ruins/play';
+const { target, gateway } = process.argv[2] ? { target: process.argv[2] } : await loopback();
 const clients = [], stdin = [];
-let gateway;
 const packet = (...x) => Buffer.from(x);
 const check = async (assertion, why, wait = 5000) => {
     const end = performance.now() + wait;
@@ -61,14 +59,6 @@ function pct(samples, n) {
     return values[Math.floor(n * values.length)].toFixed(1);
 }
 try {
-    if (!process.argv[2]) {
-        gateway = spawn(process.execPath, [fileURLToPath(new URL('./gateway.mjs', import.meta.url))], {
-            env: { ...process.env, RUINS_PORT: '36236' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit']
-        });
-        let up = false;
-        gateway.stdout.on('data', data => { if (data.includes('worker ready')) up = true; });
-        await check(() => up, 'local worker', 13000);
-    }
     const health = await (await fetch(target.replace(/^ws/, 'http').replace('/play', '/healthz'))).json();
     assert.deepEqual(health, { ready: true, protocol: 4, districts: 5 });
     const [host, second, third, fourth, fifth, sixth, spare] = await Promise.all(Array.from({ length: 7 }, client));
