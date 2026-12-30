@@ -56,6 +56,7 @@ void FSiteReview::Advance(ARuinsWalker& p,float dt)
     if(Frame<120) return;
     if(bWalk) { Check(p); return; }
     if(bFilm) { Tour(p,dt); return; }
+    if(Index>=27) {ReviewRange(p);return;}
     const auto now=FPlatformTime::Seconds();
     if(LastSecond>0. && Phase>3 && Phase<28) Samples.Add(float((now-LastSecond)*1000.));
     LastSecond=now;
@@ -90,7 +91,6 @@ void FSiteReview::Advance(ARuinsWalker& p,float dt)
         case 25: case 26:
             p.MoveToFeet({865.,Index==25?-1485.:1485.,420.},{-3.,Index==25?46.:-46.,0.});break;
         default:
-            if(Index>26) { Finish(p);return; }
             p.Place(Index);
             p.bDisplayRifle=Index!=6;
             break;
@@ -151,6 +151,7 @@ void FSiteReview::Check(ARuinsWalker& p)
             if(!ok) ++Errors;
             Report+=FString::Printf(TEXT("%s %s\n"),ok?TEXT("PASS"):TEXT("FAIL"),name);
         };
+        if(KeyFrame>266) {CheckRange(p);return;}
         if(Phase++==0)
         {
             p.Place(0);
@@ -273,7 +274,7 @@ void FSiteReview::Check(ARuinsWalker& p)
         case 266:
             expect(!p.bThirdPerson && !p.Rifle->bHiddenInGame &&
                 p.Body[Volga::Tunic]->bHiddenInGame,TEXT("T restores first person with no duplicate body"));
-            Finish(p);break;
+            p.Place(0);p.bFigures=true;Phase=0;KeyTime=0.;break;
         default:break;
         }
         return;

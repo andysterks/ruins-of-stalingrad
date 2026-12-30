@@ -2,6 +2,7 @@
 #include "Art/Works.h"
 #include "Review.h"
 #include "MovementStudy.h"
+#include "Combat/Range.h"
 
 #include "Camera/CameraTypes.h"
 #include "Components/AudioComponent.h"
@@ -74,6 +75,11 @@ void ARuinsWalker::BeginPlay()
     if(auto* sound=FindSound(TEXT("S_roof"))) Eaves=UGameplayStatics::SpawnSound2D(this,sound,.04f,1.f);
     if(FParse::Param(FCommandLine::Get(),TEXT("WorksReview")) || FParse::Param(FCommandLine::Get(),TEXT("WorksFilm"))
        || FParse::Param(FCommandLine::Get(),TEXT("WorksWalk"))) Review=MakeShared<FSiteReview>();
+    if(Site)
+    {
+        Range=MakeShared<Arsenal::FRange>();
+        Range->Init(*this,Review?194210u:FPlatformTime::Cycles());
+    }
 }
 FVector ARuinsWalker::Feet() const
 {
@@ -86,6 +92,7 @@ const char* ARuinsWalker::LocationName() const
 }
 void ARuinsWalker::MoveToFeet(FVector point,FRotator aim)
 {
+    if(Range) Range->Cancel();
     auto* move=GetCharacterMovement();
     move->StopMovementImmediately();
     bCrouchToggle=false;
@@ -115,7 +122,7 @@ void ARuinsWalker::Place(int32 index)
         bInspect=true;
         Stow=1.;
         bFigures=true;
-        if(Site) Site->ShowFigures(true);
+        if(Range) Range->ShowPair(true);
     }
     bMap=false;
     SetMenu(false);
@@ -181,7 +188,7 @@ void ARuinsWalker::HandleKeys(APlayerController& pc,float dt)
     if (tap(EKeys::P))
     {
         bFigures=!bFigures;
-        if(Site) Site->ShowFigures(bFigures);
+        if(Range) Range->ShowPair(bFigures);
     }
     if (tap(EKeys::V))
     {
@@ -200,12 +207,14 @@ void ARuinsWalker::HandleKeys(APlayerController& pc,float dt)
         return;
     }
     if(tap(EKeys::T)) SetThirdPerson(!bThirdPerson);
+    if(Range && (tap(EKeys::F5)||tap(EKeys::F6))) Range->Reset(tap(EKeys::F6));
     const bool shift=held(EKeys::LeftShift) || held(EKeys::RightShift);
     if(tap(EKeys::C)) bCrouchToggle=!bCrouchToggle;
     if(shift || tap(EKeys::SpaceBar)) bCrouchToggle=false;
     const bool duck=bCrouchToggle||held(EKeys::LeftControl);
     const float f=axis(EKeys::W,EKeys::S),r=axis(EKeys::D,EKeys::A);
-    Focus=(held(EKeys::RightMouseButton)&&!(shift&&f>0.f))?1.:0.;
+    if(Range) Range->Input(pc,shift&&f>0.f);
+    Focus=(held(EKeys::RightMouseButton)&&!(shift&&f>0.f)&&(!Range || (!Range->Kit.Grenade&&!Range->Kit.Reloading)))?1.:0.;
     if(Focus>0.) bInspect=false;
     Lean=shift?0.:axis(EKeys::E,EKeys::Q);
     double x=0.,y=0.;
@@ -301,6 +310,7 @@ void ARuinsWalker::UpdatePose(float dt)
     Eye=neutral+offset;
     Look.Roll=4.95*Tilt+.29*bob*step;
     Look.Pitch+=.1*bob*std::sin(2*Gait)-Impact*.22;
+    if(Range) Range->Update(dt);
     if(bThirdPerson) Study->Update(*this,dt);
     if(Rifle)
     {
@@ -314,7 +324,8 @@ void ARuinsWalker::UpdatePose(float dt)
         constexpr double scale=.224;
         Rifle->SetWorldTransform(FTransform(Look.Quaternion()*angle.Quaternion(),
             Eye+Look.RotateVector(hand)*(scale*100.),FVector(scale)));
-        Rifle->SetHiddenInGame(Stow>.975 || bMap || bMenu || (bThirdPerson && Study->bExterior));
+        if(Range) Range->View(dt);
+        else Rifle->SetHiddenInGame(Stow>.975 || bMap || bMenu || (bThirdPerson && Study->bExterior));
     }
     const double outdoor=Volga::Smooth(-269.,-34.,feet.Z);
     const double yard=Volga::Smooth(-595.,-1138.,feet.X);

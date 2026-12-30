@@ -1,6 +1,7 @@
 #include "RuinsMode.h"
 #include "Art/Works.h"
 #include "Art/Rain.h"
+#include "Combat/Surface.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
@@ -223,11 +224,15 @@ void AWorksSite::ConstructSite()
     Paint=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Matte.M_Matte"));
     auto* dome=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Horizon.M_Horizon"));
     auto* glow=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Glow.M_Glow"));
+    Hot=glow;
+    Soot=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Soot.M_Soot"));
     auto* damp=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Workshop.M_Workshop"));
     auto* water=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Water.M_Water"));
     auto* rain=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ruins/M_Rain.M_Rain"));
     Works site;
     site.Build();
+    ShotSurface=MakeShared<Arsenal::FSurface>();
+    ShotSurface->Build(site.main);
     auto pools=MakeRunoff(site.main);
     Weather=MakeShared<FWorksWeather>();
     Weather->Rain.Project(site.main);

@@ -55,6 +55,10 @@ struct Works
     void Build();
 };
 Mesh Rifle(bool firstPerson=true);
+Mesh Bolt();
+Mesh Clip();
+Mesh Grenade(bool held=false);
+Mesh ThrowingHand();
 struct Entry
 {
     const char* name;

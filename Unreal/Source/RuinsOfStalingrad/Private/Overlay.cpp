@@ -1,5 +1,7 @@
 #include "RuinsMode.h"
 #include "Art/Works.h"
+#include "Combat/Range.h"
+#include "MovementStudy.h"
 #include "Engine/Canvas.h"
 #include "CanvasItem.h"
 #include "Fonts/SlateFontInfo.h"
@@ -69,6 +71,58 @@ void ARuinsOverlay::DrawHUD()
     }
     if(!p->bMenu&&!p->bMap)
     {
+        if(p->Range)
+        {
+            const auto& range=*p->Range;
+            const auto& kit=range.Kit;
+            const auto project=[&](FVector point,FVector2D& uv)
+            {
+                if(!PlayerOwner->ProjectWorldLocationToScreen(point,uv,true)) return false;
+                uv/=scale;
+                return uv.X>0.&&uv.Y>0.&&uv.X<sw&&uv.Y<sh;
+            };
+            FVector2D at(sw*.5f,sh*.5f);
+            bool aim=!p->bJog&&p->bDisplayRifle&&!kit.Reloading;
+            if(p->bThirdPerson) aim=aim&&project(range.Sight,at);
+            if(aim && (p->Zoom<.80f||p->bThirdPerson))
+            {
+                box(float(at.X)-2.2f,float(at.Y)-2.2f,4.4f,4.4f,Ink(0x101415,.72f));
+                box(float(at.X)-1.3f,float(at.Y)-1.3f,2.6f,2.6f,cream);
+            }
+            for(int i=0;i<range.Arc.Num();++i)
+            {
+                if(!project(range.Arc[i],at)) continue;
+                const double v=i+1==range.Arc.Num()?4.:1.85;
+                box(at.X-v-1,at.Y-v-1,v*2+2,v*2+2,Ink(0x1f1615,.56f));
+                box(at.X-v,at.Y-v,v*2,v*2,sand);
+            }
+            const float right=sw-35.f;
+            const float base=sh-103.f;
+            box(right-249,base,249,70,Ink(0x101b21,.81f));
+            const FString item=kit.Grenade?TEXT("F-1  /  GRENADE"):TEXT("MOSIN  /  91-30");
+            label(item,right-231,base+10,18,cream,true);
+            if(kit.Grenade)
+                label(kit.Prepared?TEXT("RELEASE TO THROW"):!kit.Ready()?TEXT("DRAWING"):TEXT("G   RIFLE"),right-230,base+37,19,sand,true);
+            else
+            {
+                for(int i=0;i<kit.Capacity;++i)
+                    box(right-230+i*10,base+38,6,16,i<kit.Rounds?sand:Ink(0x4e5a5e));
+                label(kit.Reloading?TEXT("RELOADING"):kit.Rounds?TEXT("G  GRENADE"):TEXT("R  RELOAD"),
+                    right-18,base+36,18,cream,true,1.f);
+            }
+            if(kit.Reloading) box(right-249,base+68,249*float(kit.Load/kit.LoadTime),2,sand);
+            if(range.Toast>0.)
+            {
+                box(sw*.5f-195,sh-157,390,39,Ink(0x101b21,.84f));
+                label(range.Notice,sw*.5f,sh-148,20,cream,true,.5f);
+            }
+            if(p->bShowFPS)
+            {
+                box(right-304,80,304,range.ReportTime>0.?70:39,Ink(0x101b21,.88f));
+                label(FString::Printf(TEXT("RANGE  /  %02d STANDING"),range.Company.Remaining()),right-289,90,18,cream,true);
+                if(range.ReportTime>0.) label(range.Result,right-289,119,18,sand,true);
+            }
+        }
         if (p->Intro>.0f)
         {
             const float a=FMath::Min(1.f,p->Intro*1.9f);
@@ -77,7 +131,7 @@ void ARuinsOverlay::DrawHUD()
             box(x,y,4,123,Ink(0xf9b757,a));
             label(TEXT("OCTOBER 1942    /    MACHINE WORKS"),x+23,y+12,18,Ink(0xffbe63,a),true);
             label(TEXT("Ruins of Stalingrad"),x+22,y+31,45,Ink(0xfff0d5,a));
-            label(TEXT("WASD  Move    T  Third person    M  Map    ESC  Controls"),x+23,y+86,18,Ink(0xcbd3cc,a),true);
+            label(TEXT("LMB  Fire    RMB  Aim    F5  Reset    F6  Shuffle    ESC  Keys"),x+23,y+86,17,Ink(0xcbd3cc,a),true);
         }
         else if(p->InspectionHint>0.f)
         {
@@ -104,7 +158,7 @@ void ARuinsOverlay::DrawHUD()
     box(x+929,y+23,170,54,back?sand:Ink(0x27383d));
     label(TEXT("ESC   RESUME"),x+1014,y+39,21,back?dark:cream,true,.5f);
     label(TEXT("RUINS OF STALINGRAD     /     OCTOBER 1942"),x+39,y+23,18,sand,true);
-    label(p->bMap?TEXT("Machine Works"):TEXT("Walkthrough"),x+37,y+46,43,cream);
+    label(p->bMap?TEXT("Machine Works"):TEXT("Firing range"),x+37,y+46,43,cream);
     line(x+39,y+103,x+1096,y+103,Ink(0x536166));
     if(back&&pressed) {p->bMap=false;p->SetMenu(false);return;}
     if(p->bMap)
@@ -209,7 +263,9 @@ void ARuinsOverlay::DrawHUD()
         {TEXT("W A S D"),TEXT("Move")},{TEXT("MOUSE"),TEXT("Look around")},
         {TEXT("SHIFT"),TEXT("Sprint")},{TEXT("C  /  CTRL"),TEXT("Toggle crouch  /  Hold crouch")},
         {TEXT("SPACE"),TEXT("Jump")},{TEXT("Q  /  E"),TEXT("Lean left or right")},
-        {TEXT("RIGHT MOUSE"),TEXT("Look down sights")},
+        {TEXT("MOUSE 1 / 2"),TEXT("Fire / Aim   or   Throw / Toss")},
+        {TEXT("R   /   G"),TEXT("Reload  /  Switch to grenades")},
+        {TEXT("F5   /   F6"),TEXT("Reset targets  /  New positions")},
         {TEXT("V"),TEXT("Lower or raise rifle")},{TEXT("P"),TEXT("Show or hide uniform studies")},
         {TEXT("T"),TEXT("First or third person")},{TEXT("ALT + MOUSE"),TEXT("Orbit while moving")},
         {TEXT("WHEEL"),TEXT("Zoom in third person")},{TEXT("MIDDLE MOUSE"),TEXT("Reset third-person view")},
@@ -219,12 +275,12 @@ void ARuinsOverlay::DrawHUD()
     };
     for(int i=0;i<int(UE_ARRAY_COUNT(entries));++i)
     {
-        const float col=x+39+(i/9)*545, at=y+132+(i%9)*44;
+        const float col=x+39+(i/10)*545, at=y+124+(i%10)*40;
         label(entries[i][0],col,at+2,20,sand,true);
         label(entries[i][1],col+151,at,24,cream);
         line(col,at+34,col+515,at+34,Ink(0x324247));
     }
-    label(TEXT("Explore freely. The rifle is for sightlines and scale."),x+38,y+538,24,faint);
+    label(TEXT("Hold a mouse button to preview a throw. Release to start the fuse."),x+38,y+538,22,faint);
     label(FString::Printf(TEXT("MOUSE  %.3f"),p->Sensitivity),x+1095,y+540,20,faint,true,1.f);
     for(int i=0;i<3;++i)
     {

@@ -5,7 +5,7 @@ This is the shared instruction file for people and agents working anywhere in th
 ## 1. Start with a playable question
 
 - State the player experience to improve and how someone can tell whether it worked. Build the smallest complete version they can actually walk through or play. Compare it with the last working build before expanding it.
-- The current slice is a connected factory block in October 1942. Learn from six players or fewer before expanding the district. Keep the win condition open until it is decided. Record experiments separately from accepted rules.
+- The current playtest is a three-on-three contest in five districts. A player should be able to finish a round alone with bots or with friends using a private room. The first mode, Dispatch, is a playtest proposal. Record experiments separately from accepted rules.
 - First person is the primary experience. Third person is a movement inspection tool in this walkthrough. Inspection cameras, jumps to landmarks and test input must stay out of competitive play unless explicitly designed for it.
 
 ## 2. Make decisions readable and fair
@@ -25,7 +25,7 @@ This is the shared instruction file for people and agents working anywhere in th
 - Keep the simulation independent of presentation. Use metres, seconds and radians in portable gameplay code. Convert units at Unreal boundaries. Drive motion with elapsed time or distance. Seed test fixtures and keep cosmetic randomness independent of gameplay.
 - Measure frame time, asset cost and network behavior separately. Compare like-for-like hardware, resolution, routes and build configurations. A fixed simulation rate is a correctness test. Use real-time captures and percentiles for performance claims.
 - Prefer shared materials, spatial batches, simple collision and bounded work. Profile before optimizing. Avoid per-frame geometry construction, actor searches, synchronous asset loads and extra scene captures in normal play. Document material cost increases and the player benefit.
-- For future online matches, put rule decisions and validation on the server. Keep prediction and interpolation on clients. Replicate meaningful state and events, derive cosmetic presentation locally, and test with real clients, latency, loss and disconnects before claiming capacity.
+- In online matches, put rule decisions and validation on the server. Keep prediction and interpolation on clients. Replicate meaningful state and events, derive cosmetic presentation locally, and test with real clients, latency, loss and disconnects before claiming capacity. Run identical rules offline. Never log voice, room secrets or private credentials.
 - Start multiplayer tests with six clients. As each stage holds up, try 32, 64 and 100. Test both spread-out teams and a crowded fight in one hall. Compare server tick time, bandwidth per client, input delay and slow frames at the 95th percentile. These are proposed test sizes, not supported player counts.
 
 ## 5. Protect the working game

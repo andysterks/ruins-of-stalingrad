@@ -61,7 +61,7 @@ $Inputs = $Audio + @(Get-Item "$PSScriptRoot\Tools\Bake.py") + @(Get-ChildItem "
 $Latest = ($Inputs | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).LastWriteTimeUtc
 $Baked = @(Get-ChildItem "$PSScriptRoot\Content\Ruins\*.uasset" -ErrorAction SilentlyContinue)
 $Old = ($Baked | Sort-Object LastWriteTimeUtc | Select-Object -First 1).LastWriteTimeUtc
-if ($Task -in @('Assets','Package') -or $Baked.Count -lt ($Audio.Count+6) -or $Old -lt $Latest) {
+if ($Task -in @('Assets','Package') -or $Baked.Count -lt ($Audio.Count+7) -or $Old -lt $Latest) {
     & $Editor $Project -run=pythonscript "-script=$PSScriptRoot\Tools\Bake.py" -unattended -nop4 -nosplash -nullrhi -corelimit=4 -nosound -stdout
     Assert-ProcessOK 'Asset preparation'
 }

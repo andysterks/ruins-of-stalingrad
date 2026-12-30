@@ -19,6 +19,8 @@ struct FSiteReview
     TArray<float> Samples;
     void Snapshot(const FString& Label);
     void Check(ARuinsWalker& P);
+    void CheckRange(ARuinsWalker& P);
+    void ReviewRange(ARuinsWalker& P);
     void Tour(ARuinsWalker& P,float Dt);
     void Finish(ARuinsWalker& P);
 };

@@ -52,6 +52,8 @@ def material(name, emission, unlit=False, sky=False):
     mat.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_UNLIT if unlit
                             else ue.MaterialShadingModel.MSM_DEFAULT_LIT)
     mat.set_editor_property("two_sided", unlit)
+    if name in ("M_Matte", "M_Glow", "M_Soot"):
+        mat.set_editor_property("used_with_instanced_static_meshes", True)
     if sky:
         mat.set_editor_property("is_sky", True)
 
@@ -103,6 +105,13 @@ def material(name, emission, unlit=False, sky=False):
         output(light, mp.MP_EMISSIVE_COLOR)
         save(mat)
         return
+    if name == "M_Soot":
+        mat.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
+        # Dust volumes use the same low-poly facets as the yard. Fade out at
+        # the camera and where two clouds or pieces of scenery intersect.
+        depth = expr(ue.MaterialExpressionDepthFade, -310, 340,
+                     opacity_default=.23, fade_distance_default=32.)
+        output(depth, mp.MP_OPACITY)
     if name in ("M_Workshop", "M_Water"):
         plane = expr(ue.MaterialExpressionTextureCoordinate, -1150, -50)
         profile = expr(ue.MaterialExpressionTextureCoordinate, -1150, 150, coordinate_index=1)
@@ -130,6 +139,7 @@ sounds()
 material("M_Matte", .052)
 material("M_Horizon", 1.42, unlit=True, sky=True)
 material("M_Glow", 5.2, unlit=True)
+material("M_Soot", .74, unlit=True)
 material("M_Workshop", .052)
 material("M_Water", 1., unlit=True)
 material("M_Rain", 1., unlit=True)

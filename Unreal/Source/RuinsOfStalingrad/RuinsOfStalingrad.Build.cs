@@ -8,6 +8,6 @@ public class RuinsOfStalingrad : ModuleRules
         bUseUnity = false;
         if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("AudioMixer");
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
-        PrivateDependencyModuleNames.AddRange(new[] { "ProceduralMeshComponent", "SlateCore", "ApplicationCore", "ImageWrapper" });
+        PrivateDependencyModuleNames.AddRange(new[] { "ProceduralMeshComponent", "MeshDescription", "StaticMeshDescription", "SlateCore", "ApplicationCore", "ImageWrapper" });
     }
 }

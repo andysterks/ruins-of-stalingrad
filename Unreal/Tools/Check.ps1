@@ -32,7 +32,7 @@ foreach ($Match in $Materials) {
 foreach ($Match in [regex]::Matches($Bake, 'shader\("([\w.]+)"\)')) {
     $null = Read-ProjectInput ('Unreal/Tools/Shaders/' + $Match.Groups[1].Value)
 }
-$Walker = Read-ProjectInput "$Code/Walker.cpp"
+$Walker = (Read-ProjectInput "$Code/Walker.cpp") + (Read-ProjectInput "$Code/Combat/Weapons.cpp")
 $Sounds = [regex]::Matches($Walker,'TEXT\("(S_\w+(?:%d)?)"\)')
 foreach ($Match in $Sounds) {
     $Pattern=$Match.Groups[1].Value

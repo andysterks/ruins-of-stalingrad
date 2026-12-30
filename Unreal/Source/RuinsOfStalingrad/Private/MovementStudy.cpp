@@ -1,4 +1,5 @@
 #include "MovementStudy.h"
+#include "Combat/Range.h"
 #include "Art/FigureKit.h"
 #include "RuinsMode.h"
 #include "Engine/World.h"
@@ -194,9 +195,9 @@ void FMovementStudy::Animate(ARuinsWalker& p,double dt)
             FMath::Max(8.8*std::sin(turn),-18.2*std::sin(turn));
         ankle[i]=foot;
     }
-    const double load=Stride*(2.5+run*3.)+bounce*(2.1+run*2.3);
+    const double drop=Stride*(2.5+run*3.)+bounce*(2.1+run*2.3);
     FVector pelvis(-3.-6.*Crouch-3.5*run,1.9*sway+3.*lean,
-        93.6-39.*Crouch-load-p.Impact*1.51+level);
+        93.6-39.*Crouch-drop-p.Impact*1.51+level);
     // On slopes, lower the pelvis enough for the downhill foot to reach.
     for(int i=0;i<2;++i)
     {
@@ -215,8 +216,10 @@ void FMovementStudy::Animate(ARuinsWalker& p,double dt)
     // Keep the butt against the shoulder and derive both grips from the
     // same transform as the visible weapon. A lowered rifle frees one arm.
     const double relaxed=1.-focus;
-    const FQuat raised=FRotator(-16.*relaxed+pitch*(.23+.77*focus)-run*9.+.9*bounce,
-        -29.*relaxed-6.*focus-16.*run+2.*sway,lean*8.-run*10.).Quaternion();
+    const double kick=p.Range?p.Range->Kit.Kick():0.;
+    const double load=p.Range&&p.Range->Kit.Reloading?1.:0.;
+    const FQuat raised=FRotator(-16.*relaxed+pitch*(.23+.77*focus)-run*9.+.9*bounce+kick*4.+load*12.,
+        -29.*relaxed-6.*focus-16.*run+2.*sway,lean*8.-run*10.-load*26.).Quaternion();
     const FQuat lowered=FRotator(-29.+sway*8.,6.,-14.).Quaternion();
     const FQuat gun=FQuat::Slerp(raised,lowered,p.Stow);
     const FVector stock=socket({9.-focus,16.-5.*focus,38.+11.*focus-5.*run+.36*breath});
@@ -236,7 +239,16 @@ void FMovementStudy::Animate(ARuinsWalker& p,double dt)
         const FVector shoulder=socket({.6,side*21.8,44.2});
         const FVector palm=bore+gun.RotateVector(i?grip:FVector(32.-3.*focus,-1.7,-7.));
         const double loose=i?0.:Ramp((p.Stow-.1)/.66);
-        const FVector hand=FMath::Lerp(palm,socket({6.+24.*sway,-29.,-10.+11.*run+9.*FMath::Abs(sway)}),loose);
+        FVector hand=FMath::Lerp(palm,socket({6.+24.*sway,-29.,-10.+11.*run+9.*FMath::Abs(sway)}),loose);
+        if(p.Range && p.Range->Kit.Grenade)
+        {
+            const auto& kit=p.Range->Kit;
+            const double prep=kit.Prepared?Ramp(kit.Held*4.):0.,release=1.-Ramp(kit.SinceThrow*2.);
+            hand=i?socket({28.-49.*prep+30.*release,31.-9.*release,31.+31.*prep+23.*release}):
+                socket({24.+19.*prep,-29.,17.+24.*prep});
+        }
+        else if(i&&p.Range)
+            hand+=gun.RotateVector({-6.*p.Range->Kit.Bolt()+12.*load,2.*load,12.*p.Range->Kit.Bolt()+8.*load});
         const FQuat fist=FQuat::Slerp(gun,FRotator(-72.+25.*sway,0.,22.).Quaternion(),loose);
         const FVector wrist=hand+fist.RotateVector({-4.,side*2.,-2.4});
         const FVector elbow=Hinge(shoulder,wrist,{-.56,side*(.35+focus*.28),-1.},30.5,26.4);

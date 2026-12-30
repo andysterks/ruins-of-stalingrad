@@ -9,11 +9,13 @@
 class UProceduralMeshComponent;
 class UAudioComponent;
 class USoundBase;
+class USoundAttenuation;
 class UFont;
 struct FSiteReview;
 struct FWorksWeather;
 struct FMovementStudy;
 namespace Volga { struct Mesh; }
+namespace Arsenal { class FSurface; class FRange; }
 
 UCLASS()
 class ARuinsMode : public AGameModeBase
@@ -36,6 +38,10 @@ public:
     double ExposureAt(FVector point) const;
     UProceduralMeshComponent* MakeRifle(AActor& owner);
     UProceduralMeshComponent* MakePiece(AActor& owner,const Volga::Mesh& part);
+    TSharedPtr<Arsenal::FSurface> ShotSurface;
+    UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
+    UPROPERTY() TObjectPtr<UMaterialInterface> Hot;
+    UPROPERTY() TObjectPtr<UMaterialInterface> Soot;
     int32 SurfaceCount=0, SolidCount=0, Batches=0;
     double BuildMs=0.;
 private:
@@ -43,7 +49,6 @@ private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Hook;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Smoke;
     TSharedPtr<FWorksWeather> Weather;
-    UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
 };
 
 UCLASS()
@@ -68,7 +73,9 @@ public:
     float Intro=6.f,AreaNotice=0.f,FrameMs=16.67f,Zoom=0.f,Sensitivity=.095f;
     int32 Selected=0;
     UPROPERTY() TObjectPtr<AWorksSite> Site;
+    TSharedPtr<Arsenal::FRange> Range;
 private:
+    friend class Arsenal::FRange;
     friend struct FSiteReview;
     friend struct FMovementStudy;
     void SetThirdPerson(bool enable);
@@ -88,6 +95,8 @@ private:
     UPROPERTY() TObjectPtr<USoundBase> MetalSteps[3];
     UPROPERTY() TObjectPtr<USoundBase> Vault;
     UPROPERTY() TObjectPtr<USoundBase> WindSound;
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> RangeAudio;
+    UPROPERTY() TObjectPtr<USoundAttenuation> ImpactAudio;
     TSharedPtr<FSiteReview> Review;
     FString LastZone;
     double Gait=0.,Breath=0.,Speed=0.,Tilt=0.,Focus=0.,EyeHeight=163.,Impact=0.;
