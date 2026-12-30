@@ -34,25 +34,44 @@ The far riflemen still fired in every three-second trial. A moving player, a dif
 
 ## Full matches
 
-The two controllers played 1,850 matches each using identical district and seed pairs, 370 per map. Six bots played each match. There were no draws. Individual 95% Wilson intervals describe the German win proportion in this test. Human players may use different routes or coordinate better.
+The controllers played 5,000 six-bot matches each, 1,000 per district. We matched district, seed and first satchel location for every pair. The first 1,850 rounds per version were followed by a further 3,150 with separate seeds. There were no draws. Individual 95% Wilson intervals describe the German win proportion under these test conditions. Human players may use different routes or coordinate better.
 
 | District | 0.3.1 German wins | 0.3.2 German wins | 0.3.2 win rate (95% interval) |
 | --- | ---: | ---: | ---: |
-| Machine Works | 173 | 191 | 51.6% (46.5–56.7%) |
-| Twin Houses | 209 | 216 | 58.4% (53.3–63.3%) |
-| Grain Elevator | 183 | 178 | 48.1% (43.1–53.2%) |
-| Volga Landing | 157 | 174 | 47.0% (42.0–52.1%) |
-| Station Square | 182 | 188 | 50.8% (45.7–55.9%) |
-| All districts | 904 | 947 | 51.2% (48.9–53.5%) |
+| Machine Works | 472 | 502 | 50.2% (47.1–53.3%) |
+| Twin Houses | 547 | 583 | 58.3% (55.2–61.3%) |
+| Grain Elevator | 461 | 472 | 47.2% (44.1–50.3%) |
+| Volga Landing | 450 | 492 | 49.2% (46.1–52.3%) |
+| Station Square | 490 | 484 | 48.4% (45.3–51.5%) |
+| All districts | 2,420 | 2,533 | 50.7% (49.3–52.0%) |
 
-Mean round duration fell from 180 to 165 seconds. Shots at selected targets at least 25 m away fell from 792,745 to 392,930. Below 12 m, hits on the selected target went from 6,955 of 13,548 shots (51.3%) to 10,534 of 18,903 (55.7%). This counts shots while the controller marked the target visible, including misses, grouped by the distance to the last observed aim point. Shots in the same fight are related. These figures describe which fights the bots got into and how they performed in them. Twin Houses warrants more play from both sides.
+Mean round duration fell from 180 to 166 seconds. Encounters shifted toward shorter distances. Each row counts shots at a selected target that the bot considered visible, including misses, grouped by distance to the last observed aim point. The percentage is the share that hit that target. Shots within one fight are related. Changes in who shoots, how far away they are and which targets they notice all affect these rates.
+
+| Range | 0.3.1 shots | 0.3.1 hit rate | 0.3.2 shots | 0.3.2 hit rate |
+| --- | ---: | ---: | ---: | ---: |
+| Under 12 m | 36,995 | 50.8% | 51,063 | 55.4% |
+| 12 m to under 25 m | 259,840 | 32.1% | 337,351 | 36.6% |
+| 25 m and above | 2,141,808 | 12.0% | 1,057,395 | 17.2% |
+
+**What to check with people.** Play Twin Houses from both sides, especially when the satchel starts at Tram stop. Germany won 174 of those 343 rounds before the change and 213 afterward. On the same map the other two openings moved by just two and five wins. In the 212 Tram stop openings with pickup logs, Germany reached the satchel first 106 times before and 132 times afterward. Compare which door each side uses and whether a player watching the crossing gets enough time to see a runner. This is an exploratory finding from several openings. We left the map and faction rules unchanged.
+
+## Release verification
+
+- All five districts completed a full automated match in the packaged Windows game. The Windows and Linux controllers produced the same timing medians and rifle encounter counts above.
+- The production host passed a six-client join, radio, leave and reconnect test. An automated client on Station Square played a complete match against and alongside five server bots, finishing 3–1 with 32 losses and no reported snapshot drops.
+- In a separate live Twin Houses match, two automated Windows clients on the same PC played with four server bots. Both received 4,874 snapshots, reported zero snapshot drops and finished at tick 9,747 with the same score (3–1), four deliveries and 33 losses. This checks agreement across clients. Human response times and connections from other networks still need playtesting.
+- A local CPU test measured simulation and snapshot encoding across separate six-seat rooms. Over 1,750 ticks per scenario the updated single-room 95th percentile was 0.20 ms with spread-out players and 0.10 ms in a crowded hall. Across 17 simultaneous rooms it was 1.79 and 1.31 ms respectively. No measured tick exceeded the 20 ms budget. These observations exclude rendering and internet transit. Each live room still holds six players.
 
 ## Reproduce on Windows
 
 ```powershell
 .\Field\Check.ps1 -Suite contacts,rules,wire,delay,routes
-.\Field\Check.ps1 -Suite validation,replicate
-node Field/Results.mjs scratch/Field/validation-rounds.csv scratch/Field/replicate-rounds.csv
+.\Field\Check.ps1 -Suite validation,replicate,flanks
+node Field/Results.mjs scratch/Field/validation-rounds.csv scratch/Field/replicate-rounds.csv scratch/Field/flanks-rounds.csv
+node Field/Handoffs.mjs scratch/Field
+.\Field\Check.ps1 -Suite returns,capacity
 ```
+
+The round summary groups games by the first satchel location. The handoff analysis looks at every delivery. To count the first touches above, filter `flanks-handoffs.csv` to district 1, leg 0, spawn 0 and the first `pick` per seed. Even slots belong to Germany.
 
 To compare with the previous controller, run in a separate copy with `Play/Thinking.cpp` and `Play/Match.h` from `f969604`. Several new behavior checks are expected to fail there. Keep each build's CSV files separate.
