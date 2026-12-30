@@ -156,6 +156,15 @@ void FEffects::Stamp(E type,FVector p,FVector n,double size)
     auto& f=Emit(type,p+n*(raise+Rng.Range(0.,.001)),{},FVector(size,size*Rng.Range(.66,1.08),size),0.);
     f.Axis=FQuat(n,f.Spin)*FQuat::FindBetweenNormals(FVector::UpVector,n);
 }
+void FEffects::ClearUniform(int index)
+{
+    auto& batch=Batches[int(E::Blood)];
+    for(int i=0;i<batch.Pool.Num();++i)
+    {
+        auto& f=batch.Pool[i];
+        if(f.Active && f.Owner==index){f.Active=false;batch.Stream.Hide(i);}
+    }
+}
 void FEffects::Spatter(const FSoldier& target,int32 index,int32 part,FVector p,FVector dir,FVector normal,double intensity)
 {
     // This runs on every flesh contact, before damage / death branching.

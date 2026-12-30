@@ -40,6 +40,7 @@ class FEffects
 public:
     void Init(AWorksSite& site);
     void Reset();
+    void ClearUniform(int index);
     void Advance(double dt,const FCompany& company);
     void Spatter(const FSoldier& target,int32 index,int32 part,FVector p,FVector dir,FVector normal,double intensity);
     void SurfaceStrike(FVector point,FVector normal,bool metal);

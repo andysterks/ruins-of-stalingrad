@@ -15,7 +15,8 @@ void FRange::Gear()
 {
     const auto prop=[&](const Mesh& part)
     {
-        auto* item=Site->MakePiece(*Player,part);
+        auto* item=Site->MakePiece(*Site,part);
+        item->SetOnlyOwnerSee(false);
         item->SetCastShadow(false);
         return item;
     };
@@ -29,6 +30,7 @@ void FRange::Gear()
         TEXT("S_cycle"),TEXT("S_feed"),TEXT("S_ringpin"),TEXT("S_knock"),TEXT("S_strike"),TEXT("S_fall"),
         TEXT("S_brick"),TEXT("S_iron")};
     static_assert(UE_ARRAY_COUNT(files)==SoundCount);
+    Player->RangeAudio.Reset();
     for(const auto* file:files)
     {
         const auto path=FString::Printf(TEXT("/Game/Ruins/%s.%s"),file,file);

@@ -1,6 +1,7 @@
 #include "RuinsMode.h"
 #include "Art/Works.h"
 #include "Combat/Range.h"
+#include "Desk/DispatchGame.h"
 #include "MovementStudy.h"
 #include "Engine/Canvas.h"
 #include "CanvasItem.h"
@@ -37,6 +38,11 @@ void ARuinsOverlay::DrawHUD()
     Super::DrawHUD();
     if(!Canvas || !PlayerOwner) return;
     auto* p=Cast<ARuinsWalker>(PlayerOwner->GetPawn());
+    if(p && p->Game && !p->Game->OnRange())
+    {
+        p->Game->Draw(*this,Canvas,DisplayFont,MonoFont,PlayerOwner);
+        return;
+    }
     if(!p || (p->bClean && !p->bMap && !p->bMenu)) return;
     const float w=float(Canvas->SizeX),h=float(Canvas->SizeY),scale=FMath::Min(h/900.f,w/1350.f);
     const float sw=w/scale,sh=h/scale;
@@ -288,14 +294,15 @@ void ARuinsOverlay::DrawHUD()
         const bool hover=over(left,y+594,337,64);
         const bool light=hover || i==0;
         box(left,y+594,337,64,light?(hover?cream:sand):Ink(0x2c4048));
-        label(i==0?TEXT("Resume"):i==1?TEXT("Site map  [M]"):TEXT("Quit to desktop  [Q]"),
+        label(i==0?TEXT("Resume"):i==1?TEXT("Site map  [M]"):TEXT("Main menu  [Q]"),
             left+168,y+612,26,light?dark:cream,false,.5f);
         if (pressed&&hover)
         {
-            if(i==2) UKismetSystemLibrary::QuitGame(this,PlayerOwner,EQuitPreference::Quit,false);
+            if(i==2 && p->Game) p->Game->Click={Dispatch::EAction::Return,0};
+            else if(i==2) UKismetSystemLibrary::QuitGame(this,PlayerOwner,EQuitPreference::Quit,false);
             else { p->bMap=i==1; p->SetMenu(false); }
             return;
         }
     }
-    label(TEXT("LOCAL BUILD    /    0.2.0"),x+39,y+674,15,faint,true);
+    label(TEXT("LOCAL BUILD    /    0.3.0"),x+39,y+674,15,faint,true);
 }

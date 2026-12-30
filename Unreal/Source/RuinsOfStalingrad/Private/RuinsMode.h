@@ -15,7 +15,9 @@ struct FSiteReview;
 struct FWorksWeather;
 struct FMovementStudy;
 namespace Volga { struct Mesh; }
+namespace Volga::Play { struct Arena; }
 namespace Arsenal { class FSurface; class FRange; }
+namespace Dispatch { class FGame; class FFieldScene; }
 
 UCLASS()
 class ARuinsMode : public AGameModeBase
@@ -33,7 +35,8 @@ class AWorksSite : public AActor
 public:
     AWorksSite();
     virtual void Tick(float DeltaSeconds) override;
-    void ConstructSite(int32 District=0);
+    void ConstructSite(int32 District=0,bool Playing=false);
+    TSharedPtr<Volga::Play::Arena> Land;
     int32 DistrictId=0;
     void ShowFigures(bool show);
     double ExposureAt(FVector point) const;
@@ -59,11 +62,12 @@ class ARuinsWalker : public ACharacter
 public:
     ARuinsWalker();
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult) override;
     virtual void Landed(const FHitResult& Hit) override;
     void Place(int32 Index);
-    void ChangeSite(int32 District);
+    void ChangeSite(int32 District,bool Playing=false,bool Renew=false);
     void MoveToFeet(FVector Point,FRotator Aim);
     void SetMenu(bool Open);
     FVector Feet() const;
@@ -76,8 +80,11 @@ public:
     int32 Selected=0;
     UPROPERTY() TObjectPtr<AWorksSite> Site;
     TSharedPtr<Arsenal::FRange> Range;
+    TSharedPtr<Dispatch::FGame> Game;
 private:
     friend class Arsenal::FRange;
+    friend class Dispatch::FGame;
+    friend class Dispatch::FFieldScene;
     friend struct FSiteReview;
     friend struct FMovementStudy;
     void SetThirdPerson(bool enable);

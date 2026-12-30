@@ -3,6 +3,7 @@
 #include "Review.h"
 #include "MovementStudy.h"
 #include "Combat/Range.h"
+#include "Desk/DispatchGame.h"
 
 #include "Camera/CameraTypes.h"
 #include "Components/AudioComponent.h"
@@ -76,18 +77,25 @@ void ARuinsWalker::BeginPlay()
     if(FParse::Param(FCommandLine::Get(),TEXT("WorksReview")) || FParse::Param(FCommandLine::Get(),TEXT("WorksFilm"))
        || FParse::Param(FCommandLine::Get(),TEXT("WorksViews"))
        || FParse::Param(FCommandLine::Get(),TEXT("WorksWalk"))) Review=MakeShared<FSiteReview>();
-    if(Site && !(Review && Review->bViews))
+    if(Site && !Review) Game=MakeShared<Dispatch::FGame>(*this);
+    if(Site && Review && !Review->bViews)
     {
         Range=MakeShared<Arsenal::FRange>();
         Range->Init(*this,Review?194210u:FPlatformTime::Cycles());
     }
 }
-void ARuinsWalker::ChangeSite(int32 district)
+void ARuinsWalker::EndPlay(const EEndPlayReason::Type reason)
 {
-    if(Site && Site->DistrictId==district) return;
+    if(Game)Game->Stop();
+    Game.Reset();
+    Super::EndPlay(reason);
+}
+void ARuinsWalker::ChangeSite(int32 district,bool playing,bool renew)
+{
+    if(!renew && Site && Site->DistrictId==district && playing==Site->Land.IsValid()) return;
     if(Site) Site->Destroy();
     Site=GetWorld()->SpawnActor<AWorksSite>();
-    Site->ConstructSite(district);
+    Site->ConstructSite(district,playing);
 }
 FVector ARuinsWalker::Feet() const
 {
@@ -356,10 +364,24 @@ void ARuinsWalker::Tick(float dt)
     if(!bStarted)
     {
         bStarted=true;
-        Place(0);
+        if(Game) Game->Begin();
+        else Place(0);
         if(Review) bClean=true;
     }
     FrameMs=FMath::FInterpTo(FrameMs,dt*1000.f,dt,3.4f);
+    if(Game)
+    {
+        if(!Game->OnRange())
+        {
+            Game->Frame(*pc,dt);
+            return;
+        }
+        if((bMenu && pc->WasInputKeyJustPressed(EKeys::Q)) || Game->Click.Action==Dispatch::EAction::Return)
+        {
+            Game->LeaveRange();
+            return;
+        }
+    }
     if(Review) Review->Advance(*this,dt);
     else HandleKeys(*pc,dt);
     if(Review && Review->bViews) return;
@@ -372,6 +394,7 @@ void ARuinsWalker::CalcCamera(float dt,FMinimalViewInfo& lens)
     lens.Location=Eye;lens.Rotation=Look;
     lens.AspectRatioAxisConstraint=EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV;
     lens.FOV=lens.DesiredFOV=92.f-Zoom*29.f;
+    if(Game && !Game->OnRange())lens.FOV=lens.DesiredFOV=Game->FOV;
     if(bThirdPerson && Study->bExterior)
     {
         lens.Location=Study->Camera;

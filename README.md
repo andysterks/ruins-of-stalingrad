@@ -1,16 +1,36 @@
 # Ruins of Stalingrad
 
-**Machine Works · October 1942 · Windows 0.2.0**
+**Dispatch · October 1942 · Windows 0.3.0**
 
 Read the [game development constitution](AGENTS.md) before working on the project.
 
-An offline walkthrough of a fictional industrial block built to judge the art style, scale, movement and sightlines for a future small-team game. It opens in first person. Press **T** to watch your soldier move in third person. The two stationary figures in the hall are uniform studies. The rifle lets you check sightlines. Combat, multiplayer, objectives and scoring are still open design decisions.
+Play a 3v3 first-person match across five fictional districts of Stalingrad. Choose **Play against bots** to play offline. For a private match, choose **Host a private match**, pick a map and kit, and create a room. Share the six-character code with friends. They choose **Join with code**. The host starts when everyone is ready. Bots fill the empty seats.
 
-This is a separate local Git fork of Forest Patrol at `1815223`. It has its own Unreal module, application identity, save directory and build tasks. It makes no calls to the Forest Patrol launcher, match server or deployment pipeline.
+[Get the latest Windows ZIP](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/Ruins-of-Stalingrad-Windows.zip). Extract the entire folder and launch `RuinsOfStalingrad.exe`. The build is unsigned. Leave Windows security features on if an installation is blocked.
 
-## Walk the block
+## Dispatch
 
-Run `Unreal\Builds\Walk\Windows\RuinsOfStalingrad.exe` with the rest of its Windows folder alongside it. The installed build starts in the rail yard. Click in the viewport if Windows has given another window focus.
+Pick up the satchel by walking over it and take it back to your desk. Your location pulses to the other side about every four seconds while carrying it. First to three wins. If time expires after seven minutes, the squad with the most deliveries wins. A tie adds up to 90 seconds of sudden death. After dying you stay with your soldier for ten seconds. Reinforcements arrive three seconds later.
+
+| Keys | Match controls |
+| --- | --- |
+| WASD, Shift, Space | Move, sprint, jump or climb over cover |
+| C, Ctrl, Z | Toggle crouch, hold crouch, go prone or stand up |
+| Q / E | Lean |
+| Left mouse, right mouse, Shift while aiming | Shoot, aim, steady |
+| Mouse wheel or middle click, 1 / 2 / G | Cycle, or select primary / pistol / grenade |
+| Grenade equipped | Hold left mouse and release to throw. Right mouse for a short toss. |
+| R / F | Reload / hold still and bandage |
+| X / M / Tab | Mark a location / tactical map / hold for score |
+| V / F10 | Hold to talk to your squad / mute radio |
+| B as leader | Place a three-use relay or pack it up nearby |
+| 4 / 5 as leader | Select smoke or mortars and click on open ground |
+| Space while down | Prefer home or a safe relay |
+| H / F8 / F3 / Esc | Controls / hide HUD / performance / menu |
+
+## Firing range
+
+Choose **Firing range** to try weapons on scattered targets or inspect movement. Press **Q** in the range menu to return to the front.
 
 Walk through the breach beneath the yellow crane. Turn left at the workbench, walk past the two soldiers, and take the steel stairs marked **01**. Cross the gantry, descend at **02** and look for the blue tanks in the pump house. Outside, cross the tracks and follow the steps marked **−1**. The cellar connects both ends of the yard. All three elevations are in one scene.
 
@@ -33,7 +53,7 @@ Walk through the breach beneath the yellow crane. Turn left at the workbench, wa
 | H and F3 | Toggle the overlay and the frame-time display respectively |
 | − and + | Adjust mouse sensitivity |
 | Esc or F1 | Open the controls, resume, or close the map |
-| Esc then Q | Quit from the controls screen |
+| Esc then Q | Return to the main menu |
 
 Press **7** to show both soldiers with the rifle lowered. Walk out of the display area to restore the previous rifle preference. To check how easily the figures can be distinguished from different angles, try viewing them from the far stairway and from across the factory floor.
 

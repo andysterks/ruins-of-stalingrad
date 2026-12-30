@@ -1,0 +1,43 @@
+#pragma once
+#include "Desk/DispatchGame.h"
+
+namespace Dispatch
+{
+// Unattended QA lives outside normal input handling. These routines never
+// intercept a player's keys, capture the microphone or edit an online state.
+class FDispatchTest
+{
+public:
+    explicit FDispatchTest(FGame& game);
+    ~FDispatchTest();
+    static void Start(FGame& game);
+    void Advance();
+private:
+    FGame& G;
+    int Step=0,Shots=0,Errors=0,Wait=0;
+    bool Fast=false,Closed=false;
+    double Mark=0.,Time=0.;
+    TArray<double> Frames;
+    FString Folder,Record;
+    void Photo();
+    void Expect(bool condition,const FString& description);
+    void Finish();
+    void Review();
+    void Position();
+    void Sights();
+    void Endurance();
+    void Network();
+    FPlatformMemory::FSharedMemoryRegion* Bench=nullptr;
+    int Peer=-1,Seats=0,Phase=0,Voices=0,Heard=0,Pulses=0,Motion=0,Clips=0;
+    uint32 Tick=0;
+    bool Transferred=false,Relieved=false,Called=false;
+    double PhaseStart=0.,LastRadio=0.,MaxGap=0.,Latency=0.;
+    Volga::Play::Travel Track;
+    int Waypoint=0;
+    void March();
+    void Proof();
+    int Index=0;
+    Volga::Vec StartSpot,Target;
+    double ViewYaw=0.;
+};
+}

@@ -15,7 +15,8 @@ $Config = Read-ProjectInput 'Unreal/Config/DefaultGame.ini'
 $Version = [regex]::Match($Config,'(?m)^ProjectVersion=([\d.]+)').Groups[1].Value
 $Code = 'Unreal/Source/RuinsOfStalingrad/Private'
 $Menu = Read-ProjectInput "$Code/Overlay.cpp"
-if (!$Version -or !$Menu.Contains("LOCAL BUILD    /    $Version") -or !(Read-ProjectInput 'README.md').Contains("Windows $Version")) {
+$Front = Read-ProjectInput "$Code/Desk/Front.cpp"
+if (!$Version -or !$Front.Contains("FIELD TEST    /    $Version") -or !$Menu.Contains("LOCAL BUILD    /    $Version") -or !(Read-ProjectInput 'README.md').Contains("Windows $Version")) {
     throw "Update the menu and play guide to match ProjectVersion $Version"
 }
 $Descriptor = (Read-ProjectInput 'Unreal/RuinsOfStalingrad.uproject') | ConvertFrom-Json

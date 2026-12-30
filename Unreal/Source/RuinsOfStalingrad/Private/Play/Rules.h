@@ -164,7 +164,7 @@ struct Event
 {
     Kind what=Kind::Fired;
     int from=-1,to=-1,detail=0,extra=0;
-    Vec spot,direction;
+    Vec spot{},direction{};
     double strength=0.;
 };
 using Events=std::vector<Event>;

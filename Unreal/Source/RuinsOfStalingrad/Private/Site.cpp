@@ -1,4 +1,5 @@
 #include "RuinsMode.h"
+#include "Play/Arena.h"
 #include "Art/Works.h"
 #include "Art/Rain.h"
 #include "Combat/Surface.h"
@@ -217,7 +218,7 @@ UProceduralMeshComponent* AWorksSite::MakePiece(AActor& owner,const Volga::Mesh&
     prop->SetHiddenInGame(true);
     return prop;
 }
-void AWorksSite::ConstructSite(int32 district)
+void AWorksSite::ConstructSite(int32 district,bool playing)
 {
     using namespace Volga;
     const double stamp=FPlatformTime::Seconds();
@@ -232,6 +233,11 @@ void AWorksSite::ConstructSite(int32 district)
     Works site;
     site.Build(district);
     DistrictId=site.district;
+    if(playing)
+    {
+        Land=MakeShared<Volga::Play::Arena>();
+        Land->Build(site);
+    }
     ShotSurface=MakeShared<Arsenal::FSurface>();
     ShotSurface->Build(site.main);
     auto pools=MakeRunoff(site.main,DistrictId);
@@ -300,5 +306,5 @@ void AWorksSite::ConstructSite(int32 district)
         bulb->RegisterComponent();
     }
     BuildMs=(FPlatformTime::Seconds()-stamp)*1000.;
-    UE_LOG(LogTemp,Display,TEXT("MACHINE WORKS | %d triangles, %d collision, %d groups. %.1f ms"),SurfaceCount,SolidCount,Batches,BuildMs);
+    UE_LOG(LogTemp,Display,TEXT("%s | %d triangles, %d collision, %d groups. %.1f ms"),UTF8_TO_TCHAR(Volga::Block(DistrictId).name),SurfaceCount,SolidCount,Batches,BuildMs);
 }
