@@ -92,6 +92,8 @@ private:
     friend struct FMovementStudy;
     void SetThirdPerson(bool enable);
     void HandleKeys(APlayerController& PC,float Dt);
+    bool SprintRequested(bool Shift,bool StanceTap,bool HoldCrouch);
+    bool IsProne() const;
     void UpdatePose(float Dt);
     void Step(float Loudness);
     void Walk(float Forward,float Right,bool Hurry,bool Duck,bool Leap);
@@ -118,6 +120,7 @@ private:
     FRotator Look=FRotator::ZeroRotator;
     int32 Footstep=0;
     bool bStarted=false,bCrouchToggle=false,bBase=false,bInspect=false;
+    bool bProneToggle=false,bSprintInterrupted=false;
 };
 
 UCLASS()

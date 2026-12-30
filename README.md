@@ -1,6 +1,6 @@
 # Ruins of Stalingrad
 
-**Dispatch · October 1942 · Windows 0.3.0**
+**Dispatch · October 1942 · Windows 0.3.1**
 
 [Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/dispatch.mp4) · [One-page field guide](Field/Depot/controls.pdf) · [District maps and routes](Field/Depot/districts.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
 
@@ -38,6 +38,8 @@ Pick up the satchel by walking over it and take it back to your desk. Your locat
 | Space while down | Prefer home or a safe relay |
 | H / F8 / F3 / Esc | Controls / hide HUD / performance / menu |
 
+In matches and on the firing range, tap **C** to crouch or **Z** to go prone while running. You can keep holding Shift. Release it and press it again while moving forward to stand and sprint. **Ctrl** crouches only while held. From prone, **C** brings you up to a crouch and **Z** stands you up.
+
 ### Choose your kit
 
 Each side has one of each role. All three carry a sidearm and a dressing. The leader and rifleman each get two grenades. Support gets one. A leader can place a wire relay in cover with **B**. It supports three returns. Enemies can jam it by approaching or covering it, and destroy it with gunfire or a blast. Your home shelter remains available. Leaders can spend 35 supply on smoke or 90 on a single mortar barrage per round. Aim at the ground, check the indicator and fire to confirm. Mortars need a clear sky.
@@ -71,9 +73,10 @@ Walk through the breach beneath the yellow crane. Turn left at the workbench, wa
 | T | Switch between first person and the third-person movement view |
 | Alt + mouse | Orbit in third person, keeping the soldier's heading. Release Alt to keep the new angle. Alt + arrows also works. |
 | Mouse wheel and middle click | Zoom in or out in third person. Middle-click to reset distance and angle. |
-| Shift + W | Sprint forward, including from a crouch |
-| C or left Ctrl | Toggle crouch or hold to crouch |
-| Space | Jump |
+| Shift + W | Sprint forward, including from crouch or prone |
+| C or Ctrl | Toggle crouch or hold to crouch |
+| Z | Go prone or stand up |
+| Space | Jump or rise from a low stance |
 | Q and E | Lean left and right |
 | Left mouse / R | Shoot / reload |
 | G | Switch between rifle and grenade. Hold left mouse and release to throw. |
@@ -91,7 +94,7 @@ Walk through the breach beneath the yellow crane. Turn left at the workbench, wa
 
 Press **7** to show both soldiers with the rifle lowered. Walk out of the display area to restore the previous rifle preference. To check how easily the figures can be distinguished from different angles, try viewing them from the far stairway and from across the factory floor.
 
-For a side view of your stride, start in the rail yard with **1**, tap **T**, then hold **Alt** while turning the camera a quarter turn. Release Alt and hold **W**. Try walking, sprinting and crouching on the same line. The camera moves closer at walls. If there is no room behind you it uses your eyes until the view clears. This camera is for local movement review.
+For a side view of your stride, start in the rail yard with **1**, tap **T**, then hold **Alt** while turning the camera a quarter turn. Release Alt and hold **W**. Try walking, sprinting, crouching and crawling on the same line. The camera moves closer at walls. If there is no room behind you it uses your eyes until the view clears. This camera is for local movement review.
 
 ## Build and test
 
@@ -151,7 +154,7 @@ The original range occupies about 68 × 34 m within Machine Works, with the gant
 
 - `Art/Works.h` holds dimensions, landmarks and the seven review locations. `Overlay.cpp` draws the map. Update its floor plan with structural changes.
 - Separate geometry builders cover the hall, wings, rail yard, overhead walk, cellar, skyline, damage, figures and rifle. Triangles in the main building are grouped in 12 m cells for culling. A much simpler mesh handles collision. The hook and smoke move independently.
-- `Walker.cpp` controls motion, camera, aim and footsteps. Baseline speeds are 2.79 m/s forward, 4.41 m/s sprinting and 1.27 m/s crouching. `Review.cpp` holds repeatable movement, input, screenshot and film paths.
+- `Walker.cpp` controls range motion, camera, aim and footsteps. Baseline speeds are 2.79 m/s forward, 4.41 m/s sprinting, 1.27 m/s crouching and 0.81 m/s crawling. `Review.cpp` holds repeatable movement, input, screenshot and film paths.
 - `MovementStudy.cpp` poses 15 rigid sections of the range soldier, created on the first switch to third person. Feet, hands and gear follow the actual movement and input. The view adds no collision, speed or movement authority. Online poses are reconstructed on each client from the same skeleton the server uses for hit detection.
 - `Art/Rain.cpp` projects the building onto a coverage grid at startup. Shelter changes both the rain and the sound. The GPU animates the streaks and puddle ripples without additional scene cameras.
 

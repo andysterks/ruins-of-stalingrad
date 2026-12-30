@@ -175,7 +175,7 @@ void FSiteReview::Check(ARuinsWalker& p)
             if(!ok) ++Errors;
             Report+=FString::Printf(TEXT("%s %s\n"),ok?TEXT("PASS"):TEXT("FAIL"),name);
         };
-        if(KeyFrame>266) {CheckRange(p);return;}
+        if(KeyFrame>477) {CheckRange(p);return;}
         if(Phase++==0)
         {
             p.Place(0);
@@ -189,6 +189,8 @@ void FSiteReview::Check(ARuinsWalker& p)
         p.HandleKeys(*pc,dt);
         KeyTime+=60.*dt;
         if(KeyTime+1.e-4<KeyFrame+1.) return;
+        if(KeyFrame>=275 && KeyFrame<=456 && FParse::Param(FCommandLine::Get(),TEXT("StanceViews")))
+            Snapshot(FString::Printf(TEXT("Stance%03d"),KeyFrame));
         switch(KeyFrame++)
         {
         case 4:key(EKeys::W,true);break;
@@ -298,6 +300,45 @@ void FSiteReview::Check(ARuinsWalker& p)
         case 266:
             expect(!p.bThirdPerson && !p.Rifle->bHiddenInGame &&
                 p.Body[Volga::Tunic]->bHiddenInGame,TEXT("T restores first person with no duplicate body"));
+            p.MoveToFeet({-1450.,-195.,0.},{0.,0.,0.});
+            key(EKeys::T,true);key(EKeys::W,true);key(EKeys::LeftShift,true);break;
+        case 269:key(EKeys::T,false);p.Study->OrbitYaw=-90.;break;
+        case 297:
+            expect(p.bJog && p.GetVelocity().Size2D()>355.,TEXT("range sprint before crouch"));
+            key(EKeys::C,true);break;
+        case 299:key(EKeys::C,false);break;
+        case 323:
+            expect(p.bIsCrouched && !p.IsProne() && !p.bJog && p.GetVelocity().Size2D()<132.,
+                TEXT("range C cancels sprint even with Shift held"));
+            key(EKeys::Z,true);break;
+        case 325:key(EKeys::Z,false);break;
+        case 357:
+            expect(p.IsProne() && p.EyeHeight<40. && p.GetVelocity().Size2D()>40. && p.GetVelocity().Size2D()<85.,
+                TEXT("range Z lowers camera and permits crawling with Shift held"));
+            expect(p.Study->bExterior && p.Body[Volga::Helmet]->GetComponentLocation().Z-p.Feet().Z<51.
+                && p.Body[Volga::Boot]->GetComponentLocation().X-p.Feet().X<-94.,TEXT("third-person crawl lies flat"));
+            key(EKeys::LeftShift,false);break;
+        case 364:
+            expect(p.IsProne(),TEXT("releasing Shift preserves prone"));
+            key(EKeys::RightShift,true);break;
+        case 385:
+            expect(p.bJog && !p.bIsCrouched,TEXT("new Shift press sprints from prone"));
+            key(EKeys::Z,true);break;
+        case 387:key(EKeys::Z,false);break;
+        case 392:key(EKeys::W,false);break;
+        case 422:
+            expect(p.IsProne() && !p.bJog && p.EyeHeight<40.,TEXT("Z interrupts sprint directly"));
+            key(EKeys::C,true);break;
+        case 424:key(EKeys::C,false);break;
+        case 444:
+            expect(p.bIsCrouched && !p.IsProne() && p.EyeHeight>88.,TEXT("C raises prone to crouch"));
+            key(EKeys::RightShift,false);key(EKeys::SpaceBar,true);break;
+        case 446:key(EKeys::SpaceBar,false);break;
+        case 456:
+            expect(!p.bIsCrouched && p.GetCharacterMovement()->IsMovingOnGround(),TEXT("Space rises without jumping"));
+            key(EKeys::T,true);break;
+        case 458:key(EKeys::T,false);break;
+        case 477:
             p.Place(0);p.bFigures=true;Phase=0;KeyTime=0.;break;
         default:break;
         }

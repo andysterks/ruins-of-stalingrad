@@ -1,6 +1,6 @@
 # Windows installer
 
-[Get the installer](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe) or [open the playtest page](https://tanks.sterkowitz.com/ruins/). Setup works offline on 64-bit Windows 10 or 11 with .NET Framework 4.8 or later. The 0.3.0 playtest needs about 700 MB of free space during setup, including staging the package. It uses about 395 MB after installation.
+[Get the installer](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe) or [open the playtest page](https://tanks.sterkowitz.com/ruins/). Setup works offline on 64-bit Windows 10 or 11 with .NET Framework 4.8 or later. The playtest needs about 700 MB of free space during setup, including staging the package. It uses about 395 MB after installation.
 
 Choose **Install**, then **Finish**. Open the game again from the Start menu or the optional desktop shortcut. Run the latest setup to repair a missing game file or change your shortcut and update preferences. Use **Settings → Apps → Ruins of Stalingrad → Uninstall** to remove this copy. A portable or development copy stays separate.
 

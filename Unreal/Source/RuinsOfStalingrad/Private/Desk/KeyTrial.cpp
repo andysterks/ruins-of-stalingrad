@@ -12,13 +12,46 @@ namespace Dispatch
 {
 using namespace Volga;
 using namespace Volga::Play;
+static void SendTrialKey(APlayerController& pc,const FKey& k,bool down)
+{
+    pc.InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),k,
+        down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
+}
+void FDispatchTest::StanceKeys()
+{
+    // Run through the real controller while the short peer drill follows
+    // its route. Wait for the server to confirm each settled stance.
+    auto& pc=*CastChecked<APlayerController>(G.Owner.GetController());
+    const auto& me=G.Picture->authority.men[G.Slot];
+    G.FocusOK=true;
+    G.Keys(pc,1.f/60.f);
+    switch(StanceStep)
+    {
+    case 0:SendTrialKey(pc,EKeys::W,true);SendTrialKey(pc,EKeys::LeftShift,true);break;
+    case 1:
+        if(!me.running || me.velocity.FlatSq()<5.)return;
+        SendTrialKey(pc,EKeys::C,true);break;
+    case 2:SendTrialKey(pc,EKeys::C,false);break;
+    case 3:
+        if(!me.Low() || me.running || me.height>LowHeight+.01)return;
+        SendTrialKey(pc,EKeys::Z,true);break;
+    case 4:SendTrialKey(pc,EKeys::Z,false);break;
+    case 5:
+        if(!me.Down() || me.height>FlatHeight+.01)return;
+        SendTrialKey(pc,EKeys::LeftShift,false);break;
+    case 6:SendTrialKey(pc,EKeys::LeftShift,true);break;
+    case 7:
+        if(!me.running || !me.Alive())return;
+        SendTrialKey(pc,EKeys::LeftShift,false);SendTrialKey(pc,EKeys::W,false);break;
+    }
+    ++StanceStep;
+}
 void FDispatchTest::Keyboard()
 {
     auto& pc=*CastChecked<APlayerController>(G.Owner.GetController());
     const auto key=[&pc](const FKey& k,bool down)
     {
-        pc.InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),k,
-            down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
+        SendTrialKey(pc,k,down);
     };
     const auto press=[&](const FKey& k,int at,int duration=2)
     {
@@ -82,8 +115,11 @@ void FDispatchTest::Keyboard()
     press(EKeys::MouseScrollUp,528);
     press(EKeys::G,563);
     press(EKeys::One,596);
+    press(EKeys::W,607,56);
+    press(EKeys::LeftShift,607,85);
     press(EKeys::C,637);
     press(EKeys::Z,662);
+    press(EKeys::RightMouseButton,668,18);
     press(EKeys::LeftShift,702,48);
     press(EKeys::W,702,51);
     press(EKeys::SpaceBar,764);
@@ -109,8 +145,14 @@ void FDispatchTest::Keyboard()
     case 520:Expect(p.kit==Bomb,TEXT("Scroll forward to grenade"));Photo();break;
     case 557:Expect(p.kit==Secondary,TEXT("Scroll back to pistol"));break;
     case 593:Expect(p.kit==Bomb,TEXT("G selects grenade"));break;
-    case 633:Expect(p.kit==Primary,TEXT("1 selects primary"));break;
-    case 658:Expect(p.Low(),TEXT("C crouches"));break;
+    case 633:
+        Expect(p.kit==Primary,TEXT("1 selects primary"));
+        Expect(p.running && p.velocity.FlatSq()>9.,TEXT("Running with W and Shift before stance change"));break;
+    case 658:
+        Expect(p.Low()&&!p.running&&p.velocity.FlatSq()<3. && p.velocity.FlatSq()>.5,
+            TEXT("C interrupts sprint and stays crouched with W and Shift held"));break;
+    case 683:Expect(p.Down()&&p.steady,TEXT("Shift steadies the sights after going prone"));break;
+    case 691:Expect(p.Down()&&!p.running,TEXT("Lowering sights with Shift held preserves prone"));break;
     case 700:Expect(p.Down()&&p.height<=FlatHeight+.012,TEXT("Z settles prone"));Photo();break;
     case 743:Expect(p.running&&(p.pos-StartSpot).FlatSq()>.8,TEXT("Shift opens stance and accelerates"));break;
     case 778:Expect(!p.grounded,TEXT("Space jumps"));Photo();break;

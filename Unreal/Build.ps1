@@ -31,7 +31,7 @@ function Test-WalkReport([string]$Path,[datetime]$Start) {
     $Report = Get-Content -LiteralPath $Path -Raw
     Write-Output $Report
     if (!$Report.Contains("sampleHz=$TestFPS")) {throw "The walk did not run at the requested $TestFPS Hz"}
-    if ($Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 82) {
+    if ($Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 91) {
         throw 'Movement checks did not pass.'
     }
 }
@@ -47,7 +47,7 @@ function Test-RuinsPackage([string]$Game) {
     Test-WalkReport $Log.FullName $Start
     # Check the actual dispatch menu, viewport and match rules before
     # retiring the previous working desktop package.
-    foreach ($Check in ([ordered]@{Review=20;Keys=39}).GetEnumerator()) {
+    foreach ($Check in ([ordered]@{Review=20;Keys=42}).GetEnumerator()) {
         $Start = [DateTime]::UtcNow
         $Options = '-Dispatch'+$Check.Key+' -NoPhotos -RenderOffscreen -d3d11 -unattended -nosound -windowed -ResX=960 -ResY=540 -ForceRes -NoVSync -UseFixedTimeStep -FPS=60 -UserDir="' + $Verify + '"'
         $Test = Start-Process -FilePath $Game -WorkingDirectory (Split-Path -Parent $Game) -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru

@@ -44,6 +44,9 @@ Shift    Steady while aiming           R          Reload
 Wheel    Cycle kit                     MMB        Cycle forward
 H        Help                          Esc        Menu
 
+Tap C or Z to break a sprint, even while holding Shift. Release Shift
+and press it again while moving forward to stand and sprint.
+
 To throw a grenade, hold the left mouse button, then release.
 Use the right button for an underhand toss. Stay clear of the blast.
 

@@ -25,6 +25,7 @@ void FGame::Simulate(double dt)
             Controls={};
             HoldFire=.198;
             LastSpawn=mine.spawn;
+            Owner.bSprintInterrupted=false;
         }
     };
     if(Online)

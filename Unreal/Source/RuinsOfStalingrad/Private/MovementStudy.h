@@ -28,6 +28,6 @@ private:
         bool bFixed=false;
     } Sole[2];
     FVector Direction=FVector::ForwardVector;
-    double Arm=0.,Crouch=0.,Stride=0.,Flight=0.,Lift=0.;
+    double Arm=0.,Crouch=0.,Prone=0.,Stride=0.,Flight=0.,Lift=0.;
     bool bFirst=true,bVisible=false;
 };

@@ -1,5 +1,6 @@
 #include "MovementStudy.h"
 #include "Combat/Range.h"
+#include "Desk/FieldScene.h"
 #include "Art/FigureKit.h"
 #include "RuinsMode.h"
 #include "Engine/World.h"
@@ -73,11 +74,11 @@ void FMovementStudy::Follow(const ARuinsWalker& p,double dt)
     const FRotator control=p.GetControlRotation().GetNormalized();
     const double pitch=FMath::Clamp(-12.75+OrbitPitch+control.Pitch*.32,-67.,25.);
     Angle=FRotator(pitch,control.Yaw+OrbitYaw,0.);
-    const FVector pivot=p.Feet()+FVector(0.,0.,94.-30.*Crouch+p.FloorLag-p.Impact*.28);
+    const FVector pivot=p.Feet()+FVector(0.,0.,94.-30.*Crouch-37.*Prone+p.FloorLag-p.Impact*.28);
     const double requested=Distance-20.*p.Zoom;
     // Test the sightline from just below the eyes so the default camera
     // clears the workbench and its radio. Keep the hips centred in frame.
-    const FVector sight=pivot+FVector(0.,0.,65.-30.*Crouch);
+    const FVector sight=pivot+FVector(0.,0.,65.-30.*Crouch-27.*Prone);
     const FVector wanted=pivot-Angle.Vector()*requested;
     FHitResult hit;
     const FCollisionQueryParams params(SCENE_QUERY_STAT(MovementCamera),false,&p);
@@ -88,7 +89,7 @@ void FMovementStudy::Follow(const ARuinsWalker& p,double dt)
     // Retract on contact in the current frame. Ease out when a doorway
     // clears. Hysteresis near the back of the head prevents camera flicker.
     Arm=bFirst?allowed:FMath::Min(allowed,EaseTo(Arm,allowed,10.,dt));
-    bExterior=Arm>(bExterior?78.:95.);
+    bExterior=Arm>(bExterior?78.:95.)+65.*Prone;
     Camera=FMath::Lerp(sight,wanted,Arm/requested);
     if(bExterior) Angle=(pivot-Camera).Rotation();
     FOV=float(72.-5.*p.Zoom+19.*Ramp((265.-Arm)/141.));
@@ -97,6 +98,7 @@ void FMovementStudy::Follow(const ARuinsWalker& p,double dt)
 void FMovementStudy::Update(ARuinsWalker& p,double dt)
 {
     Crouch=1.-Ramp((p.EyeHeight-99.)/64.);
+    Prone=FMath::Clamp((99.-p.EyeHeight)/(99.-Volga::Play::FlatEye*100.),0.,1.);
     Follow(p,dt);
     const bool show=bExterior && !p.bMenu && !p.bMap;
     if(bFirst || show!=bVisible)
@@ -115,17 +117,58 @@ void FMovementStudy::Animate(ARuinsWalker& p,double dt)
     const FRotator aim=p.GetControlRotation().GetNormalized();
     const FQuat heading=FRotator(0.,aim.Yaw,0.).Quaternion();
     const auto position=[&](const FVector& local){return feet+heading.RotateVector(local);};
+    const bool grounded=p.GetCharacterMovement()->IsMovingOnGround();
+    const FVector velocity=heading.UnrotateVector(p.GetVelocity());
+    // Use the match rifleman's articulated crawl below crouch height.
+    // Blend at the hand-off, before the elbows and knees reach the floor.
+    TOptional<Arsenal::FSoldier> crawl;
+    const double weight=Ramp(Prone*5.);
+    if(weight>UE_SMALL_NUMBER)
+    {
+        Volga::Play::Man man;
+        man.stance=Volga::Play::Prone;
+        man.height=FMath::Lerp(Volga::Play::LowHeight,Volga::Play::FlatHeight,Prone);
+        man.pitch=FMath::DegreesToRadians(FMath::Clamp(aim.Pitch,-12.,42.));
+        man.velocity=Dispatch::Metres(velocity*.01);
+        man.grounded=grounded;
+        man.aim=p.Zoom;
+        man.stride=p.Gait;
+        if(p.Range)
+        {
+            const auto& kit=p.Range->Kit;
+            man.lastShot=kit.SinceShot;
+            man.load=kit.Load;
+            if(kit.Grenade) man.kit=Volga::Play::Bomb;
+            man.throwing=kit.Prepared;
+            if(kit.Prepared) man.arm=kit.Held;
+            man.underhand=kit.Short;
+        }
+        Dispatch::DressRig(crawl.Emplace(),Volga::Play::Mosin,man);
+        const FTransform world(heading,feet);
+        for(int i=0;i<Volga::PieceCount;++i)
+        {
+            auto& part=crawl->Pose[i];
+            part.ScaleTranslation(100.);
+            part=part*world;
+            if(weight==1.) p.Body[i]->SetWorldTransform(part);
+        }
+        if(weight==1.)
+        {
+            for(auto& shoe:Sole) shoe.bFixed=false;
+            return;
+        }
+    }
     const auto place=[&](int i,FVector at,FQuat rot,double length=1.)
     {
-        p.Body[i]->SetWorldTransform(FTransform(heading*rot,position(at),FVector(1.,1.,length)));
+        FTransform part(heading*rot,position(at),FVector(1.,1.,length));
+        if(crawl) part.BlendWith(crawl->Pose[i],weight);
+        p.Body[i]->SetWorldTransform(part);
     };
     const auto bone=[&](int i,FVector a,FVector b,double length)
     {
         const FVector axis=b-a;
         place(i,a,FQuat::FindBetweenNormals(-FVector::UpVector,axis.GetSafeNormal()),axis.Size()/length);
     };
-    const bool grounded=p.GetCharacterMovement()->IsMovingOnGround();
-    const FVector velocity=heading.UnrotateVector(p.GetVelocity());
     const double v=velocity.Size2D();
     const auto smooth=[&](double a,double b,double rate){return bFirst?b:EaseTo(a,b,rate,dt);};
     Stride=smooth(Stride,grounded?Ramp(v/104.):0.,18.);

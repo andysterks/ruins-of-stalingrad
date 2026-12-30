@@ -22,6 +22,8 @@
 
 namespace
 {
+constexpr float CrouchHalfHeight=57.f;
+constexpr float ProneHalfHeight=32.f;
 USoundBase* FindSound(const TCHAR* name)
 {
     return LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Ruins/%s.%s"),name,name));
@@ -37,7 +39,7 @@ ARuinsWalker::ARuinsWalker()
     GetCapsuleComponent()->InitCapsuleSize(32.f,89.f);
     auto* move=GetCharacterMovement();
     move->GetNavAgentPropertiesRef().bCanCrouch=true;
-    move->SetCrouchedHalfHeight(57.f);
+    move->SetCrouchedHalfHeight(CrouchHalfHeight);
     move->MaxWalkSpeed=275.f;
     move->MaxWalkSpeedCrouched=129.f;
     move->MaxAcceleration=1130.f;
@@ -120,7 +122,7 @@ void ARuinsWalker::MoveToFeet(FVector point,FRotator aim)
     if(Range) Range->Cancel();
     auto* move=GetCharacterMovement();
     move->StopMovementImmediately();
-    bCrouchToggle=false;
+    bCrouchToggle=bProneToggle=bSprintInterrupted=false;
     bInspect=false;
     UnCrouch();
     SetActorLocationAndRotation(point+FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+2.25),
@@ -171,14 +173,37 @@ void ARuinsWalker::SetMenu(bool open)
         }
     }
 }
+// A stance toggle wins over the current Shift press. Keep that decision
+// through subsequent frames and simulation ticks until Shift is released.
+bool ARuinsWalker::SprintRequested(bool shift,bool stanceTap,bool holdCrouch)
+{
+    bSprintInterrupted=shift && (stanceTap || bSprintInterrupted);
+    return shift && !bSprintInterrupted && !holdCrouch;
+}
+
+bool ARuinsWalker::IsProne() const
+{
+    return bIsCrouched && GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()<=ProneHalfHeight+.1f;
+}
+
 void ARuinsWalker::Walk(float forward,float right,bool hurry,bool duck,bool leap)
 {
     auto* move=GetCharacterMovement();
     bLow=duck && !hurry;
-    if(bLow) Crouch(); else UnCrouch();
-    bJog=hurry && forward>.05f && !bLow;
+    if(bLow)
+    {
+        const float half=bProneToggle?ProneHalfHeight:CrouchHalfHeight;
+        if(move->GetCrouchedHalfHeight()!=half) move->SetCrouchedHalfHeight(half);
+        Crouch();
+        // UE normally only tries to crouch when standing. Retry a change
+        // in low stance until the larger capsule actually fits overhead.
+        if(bIsCrouched && GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()!=half)
+            move->Crouch(false);
+    }
+    else UnCrouch();
+    bJog=hurry && forward>.05f && !bLow && !bIsCrouched;
     move->MaxWalkSpeed=bJog?441.f:(forward<-.01f?218.f:279.f)*(1.f-Zoom*.409f);
-    move->MaxWalkSpeedCrouched=127.f-Zoom*26.f;
+    move->MaxWalkSpeedCrouched=IsProne()?81.1f*(1.f-.432f*Zoom):127.f-Zoom*26.f;
     const FVector d=FRotator(0,GetControlRotation().Yaw,0).Vector();
     const FVector offset=d*forward+FVector(-d.Y,d.X,0.)*(right*.90f);
     AddMovementInput(offset.GetSafeNormal(),FMath::Min(float(offset.Size()),1.f));
@@ -233,15 +258,19 @@ void ARuinsWalker::HandleKeys(APlayerController& pc,float dt)
     }
     if(tap(EKeys::T)) SetThirdPerson(!bThirdPerson);
     if(Range && (tap(EKeys::F5)||tap(EKeys::F6))) Range->Reset(tap(EKeys::F6));
-    const bool shift=held(EKeys::LeftShift) || held(EKeys::RightShift);
-    if(tap(EKeys::C)) bCrouchToggle=!bCrouchToggle;
-    if(shift || tap(EKeys::SpaceBar)) bCrouchToggle=false;
-    const bool duck=bCrouchToggle||held(EKeys::LeftControl);
+    const bool hold=held(EKeys::LeftControl)||held(EKeys::RightControl);
+    const bool crouch=tap(EKeys::C),prone=tap(EKeys::Z),space=tap(EKeys::SpaceBar);
+    const bool sprint=SprintRequested(held(EKeys::LeftShift)||held(EKeys::RightShift),crouch||prone,hold);
+    if(prone){bProneToggle=!bProneToggle;bCrouchToggle=false;}
+    if(crouch){bCrouchToggle=!bCrouchToggle||bProneToggle;bProneToggle=false;}
+    const bool rise=space && bIsCrouched;
+    if(sprint || rise) bCrouchToggle=bProneToggle=false;
+    const bool duck=bCrouchToggle||bProneToggle||hold;
     const float f=axis(EKeys::W,EKeys::S),r=axis(EKeys::D,EKeys::A);
-    if(Range) Range->Input(pc,shift&&f>0.f);
-    Focus=(held(EKeys::RightMouseButton)&&!(shift&&f>0.f)&&(!Range || (!Range->Kit.Grenade&&!Range->Kit.Reloading)))?1.:0.;
+    if(Range) Range->Input(pc,sprint&&f>0.f);
+    Focus=(held(EKeys::RightMouseButton)&&!(sprint&&f>0.f)&&(!Range || (!Range->Kit.Grenade&&!Range->Kit.Reloading)))?1.:0.;
     if(Focus>0.) bInspect=false;
-    Lean=shift?0.:axis(EKeys::E,EKeys::Q);
+    Lean=(sprint||bProneToggle||IsProne())?0.:axis(EKeys::E,EKeys::Q);
     double x=0.,y=0.;
     pc.GetInputMouseDelta(x,y);
     if(bThirdPerson)
@@ -253,7 +282,7 @@ void ARuinsWalker::HandleKeys(APlayerController& pc,float dt)
         {
             Study->OrbitYaw=FRotator::NormalizeAxis(Study->OrbitYaw+x*Sensitivity*2.+axis(EKeys::Right,EKeys::Left)*dt*105.);
             Study->OrbitPitch=FMath::Clamp(Study->OrbitPitch+y*Sensitivity*1.55+axis(EKeys::Up,EKeys::Down)*dt*70.,-52.,34.);
-            Walk(f,r,shift,duck,tap(EKeys::SpaceBar));
+            Walk(f,r,sprint,duck,space&&!rise);
             return;
         }
     }
@@ -266,7 +295,7 @@ void ARuinsWalker::HandleKeys(APlayerController& pc,float dt)
     pc.SetControlRotation(aim);
     YawInertia=FMath::Clamp(YawInertia-yaw*.15,-2.,2.);
     PitchInertia=FMath::Clamp(PitchInertia-pitch*.15,-2.,2.);
-    Walk(f,r,shift,duck,tap(EKeys::SpaceBar));
+    Walk(f,r,sprint,duck,space&&!rise);
 }
 
 void ARuinsWalker::Step(float volume)
@@ -300,8 +329,9 @@ void ARuinsWalker::UpdatePose(float dt)
     bMoving=v>15.;
     Speed=blend(Speed,grounded?FMath::Clamp(v/280.,0.,1.35):0.,10.);
     const double last=Gait;
-    Gait+=grounded?v*dt*Volga::Pi/FMovementStudy::StepLength(bIsCrouched,v):0.;
-    if(grounded && int(last/Volga::Pi)!=int(Gait/Volga::Pi) && v>24.) Step(bIsCrouched?.16f:bJog?.51f:.32f);
+    const bool prone=IsProne();
+    Gait+=grounded?v*dt*Volga::Pi/(prone?45.3:FMovementStudy::StepLength(bIsCrouched,v)):0.;
+    if(grounded && int(last/Volga::Pi)!=int(Gait/Volga::Pi) && v>24.) Step(prone?.075f:bIsCrouched?.16f:bJog?.51f:.32f);
     Breath+=dt;
     Tilt=blend(Tilt,Lean,10.);
     Carry=blend(Carry,bJog&&v>270.?1.:0.,8.5);
@@ -313,7 +343,8 @@ void ARuinsWalker::UpdatePose(float dt)
     Impact=blend(Impact,0.,11.);
     PitchInertia=blend(PitchInertia,0.,10.);
     YawInertia=blend(YawInertia,0.,10.);
-    EyeHeight=blend(EyeHeight,bIsCrouched?99.:163.,13.8);
+    const double targetEye=prone?Volga::Play::FlatEye*100.:bIsCrouched?99.:163.;
+    EyeHeight+=FMath::Clamp(blend(EyeHeight,targetEye,13.8)-EyeHeight,-366.*dt,318.*dt);
     const FVector feet=Feet();
     const double change=feet.Z-PrevFloor;
     if(grounded && bBase && FMath::Abs(change)>5.) FloorLag=FMath::Clamp(FloorLag-change,-21.,21.);

@@ -27,6 +27,8 @@ private:
     void Finish();
     void Review();
     void Keyboard();
+    void StanceKeys();
+    int StanceStep=0;
     void Position();
     void Sights();
     void Endurance();

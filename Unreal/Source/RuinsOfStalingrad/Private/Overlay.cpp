@@ -267,8 +267,8 @@ void ARuinsOverlay::DrawHUD()
     }
     const TCHAR* entries[][2]={
         {TEXT("W A S D"),TEXT("Move")},{TEXT("MOUSE"),TEXT("Look around")},
-        {TEXT("SHIFT"),TEXT("Sprint")},{TEXT("C  /  CTRL"),TEXT("Toggle crouch  /  Hold crouch")},
-        {TEXT("SPACE"),TEXT("Jump")},{TEXT("Q  /  E"),TEXT("Lean left or right")},
+        {TEXT("SHIFT / SPACE"),TEXT("Sprint  /  Jump or rise")},{TEXT("C  /  CTRL"),TEXT("Toggle crouch  /  Hold crouch")},
+        {TEXT("Z"),TEXT("Go prone or stand")},{TEXT("Q  /  E"),TEXT("Lean left or right")},
         {TEXT("MOUSE 1 / 2"),TEXT("Fire / Aim   or   Throw / Toss")},
         {TEXT("R   /   G"),TEXT("Reload  /  Switch to grenades")},
         {TEXT("F5   /   F6"),TEXT("Reset targets  /  New positions")},
@@ -304,5 +304,5 @@ void ARuinsOverlay::DrawHUD()
             return;
         }
     }
-    label(TEXT("LOCAL BUILD    /    0.3.0"),x+39,y+674,15,faint,true);
+    label(TEXT("LOCAL BUILD    /    0.3.1"),x+39,y+674,15,faint,true);
 }

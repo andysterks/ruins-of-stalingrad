@@ -166,7 +166,11 @@ void FDispatchTest::Network()
         if(round.Live())
         {
             if(CompleteRound) PlayRound();
-            else March();
+            else
+            {
+                March();
+                if(Seats==6 && StanceStep<8 && Tick<430)StanceKeys();
+            }
         }
         if(round.tick>=255 && round.tick<424 && Seats==6 && now-LastRadio>.04 && Voices<25)
         {
@@ -335,6 +339,8 @@ void FDispatchTest::Proof()
     Expect(G.Stage->Bullets>0,TEXT("Gunfire received at the client"));
     if(Seats==6)
     {
+        if(!CompleteRound)Expect(StanceStep==8,FString::Printf(
+            TEXT("Server confirmed sprint, C, Z and fresh sprint (%d/8)"),StanceStep));
         const int mask=Team(G.Slot)?42:21;
         if(CheckMixer)Expect(G.Radio.Queued>=44,TEXT("Audio components accepted the squad test signal"));
         Expect(Voices==25&&Clips>=44&&Heard==(mask&~(1<<G.Slot)),TEXT("Only the two squadmates heard over the radio"));

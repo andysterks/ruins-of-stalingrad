@@ -193,7 +193,12 @@ void FGame::Keys(APlayerController& pc,double dt)
     if(Roster && tap(EKeys::C))CopyCode();
     if(tap(EKeys::Equals)||tap(EKeys::Add))Settings(EAction::Sensitivity,1);
     if(tap(EKeys::Hyphen)||tap(EKeys::Subtract))Settings(EAction::Sensitivity,-1);
-    if(MapOpen||Guide||Roster||!FocusOK||!Picture || !Picture->started)
+    const bool restricted=MapOpen||Guide||Roster||!FocusOK||!Picture||!Picture->started;
+    const bool shift=held(EKeys::LeftShift)||held(EKeys::RightShift);
+    const bool hold=held(EKeys::LeftControl)||held(EKeys::RightControl);
+    const bool crouch=!restricted&&tap(EKeys::C),prone=!restricted&&tap(EKeys::Z);
+    const bool sprint=Owner.SprintRequested(shift,crouch||prone,hold);
+    if(restricted)
     {
         Controls={};
         // A glance at the map or roster shouldn't leave you standing in
@@ -202,8 +207,8 @@ void FGame::Keys(APlayerController& pc,double dt)
         {
             Controls.forward=axis(EKeys::W,EKeys::S);
             Controls.strafe=axis(EKeys::D,EKeys::A);
-            if(held(EKeys::LeftShift)||held(EKeys::RightShift))Controls.held|=Sprint;
-            if(held(EKeys::LeftControl)||held(EKeys::RightControl))Controls.held|=HoldDuck;
+            if(sprint)Controls.held|=Sprint;
+            if(hold)Controls.held|=HoldDuck;
         }
         HoldFire=.083;
         return;
@@ -232,14 +237,15 @@ void FGame::Keys(APlayerController& pc,double dt)
         if(!lh&&!rh && (pc.WasInputKeyJustReleased(EKeys::LeftMouseButton) ||
             pc.WasInputKeyJustReleased(EKeys::RightMouseButton)))cmd.tap|=ReleaseThrow;
     }
-    if(held(EKeys::LeftShift)||held(EKeys::RightShift))cmd.held|=Sprint;
-    if(held(EKeys::LeftControl)||held(EKeys::RightControl))cmd.held|=HoldDuck;
+    // Aiming uses the same key for steadying without requesting a run.
+    if(sprint || (shift && cmd.Down(AimIn) && p.kit<=Secondary))cmd.held|=Sprint;
+    if(hold)cmd.held|=HoldDuck;
     if(held(EKeys::Q))cmd.held|=LeanLeft;
     if(held(EKeys::E))cmd.held|=LeanRight;
     if(held(EKeys::F))cmd.held|=Dress;
     if(tap(EKeys::SpaceBar))cmd.tap|=p.Alive()?JumpPress:SpawnPress;
-    if(tap(EKeys::Z))cmd.tap|=ToggleProne;
-    if(tap(EKeys::C))cmd.tap|=ToggleLow;
+    if(prone)cmd.tap|=ToggleProne;
+    if(crouch)cmd.tap|=ToggleLow;
     if(tap(EKeys::R))cmd.tap|=LoadPress;
     if(tap(EKeys::B))cmd.tap|=RelayPress;
     if(tap(EKeys::X))cmd.tap|=MarkPress;
