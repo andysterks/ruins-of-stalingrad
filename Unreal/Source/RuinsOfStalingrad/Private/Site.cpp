@@ -272,7 +272,9 @@ void AWorksSite::ConstructSite(int32 district,bool playing)
     ShotSurface=MakeShared<Arsenal::FSurface>();
     ShotSurface->Build(site.main);
     const size_t geometry=site.main.indices.size(),vertices=site.main.vertices.size();
+    site.runoff[0]=site.Mark();
     auto pools=MakeRunoff(site.main,DistrictId);
+    site.runoff[1]=site.Mark();
     Weather=MakeShared<FWorksWeather>();
     Weather->Rain.Project(site.main);
     auto drops=Weather->Rain.MakeDrizzle();
@@ -285,7 +287,13 @@ void AWorksSite::ConstructSite(int32 district,bool playing)
     Hook=Upload(*this,site.hoist,Paint,true,false,true);
     if(House)House->Init(*this,site,damp);
     Batches=UploadCells(*this,site.main,damp)+8;
-    Upload(*this,pools,water,false);
+    if(House)
+    {
+        House->Wet=water;
+        House->WaterBase=MakeSection(pools,water,false);
+        House->Shell->pools=MoveTemp(pools);
+    }
+    else Upload(*this,pools,water,false);
     if (auto* sheet=Upload(*this,drops,rain,false)) sheet->SetBoundsScale(2.6f);
     Upload(*this,site.solid,Paint,false,true);
     Upload(*this,site.distant,Paint,false);
@@ -337,12 +345,12 @@ void AWorksSite::ConstructSite(int32 district,bool playing)
         bulb->SetAttenuationRadius(lamp.radius*100.f);
         bulb->SetWorldLocation(Axis(lamp.at)*100.);
         bulb->RegisterComponent();
-        if(House && Volga::Breakage::OnFront(Volga::Breakage::SideOf(lamp.at),lamp.at))
+        if(House && Volga::Breakage::OnBuilding(Volga::Breakage::SideOf(lamp.at),lamp.at))
         {
             using namespace Volga::Breakage;
             const auto layer=lamp.at.z<2.577?Lower:lamp.at.z<3.338?Deck:lamp.at.z<6.346?Room:Roof;
             const auto h=SideOf(lamp.at);
-            House->Lamps.Emplace(bulb,Volga::Breakage::Piece(h,Id(Nearest(Orient(h,lamp.at).x),layer)));
+            House->Lamps.Emplace(bulb,Volga::Breakage::Piece(h,Id(Nearest(Orient(h,lamp.at).x),layer,RowAt(Orient(h,lamp.at).y))));
         }
     }
     if(!playing && !FParse::Param(FCommandLine::Get(),TEXT("WorksViews"))

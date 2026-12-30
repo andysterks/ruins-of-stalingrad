@@ -31,22 +31,46 @@ struct Planting
 };
 struct HouseTrial
 {
-    Planting planting;
+    std::array<Planting,Players> planting{};
     Placement Plant(const Match& match,int slot,Vec aim);
-    void Cancel(){planting={};}
+    void Cancel(int slot=0){planting[slot]={};}
     uint32_t seed=1;
     Breakage::Houses structures;
     Breakage::Target target;
     Breakage::Failure failure;
     Occupation house;
     std::vector<Brick> bricks;
+    Breakage::Craters craters;
     int elapsed=0,injuries=0,buried=0,author=0;
     unsigned wounded=0;
-    bool live=false,busy=false,sortieUsed=false,chargeUsed=false;
+    bool live=false,busy=false;
+    bool sortieUsed[2]{},chargeUsed[Players]{};
+    // The human leader keeps their own satchel and controls their squad's
+    // aircraft. The rifleman carries a second charge on both teams.
+    static bool Carries(int slot){return Class(slot)==Leader || Class(slot)==Rifle;}
+    int orders=0;
+    struct Attempt
+    {
+        int slot=-1,life=0;
+        uint32_t started=0;
+        Vec stand,face;
+        bool fitting=false,radio=false;
+        int aligned=0;
+    } sapper;
+    int defending=-1;
+    uint32_t since=0,restUntil[2]{},tryAgain=0;
+    int lastBay[2]{99,99};
+    // A sighting times out. No access to a hidden defender's position.
+    Vec sight[2];
+    uint32_t sightUntil[2]{};
+    uint32_t warned[Players]{};
+    Vec breach;
+    int breachedBy=-1;
+    uint32_t breachUntil=0;
     void Begin(Match& match,uint32_t roundSeed,bool combat,int life=0);
     void Deploy(Match& match,int i) const;
     void Step(Match& match);
-    Input Order(Match& match,int i) const;
+    Input Order(Match& match,int i);
     void Replan(Match& match) const;
     bool Arm(Breakage::Target aim,int from=0);
     void Support(Man& p,const Paving& floor) const;
@@ -55,6 +79,10 @@ struct HouseTrial
     double Seconds() const {return elapsed*TickTime;}
     void MoveBricks(Match& match);
 private:
+    void Assault(Match& match);
+    bool SendPlane(Match& match,int team);
+    bool SendSapper(Match& match,int team);
+    void Withdraw(Match& match);
     void Blast(Match& match,Vec at,double radius);
     void Harm(Match& match,int slot,int damage,Vec here,Vec dir);
 };

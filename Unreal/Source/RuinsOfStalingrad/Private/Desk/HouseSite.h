@@ -28,6 +28,8 @@ struct FHouseSite
     static constexpr int Sections=Volga::Breakage::Amount*Volga::Breakage::HouseCount;
     Surface Wall[Sections]{},Bulbs[Sections]{},Laundry=nullptr;
     Volga::Breakage::House ViewHouse=Volga::Breakage::West17;
+    Surface PavingBase=nullptr,PavingNow=nullptr,WaterBase=nullptr,WaterNow=nullptr;
+    UMaterialInterface* Wet=nullptr;
     Surface Piles[Volga::Breakage::HouseCount]{},LastPile=nullptr,EarlyPile=nullptr,DustCloud=nullptr;
     double FirstLanding=0.,FinalLanding=0.;
     UPointLightComponent* Flash=nullptr;
@@ -51,7 +53,7 @@ struct FHouseSite
         double Delay,Life,Turn;
     };
     TArray<FMote> Motes;
-    Arsenal::FInstances Plane,Pair,Prop,Bomb,Bag,Bricks,Particles[9];
+    Arsenal::FInstances Plane,Pair,Soviet,Prop,Bomb,Bag,Kit,Bricks,Particles[9];
     Arsenal::FInstances Hands[2],Sleeves;
     bool ShowingHands=false;
     void Init(AWorksSite& SiteActor,Volga::Works& Works,UMaterialInterface* Material);
@@ -72,10 +74,14 @@ struct FHouseSite
     void Play(FGame& Game,APlayerController& PC,double Dt);
     bool Call(FGame& Game,const Volga::Breakage::Target& Mark);
     void Advance(FGame& Game);
+    void Present(FGame& Game);
     void FitCharge(FGame& Game);
     void PlacementView(FGame& Game);
     void Record();
     void Rehearse(FGame& Game);
+    void TestField(FGame& Game);
+    int Duration() const;
+    void FieldCamera(FGame& Game);
     void Review(FGame& Game);
     void UpdateSounds(FGame& Game,double Dt);
     void PlaceView(FGame& Game);

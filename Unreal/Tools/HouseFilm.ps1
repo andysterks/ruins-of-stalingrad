@@ -6,6 +6,7 @@ param(
     [string]$FFmpeg='ffmpeg',
     [string]$Python='python',
     [string]$Output=(Join-Path $PSScriptRoot '..\..\scratch\Reviews\TwinHouses'),
+    [switch]$Street,
     [switch]$ReuseTakes
 )
 $ErrorActionPreference='Stop'
@@ -18,6 +19,7 @@ $Python=(Get-Command $Python -CommandType Application -ErrorAction Stop | Select
 if (!$ReuseTakes) {
     & "$Unreal\Build.ps1" -Task Assets -Engine $Engine
     $Frames=[ordered]@{'7'=300;'8'=300;'15'=360;'16'=1020}
+    if ($Street) {$Frames=[ordered]@{'19'=480;'18'=660;'20'=510;'22'=570;'21'=510}}
     foreach ($Take in $Frames.Keys) {
         $Start=[DateTime]::UtcNow
         $Flags=@('-game','-HouseLab',"-HouseFilm=$Take",'-HouseSkip=1','-RenderOffscreen','-unattended',
@@ -46,9 +48,13 @@ if (!$ReuseTakes) {
         }
     }
 }
-& $Python "$PSScriptRoot\CutHouses.py" all --ffmpeg $FFmpeg --out $Output
-if ($LASTEXITCODE -ne 0) {throw 'Twin Houses editing failed.'}
-$Film=Join-Path $Output 'Twin-Houses.mp4'
-& $FFmpeg -v error -xerror -i $Film -map 0:v:0 -map 0:a:0 -f null -
-if ($LASTEXITCODE -ne 0) {throw 'The review cut did not decode.'}
-Write-Output "Twin Houses review ready at $Film"
+$Cuts=[ordered]@{'all'='Twin-Houses.mp4'}
+if ($Street) {$Cuts=[ordered]@{'craters'='Crater-Walk.mp4';'charges'='Satchels.mp4'}}
+foreach ($Cut in $Cuts.Keys) {
+    & $Python "$PSScriptRoot\CutHouses.py" $Cut --ffmpeg $FFmpeg --out $Output
+    if ($LASTEXITCODE -ne 0) {throw 'Twin Houses editing failed.'}
+    $Film=Join-Path $Output $Cuts[$Cut]
+    & $FFmpeg -v error -xerror -i $Film -map 0:v:0 -map 0:a:0 -f null -
+    if ($LASTEXITCODE -ne 0) {throw 'The review cut did not decode.'}
+    Write-Output "Twin Houses review ready at $Film"
+}

@@ -71,8 +71,10 @@ void FGame::Simulate(double dt)
                 lab->Advance(*this);
                 if(!lab->Trial.live)
                     for(int i=1;i<Players;++i)list[i].yaw=Local->state.men[i].yaw;
+                const auto prior=lab->Trial.orders;
                 Local->Advance(list,&lab->Trial);
-                if(lab->Holding)lab->FitCharge(*this);
+                if(lab->Trial.orders!=prior)lab->Present(*this);
+                else if(lab->Holding)lab->FitCharge(*this);
             }
             else Local->Advance(list);
             Picture->Intake(Local->state,input.serial);

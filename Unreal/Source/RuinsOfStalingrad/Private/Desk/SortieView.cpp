@@ -10,7 +10,7 @@ void FHouseSite::Sortie(double t)
 {
     const auto p=Unreal(Fall.strike.point);
     const FVector g(0.,0.,-4.905);
-    Plane.Hide(0);Pair.Hide(0);Prop.Hide(0);Prop.Hide(1);Bag.Hide(0);
+    Plane.Hide(0);Pair.Hide(0);Soviet.Hide(0);Prop.Hide(0);Prop.Hide(1);Bag.Hide(0);
     for(int i=0;i<Drops;++i)Bomb.Hide(i);
     if(Fall.strike.source==Source::Charge)
     {
@@ -33,7 +33,7 @@ void FHouseSite::Sortie(double t)
         Craft=p+v*t+FVector(0.,0.,height+1.06-p.Z);
         if(t<2.8)
         {
-            Pair.Set(0,FTransform(Heading,Craft));
+            (Volga::Play::Team(Trial.author)==1?Soviet:Pair).Set(0,FTransform(Heading,Craft));
             for(int i=0;i<2;++i)
             {
                 auto r=Heading.Quaternion();
@@ -59,7 +59,7 @@ void FHouseSite::Sortie(double t)
     }
     else
     {
-        const FVector delta=Unreal(Orient(Fall.strike.side,{-.16,-.39,0.})).GetSafeNormal();
+        const FVector delta=Unreal(Fall.strike.dive).GetSafeNormal2D();
         const FVector v=delta*24.9+FVector(0.,0.,-35.);
         const double release=1.81;
         auto start=p-v*release-g*Square(release);
@@ -78,6 +78,6 @@ void FHouseSite::Sortie(double t)
         if(t<0.)Bomb.Set(0,FTransform(u<0.?Heading:(v+g*2.*u).Rotation(),u<0.?
             Craft-mount.RotateVector({0.,0.,1.22}):start+v*u+g*Square(u)));
     }
-    Plane.Flush();Pair.Flush();Prop.Flush();Bomb.Flush();Bag.Flush();
+    Plane.Flush();Pair.Flush();Soviet.Flush();Prop.Flush();Bomb.Flush();Bag.Flush();
 }
 }

@@ -1,7 +1,8 @@
 #include "Art/Fracture.h"
-#include "Play/HouseTrial.h"
+#include "HouseStage.h"
 #include <bit>
 #include <set>
+#include <unordered_set>
 #include <iostream>
 #include <chrono>
 
@@ -75,9 +76,9 @@ int Collapse()
     for(unsigned seed=1;seed<=512;++seed)
     {
         const auto sample=Resolve({seed},bomb);
-        lost+=std::popcount(sample.changed);
+        lost+=int(sample.changed.count());
         for(int n=-4;n<=4;++n)for(double offset:{-.4,0.,.4})
-            across+=std::popcount(Resolve({seed},{Source::Dive,{(n+offset)*Width,-13.,6.62},Up}).changed);
+            across+=int(Resolve({seed},{Source::Dive,{(n+offset)*Width,-13.,6.62},Up}).changed.count());
     }
     std::cout<<"Demo and grid damage "<<lost<<" / "<<across<<", averages "<<lost/512.<<" / "<<across/(512.*27.)<<"\n";
     Report(Resolve({14},bomb));
@@ -92,13 +93,13 @@ int Collapse()
     }
     std::cout<<"Draws out of 10000 street rounds, east "<<east<<" west "<<10000-east<<"\n";
     Check(east>=4800 && east<=5200,"balanced objective draw");
-    std::set<Mask> seen;
+    std::unordered_set<Mask> seen;
     int late=0,porch=0,undercut=0;
     for(unsigned i=1;i<=512;++i)
     {
         const auto f=Resolve({i},bomb);
         const auto g=Resolve({i},bomb);
-        Check(f.changed==g.changed && f.detaches==g.detaches && f.changed,"deterministic outcome");
+        Check(f.changed==g.changed && f.detaches==g.detaches && f.changed.any(),"deterministic outcome");
         Check(f.At(-1)==0 && f.At(f.last)==f.changed,"failure order");
         Mask previous=0,landed=0;
         int tick=-1;
@@ -106,7 +107,7 @@ int Collapse()
         for(const auto& stage:stages)
         {
             Check(stage.tick>tick && f.At(stage.tick)==stage.walls.lost,"collision changes follow the fall");
-            Check((previous&stage.walls.lost)==previous && !(stage.ground.lost&~stage.walls.lost),"no premature rubble");
+            Check((previous&stage.walls.lost)==previous && (stage.ground.lost&~stage.walls.lost).none(),"no premature rubble");
             Check((landed&stage.ground.lost)==landed,"ground cannot heal");
             previous=stage.walls.lost;
             landed=stage.ground.lost;
@@ -123,7 +124,7 @@ int Collapse()
             Check(!f.New(n,Room)||f.New(n,Roof),"no floating roof");
         }
         const auto b=Resolve({i},bag);
-        Check(b.New(1,Lower) && std::popcount(b.changed)<=5,"contained satchel");
+        Check(b.New(1,Lower) && int(b.changed.count())<=5,"contained satchel");
         Check(!f.Crushes({5.4,-17.2,0.},24),"protected corridor");
         Check(!f.Crushes({5.4,13.,0.},24),"no cross-map damage");
         Check(f.Crushes({5.4,-14.,3.32},24),"occupant exposed under falling roof");
@@ -147,7 +148,7 @@ int Collapse()
     }
     std::cout<<"Light bomber 10000 passes: "<<onTarget<<" in circle / "<<miss<<" clean misses\n";
     Check(onTarget>=5000&&onTarget<=7500,"area accuracy");
-    int clean=0;
+    int clean=0,mixed=0,streetHits=0;
     for(auto h:Both)for(unsigned seed=1;seed<=512;++seed)
     {
         Target light;
@@ -158,14 +159,33 @@ int Collapse()
         std::array<int,Bays> first;
         first.fill(-1);
         bool offBuilding=true;
-        for(int i=0;i<light.Count();++i)if(OnFront(h,light.At(i)))
+        for(int i=0;i<light.Count();++i)if(OnBuilding(h,light.At(i)))
         {
+            offBuilding=false;
+            if(!OnFront(h,light.At(i)))continue;
             const int bay=Nearest(Orient(h,light.At(i)).x)+RadiusInBays;
             if(first[bay]<0)first[bay]=i*Interval;
-            offBuilding=false;
         }
+        // On a glancing run the first bomb can miss and the last bomb
+        // can remove a roof. Each street hit needs a correctly timed hole.
+        bool hitStreet=false;
+        const auto timeline=strike.Timeline();
+        for(int i=0;i<light.Count();++i)
+        {
+            const auto p=light.At(i);
+            const auto hole=std::find_if(strike.cuts.begin(),strike.cuts.end(),[&](const Crater& c){return c.tick==i*Interval;});
+            if(OnBuilding(h,p) || p.z>.5)Check(hole==strike.cuts.end(),"building and raised hits leave paving alone");
+            if(std::abs(p.x)>20. || std::abs(p.y)>12. || p.z>.2)continue;
+            hitStreet=true;
+            ++streetHits;
+            Check(hole!=strike.cuts.end() && (hole->spot-p).FlatSq()<1.e-6,"hole under the actual street miss");
+            Check(std::any_of(timeline.begin(),timeline.end(),[&](const StepChange& step){
+                return step.paving && step.tick==i*Interval;
+            }),"the road changes on the missed bomb's own tick");
+        }
+        if(hitStreet && strike.changed.any())++mixed;
         if(offBuilding)++clean;
-        Check(!offBuilding||(!strike.changed&&strike.Timeline().empty()),"clear misses leave walls untouched");
+        Check(!offBuilding||(strike.changed.none() && timeline.size()==strike.cuts.size()),"clear misses leave walls untouched");
         int roofs=0;
         for(int n=-4;n<=4;++n)
         {
@@ -178,8 +198,9 @@ int Collapse()
         }
         Check(roofs<=Drops,"bounded light pass");
     }
-    Check(clean>0 && clean<1024,"both hit and miss the house");
-    std::cout<<clean<<" of 1024 light passes missed the entire street facade\n";
+    Check(clean>0 && clean<1024 && mixed>0,"both complete and partial misses");
+    std::cout<<streetHits<<" street impacts, "<<mixed<<" passes hit both road and house\n";
+    std::cout<<clean<<" of 1024 light passes missed the entire house\n";
     for(auto h:Both)
     {
         Match session(pristine);
@@ -195,7 +216,7 @@ int Collapse()
         Check(!test.Arm(h==West17?bag:eastBag),"cannot skip the placement delay");
         Check(work()==Placement::Working,"begin five-second hold");
         test.Cancel();
-        Check(test.planting.ticks==0 && !test.chargeUsed,"key release keeps charge");
+        Check(test.planting[0].ticks==0 && !test.chargeUsed[0],"key release keeps charge");
         work();
         p.hp-=7;
         Check(work()==Placement::Interrupted,"damage interrupts placement");
@@ -220,18 +241,18 @@ int Collapse()
         shot[1].held=HoldTrigger;
         session.Advance(shot,&test);
         Check(p.Alive() && p.hp<100,"enemy pistol lands during final tick");
-        Check(work()==Placement::Interrupted && !test.chargeUsed && !test.busy,
+        Check(work()==Placement::Interrupted && !test.chargeUsed[0] && !test.busy,
             "a hit on the final tick keeps the charge and resets all progress");
         for(int n=1;n<5*TickRate;++n)Check(work()==Placement::Working,"placement duration");
-        Check(!test.busy && !test.chargeUsed && !test.Arm(test.planting.mark),"no fuse until placement ends");
+        Check(!test.busy && !test.chargeUsed[0] && !test.Arm(test.planting[0].mark),"no fuse until placement ends");
         Check(work()==Placement::Ready,"five second placement");
-        const auto mark=test.planting.mark;
-        Check(test.Arm(mark) && test.chargeUsed && !test.planting.ticks,"commit one satchel");
+        const auto mark=test.planting[0].mark;
+        Check(test.Arm(mark) && test.chargeUsed[0] && !test.planting[0].ticks,"commit one satchel");
         p.pos={0.,-2.,0.};
         for(int n=1;n<5*TickRate;++n)test.Step(session);
-        Check(!test.structures[h].lost && test.elapsed==-1,"five second fuse remains separate");
+        Check(!test.structures[h].lost.any() && test.elapsed==-1,"five second fuse remains separate");
         test.Step(session);
-        Check(test.elapsed==0 && test.structures[h].lost,"planted satchel detonates");
+        Check(test.elapsed==0 && test.structures[h].lost.any(),"planted satchel detonates");
         for(int n=0;n<400;++n)test.Step(session);
         p.pos=Orient(h,{5.49,-10.52,0.});
         Check(!test.busy && work()==Placement::Invalid && !test.Arm(mark),"no second charge in combat");
@@ -444,7 +465,7 @@ int Collapse()
             Check(goal==(seed==1?West17:East16),"house draw obeys scenario seed");
             run.Begin(session,seed+1,true);
             run.Begin(session,seed,true);
-            Check(run.house.goal==goal && !run.structures[goal].lost, "round seed reproduces the original objective");
+            Check(run.house.goal==goal && !run.structures[goal].lost.any(), "round seed reproduces the original objective");
             session.state.men[0].pos=Orient(goal,{0.,17.45,0.});
             run.house.Sample(session.state);
             Check(!run.house.bodies[0],"other building never scores");
@@ -475,28 +496,15 @@ int Collapse()
         game.Attendance(0);
         auto first=std::array<int,2>{-1,-1};
         int flips=0,owner=-1,casualties=0;
-        std::vector<StepChange> stages;
-        size_t next=0;
+        HouseStage film;
         for(int n=0;n<(RoundTime+120)*TickRate && game.state.phase!=Victory;++n)
         {
             if(n==TickRate*33)
             {
                 Check(!run.Arm(hit,2),"non-leader cannot request a plane");
                 Check(run.Arm(hit,0),"one air order");
-                stages=run.failure.Timeline();
             }
-            if(run.busy && next<stages.size() && run.elapsed+1==stages[next].tick)
-            {
-                const auto& frame=stages[next++];
-                Works cut=street;
-                auto walls=run.structures,ground=walls;
-                walls[objective]=frame.walls;
-                ground[objective]=frame.ground;
-                shell.Assemble(cut,walls,ground);
-                district=Arena{};
-                district.Build(cut);
-                run.Replan(game);
-            }
+            film.Update(game,run,district,street,shell);
             if(n==TickRate*60)Check(!run.Arm(hit,0),"one plane in combat");
             game.Advance({},&run);
             if(owner!=run.house.owner){++flips;owner=run.house.owner;}
@@ -507,7 +515,7 @@ int Collapse()
             <<" s, ownership changes "<<flips<<", losses "<<casualties<<", winner "<<game.state.winner
             <<", round "<<game.state.tick*TickTime<<" s\n";
         Check(first[0]>=0 && first[1]>=0,"both teams reach house");
-        Check(next>1 && next==stages.size(),"complete staged live collision");
+        Check(film.first>1 && film.missed==0 && film.next==film.stages.size(),"complete staged live collision");
         Check(game.state.phase==Victory && game.state.winner==run.house.owner &&
             run.house.owner>=0 && game.state.tick>=RoundTime*TickRate,"full live round with destruction");
         Check(game.state.carrier==-1 && game.state.teams[0].score==0 && game.state.teams[1].score==0,
@@ -518,7 +526,7 @@ int Collapse()
         const auto f=Resolve({i},bomb);
         checkRoutes(f.end);
         auto chunks=shell.Fragments(f);
-        Check(!chunks.empty() && chunks.size()<=6*size_t(std::popcount(f.changed)),"bounded debris");
+        Check(!chunks.empty() && chunks.size()<=6*size_t(int(f.changed.count())),"bounded debris");
         for(const auto& c:chunks)
             Check(c.skin.indices.size()>=3 && std::isfinite(c.pivot.Sq()),"finite fracture");
     }

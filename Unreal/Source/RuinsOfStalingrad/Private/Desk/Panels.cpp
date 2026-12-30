@@ -1,5 +1,6 @@
 #include "Desk/Print.h"
 #include "GameFramework/GameUserSettings.h"
+#include "GameFramework/PlayerController.h"
 
 namespace Dispatch
 {
@@ -13,6 +14,7 @@ void FPrint::Card(float x,float y,float w,float h,const FString& title)
 }
 void FPrint::Pause(bool exit)
 {
+    if(!exit && G.Picture && Controller.IsInputKeyDown(EKeys::Tab)){Roster(false);return;}
     const bool connected=G.Online.IsValid();
     const float x=CX-282,y=CY-(exit?142:265);
     Rect(0,0,W,H,Ink,.616f);
@@ -25,6 +27,7 @@ void FPrint::Pause(bool exit)
         return;
     }
     Card(x,y,564,530,connected?TEXT("Match in progress"):TEXT("Paused"));
+    Type(TEXT("HOLD TAB    /    K/D"),x+527,y+42,16,Silver,Mono,1,181);
     if(connected)
     {
         Type(TEXT("ROOM"),x+36,y+113,17,Fade,Label);

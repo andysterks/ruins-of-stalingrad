@@ -7,7 +7,7 @@ import subprocess
 
 here = Path(__file__).resolve().parent
 args = ArgumentParser(description=__doc__)
-args.add_argument("edit", choices=["tuning", "east", "eastpass", "compare", "breach", "light", "street", "dive", "scatter", "player", "reel", "all"])
+args.add_argument("edit", choices=["tuning", "east", "eastpass", "compare", "breach", "light", "street", "dive", "scatter", "player", "reel", "all", "craters", "charges"])
 args.add_argument("--ffmpeg", default="ffmpeg")
 args.add_argument("--folder", type=Path, default=here.parent / "Saved" / "HouseLab")
 args.add_argument("--out", type=Path, default=here.parents[1] / "scratch" / "Reviews" / "TwinHouses")
@@ -129,6 +129,40 @@ def player(take, name, seconds):
     print(f"Saved {dest}")
 
 
+def field_test(name, clips):
+    """Continuous gameplay per cut, with the matching game mixer samples."""
+    inputs, fx, streams = [], [], []
+    for i, (take, start, stop, title) in enumerate(clips):
+        base = args.folder.parent
+        photos = base / "HouseReel" / f"Take{take}"
+        wave = base / "BouncedWavFiles" / f"House17-{take}.wav"
+        frames = stop - start
+        for n in range(start, stop):
+            f = photos / f"shot{n:04d}.png"
+            if not f.is_file():
+                raise FileNotFoundError(f)
+        inputs.extend(["-threads", "2", "-framerate", "30", "-start_number", str(start),
+                       "-t", f"{frames/30:.6f}", "-i", str(photos / "shot%04d.png"),
+                       "-ss", f"{start/30:.6f}", "-t", f"{frames/30:.6f}", "-i", str(wave)])
+        width = 52 + len(title)*16
+        label = plate(title, int(960-width/2), width, .16, min(2.6, frames/30-.5), 833)
+        fx.append(f"[{2*i}:v]trim=end_frame={frames},setpts=PTS-STARTPTS,setsar=1,format=yuv420p,"
+                  f"{label},fade=in:d=0.11,fade=out:st={(frames-5)/30}:d=0.16[v{i}]")
+        fx.append(f"[{2*i+1}:a]aresample=48000,aformat=channel_layouts=stereo,apad,"
+                  f"atrim=end_sample={frames*1600},asetpts=PTS-STARTPTS,afade=in:d=0.06,"
+                  f"afade=out:st={frames/30-.24}:d=0.23[a{i}]")
+        streams.append(f"[v{i}][a{i}]")
+    fx.append("".join(streams)+f"concat=n={len(clips)}:v=1:a=1[v][mix];"
+              "[mix]volume=5dB,alimiter=limit=.85:level=false:latency=1[a]")
+    dest = args.out / name
+    subprocess.run([args.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", *inputs,
+                    "-filter_complex_threads", "3", "-filter_complex", ";".join(fx),
+                    "-map", "[v]", "-map", "[a]", "-threads", "4", "-c:v", "libx264",
+                    "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(dest)], check=True)
+    print(f"Saved {dest}")
+
+
 def reel():
     """A single review cut. Seconds in the exterior camera are condensed."""
     clips = [
@@ -163,7 +197,18 @@ def reel():
 
 # The review script only needs these four takes. Archived comparisons
 # and individual trials remain optional edits for regression work.
-if args.edit == "all":
+if args.edit == "craters":
+    field_test("Crater-Walk.mp4", [
+        (19, 119, 447, "LIGHT BOMBER    /    FOUR MISSES"),
+        (18, 120, 651, "STUKA    /    STREET IMPACT"),
+    ])
+elif args.edit == "charges":
+    field_test("Satchels.mp4", [
+        (20, 11, 499, "SATCHEL    /    BACK WALL"),
+        (21, 87, 425, "SATCHEL    /    INSIDE THE HALL"),
+        (22, 0, 526, "OTTO    /    BOT ASSAULT"),
+    ])
+elif args.edit == "all":
     export("east")
     export("eastpass")
 elif args.edit not in ("player", "reel"):

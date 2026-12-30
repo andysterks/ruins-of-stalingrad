@@ -151,7 +151,7 @@ void FPrint::Render()
 {
     if(G.Owner.Site->House)
     {
-        if(G.Stage && G.Picture && G.Picture->started && !G.Clean)House();
+        if(G.Stage && G.Picture && G.Picture->started && (!G.Clean || G.Roster))House();
         return;
     }
     const bool play=G.Stage.IsValid();

@@ -3,6 +3,7 @@
 #include "Combat/Surface.h"
 #include "Sound/SoundBase.h"
 #include "Tasks/Task.h"
+#include "ProceduralMeshComponent.h"
 #include <atomic>
 
 namespace Dispatch
@@ -11,9 +12,56 @@ using namespace Volga;
 using namespace Volga::Play;
 using namespace Volga::Breakage;
 
+namespace
+{
+// The expensive vertex conversion is independent of UObjects. Run it on
+// the same worker as pathfinding. The game thread uploads the hidden
+// components during the aircraft approach and swaps them at contact.
+void PreparePaving(const Mesh& src,FProcMeshSection& dest)
+{
+    dest.bEnableCollision=false;
+    dest.ProcVertexBuffer.Reserve(int32(src.vertices.size()));
+    for(const auto& v:src.vertices)
+    {
+        auto& out=dest.ProcVertexBuffer.AddDefaulted_GetRef();
+        out.Position=Unreal(v.Point())*100.;
+        out.Normal=Unreal(v.Normal());
+        const auto axis=FMath::Abs(out.Normal.Z)<.99?FVector::UpVector:FVector::RightVector;
+        out.Tangent=FProcMeshTangent(FVector::CrossProduct(out.Normal,axis).GetSafeNormal(),false);
+        out.Color=FLinearColor::FromSRGBColor(FColor(uint8(v.color>>16),uint8(v.color>>8),uint8(v.color))).ToFColor(false);
+        out.UV0={v.u,v.v};
+        out.UV1={v.z,v.nz};
+        dest.SectionLocalBox+=out.Position;
+    }
+    dest.ProcIndexBuffer.Reserve(int32(src.indices.size()));
+    for(size_t i=0;i<src.indices.size();i+=3)
+    {
+        dest.ProcIndexBuffer.Add(src.indices[i]);
+        dest.ProcIndexBuffer.Add(src.indices[i+2]);
+        dest.ProcIndexBuffer.Add(src.indices[i+1]);
+    }
+}
+UProceduralMeshComponent* StagePaving(AWorksSite& owner,FProcMeshSection& src,UMaterialInterface* material,bool shadow)
+{
+    if(!src.ProcIndexBuffer.Num())return nullptr;
+    auto* surface=NewObject<UProceduralMeshComponent>(&owner);
+    surface->SetMobility(EComponentMobility::Movable);
+    surface->SetCanEverAffectNavigation(false);
+    surface->SetGenerateOverlapEvents(false);
+    surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    surface->SetCastShadow(shadow);
+    surface->SetMaterial(0,material);
+    surface->SetHiddenInGame(true);
+    surface->SetProcMeshSection(0,src);
+    surface->RegisterComponent();
+    src.Reset();
+    return surface;
+}
+}
 struct FHouseWorld
 {
     Arena District;
+    FProcMeshSection NextRoad,NextWater;
     TSharedPtr<Arsenal::FSurface> Contacts;
     void Store(AWorksSite& site)
     {
@@ -37,7 +85,24 @@ struct FHouseLoad
     {
         int Tick;
         FWorldTask Job;
+        bool Paving=false;
+        UProceduralMeshComponent *Road=nullptr,*Water=nullptr;
+        void Stage(FHouseSite& site)
+        {
+            auto world=Job.GetResult();
+            Road=StagePaving(*site.Site,world->NextRoad,site.Damp,true);
+            Water=StagePaving(*site.Site,world->NextWater,site.Wet,false);
+        }
     };
+    void Abandon()
+    {
+        Cancel->store(true);
+        for(int i=Next;i<Stages.Num();++i)
+        {
+            if(Stages[i].Road)Stages[i].Road->DestroyComponent();
+            if(Stages[i].Water)Stages[i].Water->DestroyComponent();
+        }
+    }
     TArray<FStage> Stages;
     int Next=0;
     TSharedPtr<std::atomic_bool> Cancel=MakeShared<std::atomic_bool>(false);
@@ -45,6 +110,7 @@ struct FHouseLoad
     FHouseLoad(const FHouseSite& site)
     {
         const auto side=site.Fall.strike.side;
+        auto scars=site.Trial.craters;
         for(const auto& frame:site.Fall.Timeline())
         {
             // Each rebuilt district includes the other house exactly as it was
@@ -52,13 +118,20 @@ struct FHouseLoad
             auto walls=site.Trial.structures,ground=walls;
             walls[side]=frame.walls;
             ground[side]=frame.ground;
-            auto prepare=[base=site.Block,shell=site.Shell,stop=Cancel,frame,walls,ground]() -> TSharedPtr<FHouseWorld>
+            for(const auto& c:site.Fall.cuts)if(c.tick==frame.tick)scars.push_back(c);
+            auto prepare=[base=site.Block,shell=site.Shell,stop=Cancel,frame,walls,ground,scars]() -> TSharedPtr<FHouseWorld>
             {
                 if(stop->load())return {};
                 const double start=FPlatformTime::Seconds();
                 Works district=*base;
-                shell->Assemble(district,walls,ground);
                 auto ready=MakeShared<FHouseWorld>();
+                Mesh road;
+                shell->Assemble(district,walls,ground,scars,frame.paving?&road:nullptr);
+                if(frame.paving)
+                {
+                    PreparePaving(road,ready->NextRoad);
+                    PreparePaving(shell->Water(scars),ready->NextWater);
+                }
                 ready->District.Build(district);
                 if(stop->load())return {};
                 ready->Contacts=MakeShared<Arsenal::FSurface>();
@@ -72,7 +145,7 @@ struct FHouseLoad
             auto job=i<2 ? UE::Tasks::Launch(UE_SOURCE_LOCATION,MoveTemp(prepare),UE::Tasks::ETaskPriority::BackgroundNormal)
                 : UE::Tasks::Launch(UE_SOURCE_LOCATION,MoveTemp(prepare),UE::Tasks::Prerequisites(Stages[i-2].Job),
                     UE::Tasks::ETaskPriority::BackgroundNormal);
-            Stages.Add({frame.tick,MoveTemp(job)});
+            Stages.Add({frame.tick,MoveTemp(job),frame.paving});
         }
     }
 };
@@ -84,7 +157,7 @@ void FHouseSite::FitCharge(FGame& game)
     const auto result=Trial.Plant(*game.Local,game.Slot,Direction(game.Aim.yaw,game.Aim.pitch));
     if(result==Placement::Working)
     {
-        const int ticks=Trial.planting.ticks;
+        const int ticks=Trial.planting[game.Slot].ticks;
         if(ticks==1)
         {
             Hint=0.;
@@ -97,12 +170,12 @@ void FHouseSite::FitCharge(FGame& game)
     Holding=false;
     if(result==Placement::Ready)
     {
-        const auto mark=Trial.planting.mark;
+        const auto mark=Trial.planting[game.Slot].mark;
         if(Call(game,mark))return;
         Trial.Cancel();
     }
     Hint=2.3;
-    Status=result==Placement::Invalid?TEXT("Stand near the wall and hold 6 on solid brickwork"):
+    Status=result==Placement::Invalid?TEXT("Hold 6 on a solid surface within 2.4 m"):
         TEXT("Planting interrupted  /  Charge kept");
 }
 
@@ -112,13 +185,38 @@ void FHouseSite::Advance(FGame& game)
     auto& work=*Pending;
     if(!work.Stages.IsValidIndex(work.Next)){Pending.Reset();return;}
     auto& step=work.Stages[work.Next];
-    if(Trial.elapsed+1<step.Tick)return;
+    if(Trial.elapsed+1<step.Tick)
+    {
+        // Limit uploads to one at a time. None of the preview meshes
+        // participate in collision, shadows or gameplay before the hit.
+        if(Trial.elapsed<0 && Trial.elapsed%5==0)
+            for(int j=work.Next;j<work.Stages.Num();++j)
+            {
+                auto& future=work.Stages[j];
+                if(!future.Paving || future.Road || !future.Job.IsCompleted())continue;
+                future.Stage(*this);
+                break;
+            }
+        return;
+    }
     const double start=FPlatformTime::Seconds();
     auto ready=step.Job.GetResult();
     if(!Intact)
     {
         Intact=MakeShared<FHouseWorld>();
         Intact->Store(*Site);
+    }
+    if(step.Paving)
+    {
+        if(!step.Road)step.Stage(*this);
+        if(PavingNow)PavingNow->DestroyComponent();
+        if(WaterNow)WaterNow->DestroyComponent();
+        PavingBase->SetHiddenInGame(true);
+        if(WaterBase)WaterBase->SetHiddenInGame(true);
+        PavingNow=step.Road;
+        WaterNow=step.Water;
+        PavingNow->SetHiddenInGame(false);
+        if(WaterNow)WaterNow->SetHiddenInGame(false);
     }
     ready->Apply(*Site);
     Trial.Replan(*game.Local);
@@ -132,22 +230,38 @@ bool FHouseSite::Call(FGame& game,const Target& mark)
 {
     if(!game.Local || !game.Local->state.Live() || !game.Local->state.men[game.Slot].Alive())return false;
     if(Trial.live && game.Local->state.InHome(game.Slot))return false;
+    if(mark.source!=Source::Charge && !OpenSky(*Site->Land,game.Local->state.men[game.Slot].Eye()))return false;
     if(!Trial.Arm(mark,game.Slot))return false;
+    Present(game);
+    return true;
+}
+
+// Start the same visual, audio and collision timeline for a player or bot.
+// No sounds from an enemy command radio carry across the map.
+void FHouseSite::Present(FGame& game)
+{
+    const auto& mark=Trial.target;
     Start(Trial.failure);
     Pending=MakeShared<FHouseLoad>(*this);
     ViewHouse=mark.side;
     Clock=Trial.Seconds();
     Printed=Clock-.1;
     Ordered=true;
-    Hint=0.;Area=false;
-    game.Stage->Sound(mark.source==Source::Charge?ECue::Case:ECue::Phone,.34f);
+    Hint=0.;Area=Valid=Holding=false;
+    if(Trial.author==game.Slot)
+        game.Stage->Sound(mark.source==Source::Charge?ECue::Case:ECue::Phone,.34f);
+    else if(mark.source==Source::Charge)
+    {
+        const FVector at=Unreal(mark.point);
+        game.Stage->Sound(ECue::Case,.31f,.86f,&at);
+    }
     UE_LOG(LogTemp,Display,TEXT("HouseLab order %d at (%.2f,%.2f,%.2f) on seed %u. %d collision stages"),
         int(mark.source),mark.point.x,mark.point.y,mark.point.z,Trial.seed,Pending->Stages.Num());
-    return true;
 }
 
 void FHouseSite::Reset(FGame& game,uint32 seed,bool combat)
 {
+    if(Pending)Pending->Abandon();
     Pending.Reset();
     if(Intact)
     {

@@ -79,10 +79,20 @@ void Process(const Works& w,Mesh& sheet,Mesh Fabric::*layer,size_t Works::Span::
         return i>=range[0].*key && i<range[1].*key;
     };
     // Reuse indices for the rest of the city, split only the two houses.
+    size_t prop=0;
     fixed.vertices=sheet.vertices;
     fixed.indices.reserve(sheet.indices.size());
     for(size_t i=0;i<sheet.indices.size();i+=3)
     {
+        // Sorted, non-overlapping spans. A crate and its collision hull
+        // must disappear together if the roadway below is torn out.
+        while(prop<w.roadside.size() && i>=w.roadside[prop][1].*key)++prop;
+        if(prop<w.roadside.size() && inside(i,w.roadside[prop]))
+        {FaceOf(sheet,i).Write(shell.props[prop].*layer);continue;}
+        if(inside(i,w.pavement)){FaceOf(sheet,i).Write(shell.road.*layer);continue;}
+        if(inside(i,w.chips)||inside(i,w.runoff)||inside(i,w.litter[0])||inside(i,w.litter[1])||inside(i,w.litter[2]))
+        {FaceOf(sheet,i).Write(shell.grit.*layer);continue;}
+        if(inside(i,w.rails)){FaceOf(sheet,i).Write(shell.track.*layer);continue;}
         if(inside(i,w.laundry))
         {
             FaceOf(sheet,i).Write(shell.line.*layer);
@@ -97,39 +107,47 @@ void Process(const Works& w,Mesh& sheet,Mesh Fabric::*layer,size_t Works::Span::
             fixed.Face(sheet.indices[i],sheet.indices[i+1],sheet.indices[i+2]);
             continue;
         }
-        auto polygon=FaceOf(sheet,i);
-        const bool roofTip=std::min({polygon.v[0].z,polygon.v[1].z,polygon.v[2].z})>6.61f;
-        polygon.Slice(Orient(h,East),roofTip?-17.41:Spine).Write(fixed);
-        if(!polygon.n)continue;
-        // Keep a thin strip of the outside return wall attached to the gable.
-        polygon.Slice(Orient(h,North),-18.43).Write(fixed);
-        auto inner=polygon.Slice(Orient(h,North),18.43);
-        polygon.Write(fixed);
-        for(int n=-4;n<=4 && inner.n;++n)
+        if(inside(i,w.flats[h].stairs[0]) || inside(i,w.flats[h].stairs[1]))
         {
-            auto bay=inner.Slice(Orient(h,North),Width*(n+.5));
-            if(!bay.n)continue;
-            const auto store=[&](Tier t,const Polygon& face){face.Write(shell.part[Piece(h,Id(n,t))].*layer);};
-            store(Lower,bay.Slice(Up,2.577));
-            if(HasPorch(n))
-            {
-                store(Deck,bay.Slice(Up,3.072));
-                auto story=bay.Slice(Up,4.485);
-                auto wall=story.Slice(Orient(h,East),-12.024);
-                store(Balcony,story);
-                store(Deck,wall.Slice(Up,3.338));
-                store(Room,wall);
-            }
-            else store(Deck,bay.Slice(Up,3.338));
-            store(Room,bay.Slice(Up,6.346));
-            store(Roof,bay);
+            fixed.Face(sheet.indices[i],sheet.indices[i+1],sheet.indices[i+2]);
+            continue;
         }
+        auto polygon=FaceOf(sheet,i);
+        auto cut=[&](Polygon strip,Row row){
+            if(!strip.n)return;
+            // Let the end bays take their gable with them. Split both
+            // visible triangles and swept collision at identical boundaries.
+            for(int n=-4;n<=4 && strip.n;++n)
+            {
+                auto bay=n==4?strip:strip.Slice(Orient(h,North),Width*(n+.5));
+                if(!bay.n)continue;
+                const auto store=[&](Tier t,const Polygon& face){face.Write(shell.part[Piece(h,Id(n,t,row))].*layer);};
+                store(Lower,bay.Slice(Up,2.577));
+                if(row==Street && HasPorch(n))
+                {
+                    store(Deck,bay.Slice(Up,3.072));
+                    auto story=bay.Slice(Up,4.485);
+                    auto wall=story.Slice(Orient(h,East),-12.024);
+                    store(Balcony,story);
+                    store(Deck,wall.Slice(Up,3.338));
+                    store(Room,wall);
+                }
+                else store(Deck,bay.Slice(Up,3.338));
+                store(Room,bay.Slice(Up,6.346));
+                store(Roof,bay);
+            }
+        };
+        const bool roofTip=std::min({polygon.v[0].z,polygon.v[1].z,polygon.v[2].z})>6.61f;
+        cut(polygon.Slice(Orient(h,East),BackSpine),Rear);
+        cut(polygon.Slice(Orient(h,East),roofTip?-17.41:Spine),Hall);
+        cut(polygon,Street);
     }
     sheet=std::move(fixed);
 }
 }
 void Structure::Split(Works& w)
 {
+    props.resize(w.roadside.size());
     Process(w,w.main,&Fabric::main,&Works::Span::main,*this);
     Process(w,w.solid,&Fabric::solid,&Works::Span::solid,*this);
     Process(w,w.glow,&Fabric::glow,&Works::Span::glow,*this);
@@ -140,14 +158,18 @@ void Fabric::AppendTo(Works& out) const
     out.solid.Append(solid,{});
     out.glow.Append(glow,{});
 }
-void Structure::Assemble(Works& w,const Houses& walls,const Houses& ground) const
+void Structure::Assemble(Works& w,const Houses& walls,const Houses& ground,
+    std::span<const Crater> holes,Mesh* surface) const
 {
+    auto paving=Pavement(holes);
+    paving.AppendTo(w);
+    if(surface)*surface=std::move(paving.main);
     if(LineAttached(walls))line.AppendTo(w);
     for(auto h:Both)
     {
         for(int id=0;id<Amount;++id)
-            if(!(walls[h].lost&Bit(id)))part[Piece(h,id)].AppendTo(w);
-        if(ground[h].lost)Debris(h,ground[h]).AppendTo(w);
+            if(!walls[h].lost[id])part[Piece(h,id)].AppendTo(w);
+        if(ground[h].lost.any())Debris(h,ground[h]).AppendTo(w);
     }
 }
 std::vector<Shard> Structure::Fragments(const Failure& f) const
@@ -156,13 +178,13 @@ std::vector<Shard> Structure::Fragments(const Failure& f) const
     Random dice{(f.end.seed*0x9e3779b1u+f.end.count*3728971u)|1u};
     for(int id=0;id<Amount;++id)
     {
-        if(!(f.changed&Bit(id)))continue;
+        if(!f.changed[id])continue;
         const auto h=f.strike.side;
         const auto& m=part[Piece(h,id)].main;
         const bool cap=Level(id)==Roof;
         const bool thin=Level(id)==Deck || Level(id)==Balcony;
         const double height=cap?8.47:thin?3.02:Level(id)==Room?4.95:1.42;
-        const Vec anchor=Orient(h,{Bay(id)*Width,Face,height});
+        const Vec anchor=Orient(h,{Bay(id)*Width,Center(RowOf(id)),height});
         const Vec axis=Orient(h,{1.,dice.Range(-.21,.21),dice.Range(-.41,.41)});
         const Vec cross=Orient(h,thin?Vec{.15,1.,-.37}:Vec{dice.Range(-.46,.46),dice.Range(-.26,.26),1.});
         const double limit=cross.Dot(anchor)+(thin?-.61:dice.Range(-.32,.32));

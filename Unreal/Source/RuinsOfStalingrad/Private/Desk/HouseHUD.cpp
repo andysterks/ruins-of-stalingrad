@@ -20,15 +20,38 @@ void FPrint::House()
     const bool seated=p.Alive() && !lab.External;
     const float left=X+44,right=W-X-44;
     const auto name=[&](int team){return team==0?TEXT("GERMAN"):team==1?TEXT("SOVIET"):TEXT("NEUTRAL");};
-    if(lab.Paused || end)
+    if(lab.Paused || end || G.Roster)
     {
-        Rect(0,0,W,H,Ink,.65f);
-        Rect(CX-361,CY-166,722,322,Base,.97f);
-        Rect(CX-361,CY-166,6,322,Brass);
-        Type(FString(TEXT("TWIN HOUSES    /    "))+house,CX,CY-114,20,Brass,Mono,.5f);
-        Type(end?FString::Printf(TEXT("%s VICTORY"),name(state.winner)):FString(TEXT("Paused")),CX,CY-66,52,Ivory,Bold,.5f);
-        Type(end?TEXT("ENTER    Next round           Q    Quit to desktop"):TEXT("ESC    Resume           Q    Quit to desktop"),CX,CY+20,22,Ivory,Regular,.5f);
-        Type(trial.live?TEXT("F5   New round            F7   Sandbox"):TEXT("F5   Reset     F6   Shuffle     F7   Fight bots"),CX,CY+84,19,Fade,Mono,.5f);
+        const float x=CX-592,y=CY-354,width=1184;
+        const bool menu=end||lab.Paused;
+        const auto accent=end?(state.winner==Team(G.Slot)?Ally:Foe):Brass;
+        Rect(0,0,W,H,Ink,menu?.67f:.44f);
+        Rect(x,y,width,708,Base,.969f);
+        Rect(x,y,width,4,accent);
+        Type(FString(TEXT("TWIN HOUSES     /     "))+house+(trial.live?TEXT("     /     3 v 3"):TEXT("     /     SANDBOX")),
+            x+43,y+31,17,Brass,Label);
+        const auto heading=end?FString::Printf(TEXT("%s VICTORY"),name(state.winner)):
+            lab.Paused?FString(TEXT("Paused")):FString(TEXT("Squad report"));
+        Type(heading,x+42,y+65,49,Ivory,Bold);
+        if(trial.live)
+        {
+            const int sec=FMath::Max(0,FMath::CeilToInt32(state.clock));
+            Type(state.phase==Overtime?FString(TEXT("OVERTIME")):FString::Printf(TEXT("%d:%02d"),sec/60,sec%60),
+                x+width-43,y+40,39,Ivory,Mono,1);
+            const FString owner=h.owner<0?TEXT("NEUTRAL"):FString::Printf(TEXT("%s CONTROL"),name(h.owner));
+            Type(owner,x+width-43,y+95,18,h.owner<0?Fade:h.owner==Team(G.Slot)?Ally:Foe,Label,1);
+        }
+        else Type(TEXT("DAMAGE TEST"),x+width-43,y+81,20,Fade,Label,1);
+        Squads(x,y+144,width,false);
+        Type(TEXT("K/D   KILLS PER DEATH     /     --   NO DEATHS"),x+43,y+568,16,Fade,Mono);
+        Rect(x+42,y+606,width-84,1,Border);
+        Type(end?TEXT("ENTER   Next round"):lab.Paused?TEXT("ESC   Resume"):TEXT("Release TAB to return"),
+            x+43,y+638,21,Brass,Bold);
+        if(menu)
+            Type(trial.live?TEXT("F5   New round      F7   Sandbox      Q   Quit"):
+                TEXT("F5   Reset      F6   Shuffle      F7   Fight bots      Q   Quit"),
+                x+width-43,y+639,19,Ivory,Mono,1,800);
+        else Type(TEXT("ROUND IN PROGRESS"),x+width-43,y+638,18,Silver,Label,1);
         return;
     }
 
@@ -77,12 +100,12 @@ void FPrint::House()
         if(state.tick<4*TickRate && p.aim<.38)
             ribbon(CX-184,116,368,west?TEXT("WEST   /   RED BRICK"):TEXT("EAST   /   OCHRE PLASTER"),Silver);
     }
-    const bool locked=trial.live&&trial.sortieUsed;
-    const bool spent=trial.live&&trial.chargeUsed;
+    const bool locked=trial.live&&trial.sortieUsed[Team(G.Slot)];
+    const bool spent=trial.live&&trial.chargeUsed[G.Slot];
     if(lab.Holding)
     {
-        const float fraction=float(trial.planting.ticks)/Planting::Duration;
-        const float seconds=float((Planting::Duration-trial.planting.ticks)*TickTime);
+        const float fraction=float(trial.planting[G.Slot].ticks)/Planting::Duration;
+        const float seconds=float((Planting::Duration-trial.planting[G.Slot].ticks)*TickTime);
         Rect(CX-182,CY+141,364,66,Ink,.91f);
         Type(FString::Printf(TEXT("HOLD 6    PLANTING    %.1f s"),seconds),CX,CY+152,20,Ivory,Mono,.5f,326);
         Rect(CX-162,CY+186,324,5,Bar);
@@ -90,14 +113,31 @@ void FPrint::House()
     }
     else if(trial.busy)
     {
-        const auto title=trial.target.source==Volga::Breakage::Source::Charge?TEXT("FUSE"):
-            trial.target.source==Volga::Breakage::Source::Dive?TEXT("STUKA"):TEXT("LIGHT BOMBER");
+        const bool charge=trial.target.source==Volga::Breakage::Source::Charge;
+        const bool dive=trial.target.source==Volga::Breakage::Source::Dive;
+        const bool ours=Team(trial.author)==Team(G.Slot);
+        const bool near=(p.Eye()-trial.target.point).Sq()<64.;
+        const bool building=Volga::Breakage::OnBuilding(trial.target.side,trial.target.order);
         const double remains=FMath::Max(0.,-lab.Clock);
-        const int address=Volga::Breakage::Number(trial.target.side);
-        ribbon(right-339,36,339,remains>0.?FString::Printf(TEXT("%s   /   HOUSE %d    %.1f s"),title,address,remains):
-            FString::Printf(TEXT("HOUSE %d   /   %s"),address,trial.failure.changed?TEXT("DEBRIS FALLING"):TEXT("IMPACT")),remains<2.?Foe:Brass);
-        if(!trial.live)
-            ribbon(right-339,79,339,FString::Printf(TEXT("%d WOUNDED    %d KILLED"),trial.injuries,trial.buried),Silver);
+        const FString address=building?FString::Printf(TEXT("HOUSE %d"),Volga::Breakage::Number(trial.target.side)):
+            FString(TEXT("STREET"));
+        const FString source=charge?trial.author==G.Slot?FString(TEXT("FUSE")):
+            G.DisplayName(trial.author).ToUpper()+TEXT("   /   FUSE"):dive?FString(TEXT("STUKA")):FString(TEXT("BOMBER"));
+        if(!ours)
+        {
+            if(charge && near && remains>0.)
+                ribbon(right-375,36,375,FString::Printf(TEXT("SATCHEL NEARBY    /    %.1f s"),remains),Foe);
+            else if(!charge && remains<=3. && lab.Clock<.55)
+                ribbon(right-375,36,375,TEXT("ENEMY AIRCRAFT    /    TAKE COVER"),Foe);
+        }
+        else
+        {
+            ribbon(right-397,36,397,remains>0.?FString::Printf(TEXT("%s   /   %s    %.1f s"),*source,*address,remains):
+                FString::Printf(TEXT("%s   /   %s"),*address,trial.failure.changed.any()?TEXT("DEBRIS FALLING"):TEXT("IMPACT")),
+                remains<2.?Foe:Brass);
+            if(!trial.live)
+                ribbon(right-397,79,397,FString::Printf(TEXT("%d WOUNDED    %d KILLED"),trial.injuries,trial.buried),Silver);
+        }
     }
     else if(lab.Area)
         ribbon(right-381,36,381,TEXT("LMB   Confirm     RMB   Cancel"),Brass);
@@ -106,7 +146,11 @@ void FPrint::House()
         if(!locked)ribbon(right-337,36,337,TEXT("5   Stuka      7   Light bomber"),Ivory);
         if(!spent && !lab.External)ribbon(right-337,locked?36:79,337,TEXT("Hold 6   Satchel   /   5 s"),Fade);
     }
-    if(seated && !lab.Holding && (lab.Area || (trial.busy && lab.Clock<0. &&
+    const int worker=trial.sapper.slot;
+    if(worker>=0 && Team(worker)==Team(G.Slot) && trial.planting[worker].ticks>0 && !lab.Area)
+        ribbon(right-337,122,337,FString::Printf(TEXT("%s   /   PLANTING   %.1f s"),*G.DisplayName(worker).ToUpper(),
+            (Planting::Duration-trial.planting[worker].ticks)*TickTime),Ally);
+    if(seated && !lab.Holding && (lab.Area || (trial.busy && Team(trial.author)==Team(G.Slot) && lab.Clock<0. &&
         trial.target.source==Volga::Breakage::Source::Pass)))
     {
         if(lab.Valid || !lab.Area)
@@ -131,7 +175,8 @@ void FPrint::House()
                 Type(TEXT("FOUR BOMBS    /    4.5 m"),now.X,now.Y-43,18,Ivory,Mono,.5f,285,1,true);
             }
         }
-        else ribbon(CX-195,CY+55,390,TEXT("Aim at either street facade"),Brass);
+        else ribbon(CX-215,CY+55,430,Volga::Breakage::OpenSky(*lab.Site->Land,p.Eye())?
+            TEXT("Aim at the ground or a surface"):TEXT("Move out from under cover"),Brass);
     }
     if(lab.Hint>0.)ribbon(CX-332,CY+126,664,lab.Status,Brass);
     if(!trial.live && !lab.Area && !lab.Holding && p.aim<.3)
@@ -140,6 +185,8 @@ void FPrint::House()
         const float start=lab.External?CX-406:left;
         ribbon(start,bottom,812,TEXT("H  Other house    V  View    F5  Reset    F6  Shuffle    F7  Fight bots    F8  HUD"),Silver);
     }
+    if(trial.live && !lab.Holding && !lab.Area && p.aim<.3 && state.tick<12*TickRate)
+        ribbon(left,122,293,TEXT("TAB   /   Squad K/D"),Silver);
     if(G.Preferences.Stats)Stats();
 }
 }

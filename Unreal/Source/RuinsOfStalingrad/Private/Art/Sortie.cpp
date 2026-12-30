@@ -94,9 +94,26 @@ Mesh DiveBomber()
     return g;
 }
 // Slender fuselage, paired vertical fins and outboard engine nacelles.
-Mesh TwinEngine()
+Mesh TwinEngine(bool soviet)
 {
     Mesh g;
+    constexpr Color red=0xab3026;
+    const auto stripe=soviet?red:Yellow;
+    const auto badge=[&](Mesh& dest,Vec center,double size,bool wing){
+        if(!soviet){CrossMark(dest,center,size,wing);return;}
+        const auto corner=[&](int index){
+            const double a=index*(Pi/5.);
+            const double radius=size*(index%2?.209:.555);
+            const double x=radius*std::cos(a),y=radius*std::sin(a);
+            return center+(wing?Vec{x,y,0.}:Vec{y,0.,x});
+        };
+        for(int k=0;k<10;++k)
+        {
+            const auto a=corner(k),b=corner(k+1);
+            dest.Tri(center,a,b,red);
+            dest.Tri(center,b,a,red);
+        }
+    };
     for(int i=0;i<Drops;++i)
     {
         const double x=RackPosition(i);
@@ -112,7 +129,7 @@ Mesh TwinEngine()
     g.Tube({6.846,0.,-.124},{6.94,0.,-.125},.471,Dark,10);
     g.Beam({3.33,0.,1.02},{2.82,0.,1.988},.081,.098,Iron);
     g.Tube({2.82,0.,1.988},{-6.902,0.,.62},.014,Tar,4);
-    g.Tube({-4.428,0.,.195},{-4.02,0.,.179},.505,Yellow,12,.533);
+    g.Tube({-4.428,0.,.195},{-4.02,0.,.179},.505,stripe,12,.533);
     for(double s:{-1.,1.})
     {
         g.Beam({.789,.18*s,.397},{.412,5.14*s,.54},3.98,.439,Dark);
@@ -123,7 +140,7 @@ Mesh TwinEngine()
         const Vec a{.02,3.417*s,.081};
         g.Tube(a-North*2.16,a+North*1.247,.24,Olive,10,.724);
         g.Tube(a+North*1.246,a+North*2.572,.723,Dark,12,.647);
-        g.Tube(a+North*2.57,a+North*2.887,.647,Yellow,12,.63);
+        g.Tube(a+North*2.57,a+North*2.887,.647,stripe,12,.63);
         g.Tube(a+North*2.91,a+North*3.12,.592,Tar,12,.37);
         g.Tube(a+North*3.141,a+North*3.515,.314,Dark,10,.051);
         g.Beam({-6.78,.0,.52},{-7.094,s*3.478,.61},1.91,.149,Olive);
@@ -133,11 +150,11 @@ Mesh TwinEngine()
         for(double x:{3.561,4.412,5.177,5.692})
             g.Beam({x,.735*s,.481},{x-.133,.668*s,1.071},.071,.082,Dark);
         g.Tube({5.68,.571*s,.639},{7.47,.137*s,.021},.044,Dark,6);
-        CrossMark(g,{-2.679,.672*s,.12},.864,false);
+        badge(g,{-2.679,.672*s,.12},.864,false);
         for(double up:{-1.,1.})
         {
             Mesh mark;
-            CrossMark(mark,{},1.32,true);
+            badge(mark,{},1.32,true);
             for(auto& v:mark.vertices)v.z+=v.y*float(s*.074);
             g.Append(mark,{.111,s*7.33,.693+up*.15});
         }

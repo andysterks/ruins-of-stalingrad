@@ -8,7 +8,20 @@ using namespace Volga::Play;
 
 void FHouseSite::PlacementView(FGame& game)
 {
-    if(!Holding || !Trial.planting.ticks)
+    const int worker=Trial.sapper.slot;
+    if(worker>=0 && Trial.planting[worker].ticks>0)
+    {
+        const auto& job=Trial.planting[worker];
+        const auto& actor=game.Local->state.men[worker];
+        const double t=job.ticks*TickTime;
+        const Vec satchel=actor.pos+Direction(actor.yaw)*.36+Up*.66;
+        const Vec at=satchel+(job.mark.point-satchel)*Smooth(.07,1.14,t);
+        const auto face=Unreal(job.mark.normal).Rotation();
+        Kit.Set(0,FTransform(face,Unreal(at)));
+    }
+    else Kit.Hide(0);
+    Kit.Flush();
+    if(!Holding || !Trial.planting[game.Slot].ticks)
     {
         if(ShowingHands)
         {
@@ -26,8 +39,8 @@ void FHouseSite::PlacementView(FGame& game)
 
     // The bag comes from the player's kit, then stays registered to the
     // original hit, even if the player shifts their gaze during the hold.
-    const auto& mark=Trial.planting.mark;
-    const double t=Trial.planting.ticks*TickTime;
+    const auto& mark=Trial.planting[game.Slot].mark;
+    const double t=Trial.planting[game.Slot].ticks*TickTime;
     const double lift=Smooth(.12,1.12,t);
     const double lock=Smooth(.65,1.49,t);
     const auto eye=game.Owner.Eye*.01;

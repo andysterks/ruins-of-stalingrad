@@ -97,6 +97,7 @@ void FHouseSite::Film(FGame& game,double dt,FVector& eye,FRotator& look)
 // spot they supply only view angles, an order and normal movement input.
 void FHouseSite::Rehearse(FGame& game)
 {
+    if(Take>=18){TestField(game);return;}
     if(Take==14){Exercise(game);return;}
     // Record a real shortcut launch, preserving the selected mode and seed.
     if(Take==17)return;
@@ -116,7 +117,9 @@ void FHouseSite::Rehearse(FGame& game)
     auto& lead=game.Local->state.men[0];
     const double seconds=double(Frame)/Rate-(satchel?5.:0.);
     auto& input=game.Controls;
+    const auto pending=input.tap;
     input={};
+    input.tap=pending;
     if(bots)
     {
         input.forward=seconds<4.?1.:0.;
@@ -212,7 +215,7 @@ void FHouseSite::Exercise(FGame& game)
     }
     if(Frame==Rate*10)
     {
-        expect(open() && Trial.structures[West17].lost && Intact.IsValid() && !Pending,TEXT("Projectile crosses new opening"));
+        expect(open() && Trial.structures[West17].lost.any() && Intact.IsValid() && !Pending,TEXT("Projectile crosses new opening"));
         // Both endpoints must be on the floor. The old wall coordinates
         // are now halfway up the rubble slope, above the street datum.
         const Vec street{4.98,-7.83,0.},inside{4.98,-15.79,0.};
@@ -232,13 +235,13 @@ void FHouseSite::Exercise(FGame& game)
     }
     if(Frame==Rate*22)
     {
-        expect(Trial.structures[East16].lost && !Pending && Piles[East16],TEXT("Eastern damage and rubble"));
+        expect(Trial.structures[East16].lost.any() && !Pending && Piles[East16],TEXT("Eastern damage and rubble"));
         expect(open() && Piles[West17] && !Piles[West17]->bHiddenInGame,TEXT("Western rubble and breach persist"));
         Reset(game,14,false);
-        expect(!open() && !Ordered && !Trial.structures[West17].lost,TEXT("Same-seed restart restores wall"));
+        expect(!open() && !Ordered && !Trial.structures[West17].lost.any(),TEXT("Same-seed restart restores wall"));
         expect(order(),TEXT("Second sortie can start"));
         Reset(game,7,true);
-        expect(Trial.house.goal==East16 && !Trial.structures[East16].lost,TEXT("East objective on a fresh round"));
+        expect(Trial.house.goal==East16 && !Trial.structures[East16].lost.any(),TEXT("East objective on a fresh round"));
         expect(!open() && Trial.live && !Pending && !Ordered,TEXT("Mode change cancels in-flight work"));
         expect(game.Local->state.InHome(0) && !order(),TEXT("Cannot call support inside protected start"));
     }
@@ -258,27 +261,27 @@ void FHouseSite::Exercise(FGame& game)
     }
     if(Frame==Rate*26)
     {
-        expect(Trial.planting.ticks>0 && !Trial.chargeUsed && !Trial.busy,TEXT("Still planting at two seconds"));
+        expect(Trial.planting[game.Slot].ticks>0 && !Trial.chargeUsed[game.Slot] && !Trial.busy,TEXT("Still planting at two seconds"));
         key(EKeys::Six,false);
     }
     if(Frame==Rate*27)
     {
-        expect(!Trial.chargeUsed && !Trial.planting.ticks && !Trial.busy && !ShowingHands,TEXT("Release kept the charge"));
+        expect(!Trial.chargeUsed[game.Slot] && !Trial.planting[game.Slot].ticks && !Trial.busy && !ShowingHands,TEXT("Release kept the charge"));
         key(EKeys::Six,true);
     }
     if(Frame==Rate*28)key(EKeys::LeftMouseButton,true);
     if(Frame==Rate*29)key(EKeys::LeftMouseButton,false);
     if(Frame==Rate*31)
     {
-        expect(!Trial.chargeUsed && !Trial.busy && !open() && ShowingHands,TEXT("No early fuse at four seconds"));
+        expect(!Trial.chargeUsed[game.Slot] && !Trial.busy && !open() && ShowingHands,TEXT("No early fuse at four seconds"));
         expect(game.Local->state.men[0].ammo[Primary]==TestAmmo,TEXT("Cannot fire while fitting the charge"));
     }
     if(Frame==Rate*33)
     {
         key(EKeys::Six,false);
-        expect(Trial.chargeUsed && Trial.busy && Trial.elapsed<0 && !open() && !ShowingHands,TEXT("Separate fuse after placement"));
+        expect(Trial.chargeUsed[game.Slot] && Trial.busy && Trial.elapsed<0 && !open() && !ShowingHands,TEXT("Separate fuse after placement"));
         Reset(game,7,true);
-        expect(!Pending && !Trial.busy && !Trial.chargeUsed && !Holding && !ShowingHands,
+        expect(!Pending && !Trial.busy && !Trial.chargeUsed[game.Slot] && !Holding && !ShowingHands,
             TEXT("New round clears fuse and restores the satchel"));
     }
 }
@@ -290,7 +293,8 @@ void FHouseSite::Review(FGame& game)
         UE_LOG(LogTemp,Display,TEXT("HouseLab %d [%.2f %.2f %.2f] hp %d stance %d | wounded %d killed %d"),
             Frame/Rate,p.pos.x,p.pos.y,p.pos.z,p.hp,p.stance,Trial.injuries,Trial.buried);
     }
-    const int duration=Take==10?17:Take==11?18:Take==12?14:Take==14||Take==16?34:12;
+    const int duration=Duration();
+    if(Take>=18)FieldCamera(game);
     int wait=0;
 #if WITH_EDITOR
     if(FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")))
@@ -321,7 +325,7 @@ void FHouseSite::Review(FGame& game)
                 UE_LOG(LogTemp,Error,TEXT("HouseLab charges did not bring down an unsupported floor"));
             }
         }
-        if(Take==14)
+        if(Take==14 || Take>=18)
         {
             Checks+=FString::Printf(TEXT("failures=%d\n"),Faults);
             FFileHelper::SaveStringToFile(Checks,*(Folder/TEXT("house-report.txt")),

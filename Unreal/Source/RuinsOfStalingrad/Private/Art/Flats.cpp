@@ -147,7 +147,7 @@ void Weathering::Apartments()
             }
             w.Lamp(at(0.,17.841,dz+3.029),.237,124.f,4.419f);
         }
-        w.flats[s>0.].dressing[1]=w.Mark();
+        w.litter[s>0.][0]=w.flats[s>0.].dressing[1]=w.Mark();
         for(int i=0;i<5;++i)
         {
             Ash(at(i*7.4-14.8,11.3),2.871,.441,.059,0x514741);
@@ -163,8 +163,11 @@ void Weathering::Apartments()
                 m.Quad(p-e,p-e.Right()*.56,p+e+Up*.026,p+e.Right()*.62,Mix(0x593e27,0x9b6a37,r.Unit()));
             }
         }
+        w.litter[s>0.][1]=w.Mark();
     }
+    w.litter[2][0]=w.Mark();
     Ash({.37,2.467,0},3.88,.816,.071,0x48423c);
     Sheets({-2.,1.48,0},3.722,16);
+    w.litter[2][1]=w.Mark();
 }
 }

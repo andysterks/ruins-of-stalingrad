@@ -17,7 +17,7 @@ Mask Failure::At(int tick) const
 {
     Mask result=0;
     for(int i=0;i<Amount;++i)
-        if((changed&Bit(i)) && tick>=detaches[i])result|=Bit(i);
+        if(changed[i] && tick>=detaches[i])result.set(i);
     return result;
 }
 std::vector<StepChange> Failure::Timeline() const
@@ -25,7 +25,7 @@ std::vector<StepChange> Failure::Timeline() const
     // The first shower lands after half a second. A delayed secondary
     // collapse gets its own pile, with no cover under an intact facade.
     std::vector<StepChange> frames;
-    if(!changed)return frames;
+    if(changed.none() && cuts.empty())return frames;
     State walls=end;
     walls.lost&=~changed;
     auto ground=walls;
@@ -37,23 +37,25 @@ std::vector<StepChange> Failure::Timeline() const
         auto piles=ground.lost;
         walls.lost|=At(tick);
         if(tick==first || tick==final)ground=walls;
-        if(before!=walls.lost || piles!=ground.lost)
-            frames.push_back({tick,walls,ground});
+        const bool crater=std::any_of(cuts.begin(),cuts.end(),[tick](const Crater& c){return tick==c.tick;});
+        if(before!=walls.lost || piles!=ground.lost || crater)
+            frames.push_back({tick,walls,ground,crater});
     }
     return frames;
 }
 bool Failure::Crushes(Vec feet,int tick) const
 {
-    if(!OnFront(strike.side,feet))return false;
+    if(!OnBuilding(strike.side,feet) && !OnFront(strike.side,feet))return false;
     feet=Orient(strike.side,feet);
     const int n=Nearest(feet.x);
+    const auto row=RowAt(feet.y);
     const auto released=[&](Tier part,int delay)
     {
-        return New(n,part) && tick==detaches[Id(n,part)]+delay;
+        return New(n,part,row) && tick==detaches[Id(n,part,row)]+delay;
     };
     if(feet.y>-12.12)return released(Balcony,feet.z>2.4?4:28);
     if(feet.z>2.42)return released(Roof,24) || released(Deck,5);
-    return released(Deck,24) || (feet.y>-12.93 && released(Lower,5));
+    return released(Deck,24) || (std::abs(feet.y-Center(row))<.52 && released(Lower,5));
 }
 namespace
 {
@@ -71,17 +73,33 @@ Failure Resolve(State old,Target hit)
     Failure f;
     f.strike=hit;
     f.end=old;
-    if(hit.source!=Source::Pass && !OnFront(hit.side,hit.point))return f;
+    // A miss carves the actual pavement on that bomb's impact tick.
+    // A hit on a roof, a tram or a spawn pad does not dig through it.
+    if(hit.source!=Source::Charge)for(int i=0;i<hit.Count();++i)
+    {
+        const Vec p=hit.At(i);
+        const auto& map=Block(Tenements,true);
+        if(p.z>.49 || p.z< -2.6 || OnBuilding(hit.side,p) ||
+            std::abs(p.x)>map.east-.24 || std::abs(p.y)>map.depth-.24)continue;
+        if((p-map.Home(0)).FlatSq()<Square(5.78) || (p-map.Home(1)).FlatSq()<Square(5.78))continue;
+        f.cuts.push_back({p.Flat(),hit.source==Source::Pass?3.11:4.64,i*Interval});
+    }
+    if(hit.source!=Source::Pass && !OnBuilding(hit.side,hit.point))
+    {
+        ++f.end.count; // A valid blast can leave the entire structure intact.
+        return f;
+    }
     const Vec point=Orient(hit.side,hit.point);
+    auto row=RowAt(point.y);
     const int center=Nearest(point.x);
     const double offset=point.x/Width-center;
     const bool dive=hit.source==Source::Dive;
     auto lose=[&](int n,Tier l,int tick){
-        if(!InBlock(n)||old.Gone(n,l)||(l==Balcony&&!HasPorch(n)))return;
-        const int id=Id(n,l);
+        if(!InBlock(n)||old.Gone(n,l,row)||(l==Balcony&&(row!=Street||!HasPorch(n))))return;
+        const int id=Id(n,l,row);
         auto& time=f.detaches[id];
-        time=(f.changed&Bit(id))?std::min(tick,time):tick;
-        f.changed|=Bit(id);
+        time=f.changed[id]?std::min(tick,time):tick;
+        f.changed.set(id);
     };
     // Loss of a room releases whatever it supported. The porch can pull
     // free alone. A hole under a lintel need not cost an entire floor.
@@ -92,7 +110,8 @@ Failure Resolve(State old,Target hit)
         if(floor)lose(n,Deck,tick+6);
         if(street)lose(n,Lower,tick+10);
     };
-    const double support=Integrity(old.seed,center);
+    const auto integrity=[&](int n){return Integrity(old.seed^(0xc863e221u*uint32_t(row)),n);};
+    const double support=integrity(center);
     if(hit.source==Source::Pass)
     {
         // Small bombs can strip a roof or an upper room. No progressive
@@ -100,17 +119,18 @@ Failure Resolve(State old,Target hit)
         for(int i=0;i<hit.Count();++i)
         {
             const Vec site=hit.At(i);
-            if(!OnFront(hit.side,site))continue;
+            if(!OnBuilding(hit.side,site))continue;
+            row=RowAt(Orient(hit.side,site).y);
             const int n=Nearest(Orient(hit.side,site).x);
             const int tick=i*Interval;
             lose(n,Roof,tick);
             lose(n,Balcony,tick);
-            if(Integrity(old.seed,n)<.24 || old.Gone(n,Roof))lose(n,Room,tick);
+            if(integrity(n)<.24 || old.Gone(n,Roof,row))lose(n,Room,tick);
         }
     }
     else if(dive)
     {
-        const bool cracked=old.Gone(center,Roof)||old.Gone(center,Lower);
+        const bool cracked=old.Gone(center,Roof,row)||old.Gone(center,Lower,row);
         lose(center,Roof,0);
         room(center,2,cracked||support<.81,cracked||support<.48);
         for(int side:{-1,1})
@@ -122,8 +142,8 @@ Failure Resolve(State old,Target hit)
             {
                 const int n=center+side*k;
                 if(!InBlock(n))break;
-                const double strength=Integrity(old.seed,n);
-                const double strain=energy-.64*strength+(old.Gone(n,Lower)?.27:0.);
+                const double strength=integrity(n);
+                const double strain=energy-.64*strength+(old.Gone(n,Lower,row)?.27:0.);
                 if(strain<.015)break;
                 const bool hang=strain<.59 && strength>.29;
                 t+=hang?24+int(strength*39):3+int(strength*8);
@@ -136,52 +156,71 @@ Failure Resolve(State old,Target hit)
     }
     else
     {
-        if(point.z<2.65 && !old.Gone(center,Lower))
+        // Both faces of a shared floor plate belong to the same section.
+        // A placement on the floor below the corridor attacks the span
+        // overhead. The terrain underneath stays continuous.
+        if(point.z>=3.055 && point.z<=3.395)
+            room(center,0,true,false);
+        else if(point.z>=6.32)
+            lose(center,Roof,0);
+        else if(row==Hall && point.z<2.65)
+            room(center,9,true,true);
+        else if(point.z<2.65 && !old.Gone(center,Lower,row))
         {
             lose(center,Lower,0);
             if(support<.16)lose(center,Balcony,17);
-            if(support<.065 || old.Gone(center,Roof))room(center,58,true,false);
+            if(support<.065 || old.Gone(center,Roof,row))room(center,58,true,false);
         }
-        else if(point.y>-12.05 && HasPorch(center) && !old.Gone(center,Balcony))
+        else if(row==Street && point.y>-12.05 && HasPorch(center) && !old.Gone(center,Balcony,row))
             lose(center,Balcony,0);
-        else if(point.z>6.33 && !old.Gone(center,Roof))lose(center,Roof,0);
         else
         {
-            const bool deck=point.z<3.55 || old.Gone(center,Lower) || support<.35;
+            const bool deck=point.z<3.55 || old.Gone(center,Lower,row) || support<.35;
             room(center,0,deck,false);
+        }
+        // A column cut exactly down a partition must not leave a thin
+        // half-wall on the far side of the seam.
+        if(std::abs(offset)>.425 && point.y<Face-.38 && point.y>Back+.38)
+        {
+            const int neighbor=center+(offset<0.?-1:1);
+            if(point.z<2.65)lose(neighbor,Lower,2);
+            else if(point.z<6.32)room(neighbor,2,point.z<3.55,false);
+            else lose(neighbor,Roof,2);
         }
     }
     // Re-check supports against the damage from *all* orders. One intact
     // lintel may bridge a single opening. Adjacent openings lose at least
     // their weaker span, and a floor with no bearing on either side falls.
     // Evaluate from a snapshot so left-to-right iteration cannot bias it.
-    if(f.changed)
+    if(f.changed.any())for(auto scanRow:Rows)
     {
+        row=scanRow;
+        if(row==Hall)continue;
         State after=old;
         after.lost|=f.changed;
         const auto initial=f.detaches;
         for(int n=-RadiusInBays;n<=RadiusInBays;++n)
         {
-            if(!after.Gone(n,Lower)||after.Gone(n,Deck))continue;
+            if(!after.Gone(n,Lower,row)||after.Gone(n,Deck,row))continue;
             const auto bearing=[&](int k){
-                return InBlock(k)&&!after.Gone(k,Lower)&&!after.Gone(k,Deck);
+                return InBlock(k)&&!after.Gone(k,Lower,row)&&!after.Gone(k,Deck,row);
             };
             const bool left=bearing(n-1),right=bearing(n+1);
             if(left && right)continue;
             const int gap=left?n+1:n-1;
-            const double strength=Integrity(old.seed,n);
-            if(left!=right && strength>.54 && !after.Gone(n,Room) && !after.Gone(n,Roof) &&
-                (!InBlock(gap)||after.Gone(gap,Deck)||strength>Integrity(old.seed,gap)))continue;
+            const double strength=integrity(n);
+            if(left!=right && strength>.54 && !after.Gone(n,Room,row) && !after.Gone(n,Roof,row) &&
+                (!InBlock(gap)||after.Gone(gap,Deck,row)||strength>integrity(gap)))continue;
             // Wait until the support has actually gone. Dust and a crack
             // signal the second failure, even when it is beside the blast.
             int trigger=0;
             for(int k=n-1;k<=n+1;++k)if(InBlock(k))
-                for(auto tier:{Lower,Deck,Room,Roof})trigger=std::max(trigger,initial[Id(k,tier)]);
+                for(auto tier:{Lower,Deck,Room,Roof})trigger=std::max(trigger,initial[Id(k,tier,row)]);
             const int delay=42+int(36.*strength);
             room(n,trigger+delay,true,false);
         }
     }
-    if(f.changed || hit.source==Source::Pass)
+    if(f.changed.any() || hit.source==Source::Pass)
     {
         ++f.end.count;
         f.end.lost|=f.changed;
@@ -211,49 +250,63 @@ std::array<Vec,Drops> Pattern(State state,Vec mark)
     return path;
 }
 
+bool OpenSky(const Play::Arena& map,Vec eye)
+{
+    // Use solid overhead cover. Wires, drifting dust and little decorations
+    // must not disable the radio on an otherwise open street.
+    return map.floor.Room(eye,0.,.08).ceiling>17.;
+}
+
 bool Select(const Play::Arena& map,const Houses& homes,Source type,Vec eye,Vec aim,Target& mark)
 {
-    Play::Impact face{type==Source::Charge?ChargeReach:84.};
+    const bool charge=type==Source::Charge;
+    if(!charge && !OpenSky(map,eye))return false;
+    Play::Impact face{charge?ChargeReach:118.};
+    if(aim.Sq()<1.e-9)return false;
     aim=Unit(aim);
-    if(!map.scene.Ray(eye,aim,face))return false;
-    Vec p=eye+aim*face.range;
+    if(!map.scene.Ray(eye,aim,face) || face.range<.078)return false;
+    const Vec p=eye+aim*face.range;
+    if(p.z< -3. || p.z>36.)return false;
     const House h=SideOf(p);
-    if(!OnFront(h,p))return false;
-    const auto& house=homes[h];
     const auto local=Orient(h,p);
-    const Vec order{local.x,-13.52,6.62};
-    Target selected{type,p,face.normal,Orient(h,order),h};
+    const bool house=OnBuilding(h,p);
+    const auto row=RowAt(local.y);
+    const double outward=Outward(row);
+    // Aim at the side under the crosshair. A roof mark is inset just
+    // enough to strike the selected room, including at either gable.
+    const double x=Clamp(local.x,-18.24,18.24);
+    const Vec order=house?Vec{x,Center(row)-(row==Hall?0.:outward*1.08),6.62}:local;
+    Target selected{type,p,face.normal,charge?p:Orient(h,order),h};
     if(type==Source::Pass)
     {
         selected.normal=Up;
-        const auto path=Pattern(house,order);
+        const auto path=Pattern(homes[h],order);
         for(int i=0;i<Drops;++i)
         {
-            Vec start=Orient(h,path[i]);start.z=20.;
-            Play::Impact surface{21.};
-            if(!map.scene.Ray(start,-Up,surface))return false;
-            const Vec strike=start-Up*surface.range;
+            Vec start=Orient(h,path[i]);start.z=42.;
+            Play::Impact surface{48.};
+            const Vec strike=map.scene.Ray(start,-Up,surface)?start-Up*surface.range:start.Flat();
             if(i)selected.tail[i-1]=strike;
             else selected.point=strike;
         }
-        mark=selected;
-        return true;
     }
-    if(type==Source::Dive)
+    else if(type==Source::Dive)
     {
-        // Acquire the selected column from the street. Cast back down to the
-        // first surviving surface so a repeat strike can reach a lower storey.
-        const Vec direction=Orient(h,Unit({-.16,-.39,-1.}));
-        p=Orient(h,{local.x,-13.04,6.62});
-        const Vec release=p-direction*14.;
-        Play::Impact roof{20.8};
-        if(!map.scene.Ray(release,direction,roof))return false;
-        selected.point=release+direction*roof.range;
-        selected.normal=roof.normal;
+        // The aircraft follows the same approach as its bomb. Outside
+        // the houses, roof tops and vehicles can shield the marked point.
+        const Vec direction=house?Orient(h,Unit({-.16,-.39*outward,-1.})):
+            Unit((aim.FlatSq()<1.e-6?North:Unit(aim.Flat()))*.41-Up);
+        const Vec goal=house?Orient(h,{x,Center(row)-(row==Hall?0.:outward*.60),6.62}):p;
+        const auto release=goal-direction*14.;
+        Play::Impact roof{house?23.:14.15};
+        if(map.scene.Ray(release,direction,roof))
+        {
+            selected.point=release+direction*roof.range;
+            selected.normal=roof.normal;
+        }
+        selected.side=SideOf(selected.point);
+        selected.dive=direction;
     }
-    else if(std::abs(face.normal.z)>.55 || std::abs(face.normal.y)<.48 ||
-        local.y<-12.96 || local.y>-11.82 || local.z<.29)return false;
-    if(!OnFront(h,selected.point)||!Resolve(house,selected).changed)return false;
     mark=selected;
     return true;
 }

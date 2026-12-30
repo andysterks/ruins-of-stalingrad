@@ -67,6 +67,9 @@ struct Stats {int kills=0,deaths=0,delivered=0,assists=0;};
 struct Man
 {
     Vec pos,velocity;
+    // Pose target in the local demolition trial. Not sent on the Dispatch wire.
+    Vec fixture;
+    int fastening=0;
     Vec climbFrom,climbTo;
     // Optional terrain support for lying on a sloping surface in the local trial.
     struct SupportHeights {double hip=0.,head=0.,knee[2]{},ankle[2]{};} support;

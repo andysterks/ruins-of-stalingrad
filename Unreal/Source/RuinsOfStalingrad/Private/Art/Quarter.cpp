@@ -47,7 +47,9 @@ void Works::Precinct(Color paving,Color edge,bool river)
 {
     const auto& map=Block(district);
     const double half=map.depth,l=map.west,h=map.east;
+    pavement[0]=Mark();
     Mass({(l+h)*.5,0,-.22},{h-l,2.*half,.44},paving);
+    chips[0]=pavement[1]=Mark();
     // Aggregate patches, chipped paving and gutters. Most of this geometry
     // is well below a boot sole and has no pawn collision.
     for(int i=0;i<394;++i)
@@ -62,6 +64,7 @@ void Works::Precinct(Color paving,Color edge,bool river)
             for(int j=0;j<5;++j)
                 main.Stone(p+u*rng.Range(-.67,.68)+v*rng.Unit(),{.16,.112,rng.Range(.048,.117)},Mix(c,Brick,rng.Unit()),rng,5);
     }
+    chips[1]=Mark();
     for(double sign:{-1.,1.})
     {
         Wall({l,sign*half,0},{h,sign*half,0},.62,2.9,edge);

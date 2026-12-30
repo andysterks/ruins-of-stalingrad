@@ -20,7 +20,7 @@ Use **V** to talk through your Windows default microphone in an online room. **F
 
 ### Local experiment
 
-[Twin Houses](House17.md) is an offline destruction and area-control test on this branch. Each round chooses House 16 or 17. Both can collapse. Hold **6** on a street wall for five seconds to place a satchel, then use the separate five-second fuse to get clear. The normal shortcut and published downloads still open Dispatch.
+[Twin Houses](House17.md) is an offline destruction and area-control test on this branch. Each round chooses House 16 or 17. Both can collapse. Hold **6** on a nearby surface for five seconds, then use the separate five-second fuse to get clear. Under open sky, **5** calls a Stuka and **7** previews a four-bomb run. Street impacts leave craters you can enter. Press **Esc** in Twin Houses or hold **Tab** for the round’s K/D report. The normal shortcut and published downloads still open Dispatch.
 
 ## Dispatch
 
@@ -35,7 +35,7 @@ Pick up the satchel by walking over it and take it back to your desk. Your locat
 | Mouse wheel or middle click, 1 / 2 / 3 or G | Cycle, or select primary / pistol / grenade |
 | Grenade equipped | Hold left mouse and release to throw. Hold right mouse and release for a short toss. |
 | R / F | Reload / hold still and bandage |
-| X / M / Tab | Mark a location / tactical map / hold for score. Tab + C copies the invite. |
+| X / M / Tab | Mark a location / tactical map / hold for score and K/D, including in the pause menu. Tab + C copies the invite. |
 | V / F10 | Hold to talk to your squad / mute radio |
 | B as leader | Place a three-use relay or pack it up nearby |
 | 4 / 5 as leader | Select smoke or mortars and click on open ground |

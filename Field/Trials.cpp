@@ -122,6 +122,8 @@ int Capacity(const std::string& root);
 int MapSheets(const std::string& root);
 int Returns();
 int Collapse();
+int Assault();
+int Siege(const std::string& argument);
 int Openings();
 int main(int argc,char** argv)
 {
@@ -132,6 +134,8 @@ int main(int argc,char** argv)
     if(test=="sheets")return MapSheets(root);
     if(test=="returns")return Returns();
     if(test=="collapse")return Collapse();
+    if(test=="assault")return Assault();
+    if(test=="siege")return Siege(root);
     if(test=="openings")return Openings();
     if(test=="rules")return Rules();
     if(test=="contacts")return Contacts();

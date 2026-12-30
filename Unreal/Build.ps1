@@ -63,15 +63,25 @@ function Test-RuinsPackage([string]$Game) {
 }
 function Test-HousePackage([string]$Game) {
     $Verify = Join-Path $Output 'PackagedTest'
-    $Start = [datetime]::UtcNow
-    $Options = '-HouseLab -HouseFilm=14 -HouseSkip=15 -RenderOffscreen -d3d11 -unattended -nosound -windowed -ResX=960 -ResY=540 -ForceRes -NoVSync -UseFixedTimeStep -FPS=30 -UserDir="' + $Verify + '"'
-    $Process = Start-Process -FilePath $Game -WorkingDirectory (Split-Path -Parent $Game) -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru
-    $Log = Get-ChildItem -LiteralPath $Verify -Filter house-report.txt -File -Recurse | Where-Object LastWriteTimeUtc -ge $Start | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-    if (!$Log) {throw "Missing Twin Houses report, exit code $($Process.ExitCode)"}
-    $Report = Get-Content -LiteralPath $Log.FullName -Raw
-    Write-Output $Report
-    if ($Process.ExitCode -ne 0 -or $Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 26) {
-        throw 'Twin Houses playtest failed.'
+    # Validate the replacement on the cooked map, including collision swaps.
+    # The offscreen recorder supports up to 120 FPS. Keep two views per
+    # second while exercising the same controls at different frame rates.
+    $Rate=[Math]::Min(120,$TestFPS)
+    $Skip=[int]($Rate/2)
+    $Plan=[ordered]@{ '14'=26; '18'=6; '19'=3; '20'=6; '21'=6; '22'=4; '23'=5; '24'=2 }
+    foreach ($Take in $Plan.Keys) {
+        $Start = [datetime]::UtcNow
+        $Options = "-HouseLab -HouseFilm=$Take -HouseSkip=$Skip -RenderOffscreen -d3d11 -unattended -nosound -windowed -ResX=960 -ResY=540 -ForceRes -NoVSync -UseFixedTimeStep -FPS=$Rate -UserDir=`"$Verify`""
+        $Process = Start-Process -FilePath $Game -WorkingDirectory (Split-Path -Parent $Game) -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru
+        $Log = Get-ChildItem -LiteralPath $Verify -Filter house-report.txt -File -Recurse |
+            Where-Object { $_.Directory.Name -eq "Take$Take" -and $_.LastWriteTimeUtc -ge $Start } | Select-Object -First 1
+        if (!$Log) {throw "Missing Twin Houses report for take $Take, exit code $($Process.ExitCode)"}
+        $Report = Get-Content -LiteralPath $Log.FullName -Raw
+        Write-Output "Twin Houses take $Take at $Rate FPS"
+        Write-Output $Report
+        if ($Process.ExitCode -ne 0 -or $Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt $Plan[$Take]) {
+            throw "Twin Houses playtest $Take failed."
+        }
     }
 }
 if ($Task -eq 'Verify') {

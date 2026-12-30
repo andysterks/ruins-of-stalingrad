@@ -8,6 +8,11 @@ void Works::BuildHouses()
 {
     Precinct(0x71675f,0x765244);
     const double level=3.32;
+    const auto loose=[&](auto create){
+        const auto first=Mark();
+        create();
+        Loose(first);
+    };
     for(double s:{-1.,1.})
     {
         flats[s>0.].shell[0]=Mark();
@@ -32,10 +37,13 @@ void Works::BuildHouses()
         Mass(at(0.,17.84,level-.109),{37.68,10.921,.218},0x736453);
         for(double edge:{-1.,1.})
         {
+            auto& outside=flats[s>0.].stairs[edge>0.];
+            outside[0]=Mark();
             Stair(at(edge*16.62,29.32),out,level,6.,2.38,trim);
             Mass(at(edge*16.62,22.943,level-.109),{2.59,.766,.218},0x726459);
-            Crate(at(edge*14.21,27.76),1.56,1.258,1.47,.21);
-            Rubble(at(edge*18.56,24.88),2.,.7,26);
+            loose([&](){ Crate(at(edge*14.21,27.76),1.56,1.258,1.47,.21); });
+            loose([&](){ Rubble(at(edge*18.56,24.88),2.,.7,26); });
+            outside[1]=Mark();
             Wall(at(edge*18.7,12.49),at(edge*18.7,15.67),.43,6.91,plaster);
             Wall(at(edge*18.7,19.19),at(edge*18.7,23.12),.43,7.53,plaster);
             Broken(at(edge*18.7,15.6,level),at(edge*18.7,19.16,level),.42,.63,1.41,plaster);
@@ -154,18 +162,20 @@ void Works::BuildHouses()
         flats[s>0.].shell[1]=Mark();
         for(double k:{-1.,1.})
         {
-            Rubble(at(k*8.38,11.49),2.32,1.25,53);
-            Tree(at(k*13.41,7.48),1.316);
-            Wall(at(k*18.78,6.46),at(k*22.38,6.46),.47,.892,0x806152);
-            Tree(at(k*24.3,18.78),1.65);
-            Rubble(at(k*20.56,17.06),2.97,.94,39);
-            Broken(at(k*23.,15.62),at(k*28.,15.62),.59,.764,2.471,Brick);
-            Barricade(at(k*9.37,31.12),-.37*k,4.18);
-            Crate(at(k*3.34,27.6),1.911,2.321,1.43,.17*k);
-            Tree(at(k*27.7,31.78),rng.Range(.97,1.44));
+            loose([&](){ Rubble(at(k*8.38,11.49),2.32,1.25,53); });
+            loose([&](){ Tree(at(k*13.41,7.48),1.316); });
+            loose([&](){ Wall(at(k*18.78,6.46),at(k*22.38,6.46),.47,.892,0x806152); });
+            loose([&](){ Tree(at(k*24.3,18.78),1.65); });
+            loose([&](){ Rubble(at(k*20.56,17.06),2.97,.94,39); });
+            loose([&](){ Broken(at(k*23.,15.62),at(k*28.,15.62),.59,.764,2.471,Brick); });
+            loose([&](){ Barricade(at(k*9.37,31.12),-.37*k,4.18); });
+            loose([&](){ Crate(at(k*3.34,27.6),1.911,2.321,1.43,.17*k); });
+            loose([&](){ Tree(at(k*27.7,31.78),rng.Range(.97,1.44)); });
         }
     }
+    rails[0]=Mark();
     Track({-31.76,3.42,0},{31.76,3.42,0});
+    rails[1]=Mark();
     Carriage({5.66,3.42,0},.026,true);
     for(double x:{-28.,-11.,10.7,28.})
     {
@@ -194,12 +204,16 @@ void Works::BuildHouses()
         }
     }
     laundry[1]=Mark();
-    Broken({-4.,-4.5,0},{-.6,-4.4,0},.62,1.43,.48,Brick);
-    Rubble({-3.97,-4.7,0},2.1,.86,41);
-    Barricade({16.,-1.5,0},-.23,4.83);
-    Barricade({-17.4,1.64,0},.13,3.41);
-    Crate({-8.2,3.59,0},2.46,2.081,1.43,.09);
-    Drum({-9.18,2.27,0},Teal);
+    {
+        const auto first=Mark();
+        Broken({-4.,-4.5,0},{-.6,-4.4,0},.62,1.43,.48,Brick);
+        Rubble({-3.97,-4.7,0},2.1,.86,41);
+        Loose(first);
+    }
+    loose([&](){ Barricade({16.,-1.5,0},-.23,4.83); });
+    loose([&](){ Barricade({-17.4,1.64,0},.13,3.41); });
+    loose([&](){ Crate({-8.2,3.59,0},2.46,2.081,1.43,.09); });
+    loose([&](){ Drum({-9.18,2.27,0},Teal); });
     for(double s:{-1.,1.})
     {
         const Vec stand={s*25.65,-s*2.27,0};
@@ -214,23 +228,27 @@ void Works::BuildHouses()
         // between the wall and the facade. Do not change Dispatch's routes.
         for(double end:{-1.,1.})for(bool red:{false,true})
         {
-            const Vec base{end*(red?12.7:15.9),red?-7.:8.9,0.};
-            const Color tone=red?0x7a4332:0x99704e;
-            Mass(base+Up*.998,{.688,2.15,1.996},tone);
-            Random chips{uint32_t((red?3469:7937)+(end>0.?23:71))};
-            for(double side:{-1.,1.})for(int j=0;j<12;++j)
             {
-                const double z=.088+j*.161;
-                const auto col=Mix(tone,Brick,chips.Unit()*.69);
-                main.Box(base+Vec{side*.344,chips.Range(-.831,.831),z},
-                    {.024,.38,.135},Tint(col,chips.Range(.72,1.12)));
-                if(j%3!=0)main.Box(base+Vec{side*.154,side*1.069,z},
-                    {.311,chips.Range(.085,.244),.149},Tint(col,.85));
+                const auto first=Mark();
+                const Vec base{end*(red?12.7:15.9),red?-7.:8.9,0.};
+                const Color tone=red?0x7a4332:0x99704e;
+                Mass(base+Up*.998,{.688,2.15,1.996},tone);
+                Random spalls{uint32_t((red?3469:7937)+(end>0.?23:71))};
+                for(double side:{-1.,1.})for(int j=0;j<12;++j)
+                {
+                    const double z=.088+j*.161;
+                    const auto col=Mix(tone,Brick,spalls.Unit()*.69);
+                    main.Box(base+Vec{side*.344,spalls.Range(-.831,.831),z},
+                        {.024,.38,.135},Tint(col,spalls.Range(.72,1.12)));
+                    if(j%3!=0)main.Box(base+Vec{side*.154,side*1.069,z},
+                        {.311,spalls.Range(.085,.244),.149},Tint(col,.85));
+                }
+                for(int j=0;j<6;++j)if(j!=2 && j!=4)
+                    main.Block(base+Vec{.03*end,-.89+.353*j,2.04},
+                        {.63,.335,spalls.Range(.118,.212)},.027,0x6f655a);
+                Rubble(base+East*1.07,.894,.45,18);
+                Loose(first);
             }
-            for(int j=0;j<6;++j)if(j!=2 && j!=4)
-                main.Block(base+Vec{.03*end,-.89+.353*j,2.04},
-                    {.63,.335,chips.Range(.118,.212)},.027,0x6f655a);
-            Rubble(base+East*1.07,.894,.45,18);
         }
     }
 }

@@ -127,6 +127,14 @@ Skeleton Pose(const Man& p,int slot)
         }
         wrist=MixPose(wrist,m.spine+f*.271+up*.178+m.right*(sign*.179),clamber);
         wrist=MixPose(wrist,m.pelvis+up*.24+front*.245+m.right*(sign*.027),Smooth(.0,.23,p.aid));
+        if(p.fastening)
+        {
+            const double sec=p.fastening*TickTime;
+            const double tug=std::sin(sec*6.49+sign)*.041;
+            const Vec knot=p.fixture+r*(sign*(.103+tug))+Up*(j?.068+tug:-.072);
+            const Vec pack=m.pelvis+r*(sign*.084)+front*.21;
+            wrist=MixPose(pack,knot,Smooth(.06,1.07,sec));
+        }
         const auto shaft=wrist-m.shoulder[j];
         m.hand[j]=m.shoulder[j]+Unit(shaft)*std::min(.566,shaft.Length());
         m.elbow[j]=Bend(m.shoulder[j],m.hand[j],-Up*.947-f*.42+r*(sign*(.478+.367*flat)),.305,.264);

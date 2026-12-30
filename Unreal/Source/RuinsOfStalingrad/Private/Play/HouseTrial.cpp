@@ -59,7 +59,7 @@ void HouseTrial::Deploy(Match& match,int i) const
         p.pitch=i==0?.143:0.;
         p.protection=0.;
         const House h=SideOf(p.pos);
-        if(i && structures[h].lost && OnFront(h,p.pos))
+        if(i && structures[h].lost.any() && OnBuilding(h,p.pos))
             p.pos=Orient(h,{-14.+4.24*i,-17.71,0.});
     }
     Vec place=p.pos;
@@ -70,30 +70,10 @@ void HouseTrial::Deploy(Match& match,int i) const
         if(id>=0)p.pos=match.field.walk.nodes[id].p;
     }
 }
-Input HouseTrial::Order(Match& match,int i) const
-{
-    auto& brain=match.crew[i];
-    const auto& me=match.state.men[i];
-    const double side=Team(i)?1.:-1.;
-    const double flank=Class(i)==Leader?-1.:Class(i)==Rifle?1.:.0;
-    const double toward=house.goal==West17?-1.:1.;
-    Vec post{side*flank*8.3,toward*17.81,0.};
-    // Both riflemen take their own end doorway before moving to the
-    // firing post. A single long path used to send one past his door.
-    if(Class(i)==Rifle && toward*me.pos.y<13.36 && side*me.pos.x>9.33)
-        post={side*12.48,toward*14.37,0.};
-    if(house.owner==Team(i) && Class(i)==Gunner)post={side*11.35,toward*17.53,Height};
-    if(busy && elapsed>-81 && elapsed<44 &&
-        (me.pos-target.order).FlatSq()<Square(7.3))
-        post={side*6.14,toward*20.68,0.};
-    auto input=brain.Decide(i,match.state,match.field,&post);
-    input.tap&=~uint16_t(BringBarrage);
-    return input;
-}
 void HouseTrial::Support(Man& p,const Paving& floor) const
 {
     p.support={};
-    if(!p.grounded || p.Climbing() || p.height>=LowHeight || std::abs(p.pos.y)>17.58 || std::abs(p.pos.y)<6.8)return;
+    if(!p.grounded || p.Climbing() || p.height>=LowHeight)return;
     const auto forward=Direction(p.yaw),right=forward.Right();
     const double prone=1.-Smooth(FlatHeight,LowHeight,p.height);
     const auto under=[&](double ahead,double side){
@@ -118,7 +98,7 @@ void HouseTrial::Replan(Match& match) const
         auto& brain=match.crew[i];
         brain.way={};brain.node=0;brain.think=brain.decision=0.;
         auto& p=match.state.men[i];
-        if(!p.Alive() || std::abs(p.pos.y)<6.2 || std::abs(p.pos.y)>17.43)continue;
+        if(!p.Alive())continue;
         auto& floor=match.field.floor;
         if(p.Climbing()&&!floor.Room(p.climbTo,StairRise).fits(p.climbTo.z,p.height))
             p.climbLength=p.climb=0.;
@@ -136,55 +116,63 @@ void HouseTrial::Replan(Match& match) const
 }
 Placement HouseTrial::Plant(const Match& match,int slot,Vec aim)
 {
+    if(slot<0 || slot>=Players || !Carries(slot))return Placement::Invalid;
+    auto& hold=planting[slot];
     // Called at the fixed match rate while the player holds the key.
     // Nothing is spent or scheduled until the final tick succeeds.
     const auto stop=[&](){
-        const bool started=planting.ticks>0;
-        Cancel();
+        const bool started=hold.ticks>0;
+        Cancel(slot);
         return started?Placement::Interrupted:Placement::Invalid;
     };
-    if(slot<0||slot>=Players||busy||!match.state.Live()||
-        (live && (chargeUsed || match.state.InHome(slot))))return stop();
+    if(busy||!match.state.Live()||
+        (live && (chargeUsed[slot] || match.state.InHome(slot))))return stop();
     const auto& p=match.state.men[slot];
     if(!p.Alive()||!p.grounded||p.throwing||p.Climbing()||p.load>0.||p.aid>0.)return stop();
     Target wall;
     if(!Select(match.field,structures,Source::Charge,p.Eye(),aim,wall))return stop();
-    if(!planting.ticks)planting={wall,p.pos,0,slot,p.spawn,p.hp};
-    if(planting.slot!=slot || planting.life!=p.spawn || planting.health>p.hp ||
-        (planting.mark.point-p.Eye()).Sq()>Square(ChargeReach) ||
-        (planting.position-p.pos).Sq()>Square(.38) || (planting.mark.point-wall.point).Sq()>Square(.72) ||
-        planting.mark.side!=wall.side)return stop();
-    return ++planting.ticks>=Planting::Duration?Placement::Ready:Placement::Working;
+    if(!hold.ticks)hold={wall,p.pos,0,slot,p.spawn,p.hp};
+    if(hold.slot!=slot || hold.life!=p.spawn || hold.health>p.hp ||
+        (hold.mark.point-p.Eye()).Sq()>Square(ChargeReach) ||
+        (hold.position-p.pos).Sq()>Square(.38) || (hold.mark.point-wall.point).Sq()>Square(.72) ||
+        (hold.mark.side!=wall.side && OnBuilding(hold.mark.side,hold.mark.point)))return stop();
+    return ++hold.ticks>=Planting::Duration?Placement::Ready:Placement::Working;
 }
 bool HouseTrial::Arm(Target aim,int from)
 {
     const bool bomb=aim.source!=Source::Charge;
     if(busy || from<0 || from>=Players || (bomb&&Class(from)!=Leader))return false;
-    if(live && (bomb?sortieUsed:chargeUsed))return false;
-    if(!bomb && (planting.ticks<Planting::Duration || planting.slot!=from ||
-        (planting.mark.point-aim.point).Sq()>.000001 || planting.mark.side!=aim.side))return false;
+    const int team=Team(from);
+    if(!bomb && !Carries(from))return false;
+    if(live && (bomb?sortieUsed[team]:chargeUsed[from]))return false;
+    const auto& hold=planting[from];
+    if(!bomb && (hold.ticks<Planting::Duration || hold.slot!=from ||
+        (hold.mark.point-aim.point).Sq()>.000001 || hold.mark.side!=aim.side))return false;
     const auto& structure=structures[aim.side];
     failure=Resolve(structure,aim);
-    if(!failure.changed && aim.source!=Source::Pass)return false;
     busy=true;
     author=from;
     injuries=buried=0;
     wounded=0;
     target=aim;
-    Cancel();
-    if(bomb)sortieUsed=true;else chargeUsed=true;
+    ++orders;
+    planting={};
+    sapper={};
+    if(bomb)sortieUsed[team]=true;else chargeUsed[from]=true;
     elapsed=bomb?-Lead:-Fuse;
     bricks.clear();
     Random dice{(structure.seed*0xbebba371u+failure.end.count*0x09ee78c1u)|1u};
     for(int i=0;i<Amount;++i)
     {
-        if(!(failure.changed&Bit(i)))continue;
+        if(!failure.changed[i])continue;
+        const auto row=RowOf(i);
+        const double face=Center(row),out=Outward(row);
         const double h=Level(i)==Roof?7.86:Level(i)==Room?4.98:Level(i)==Lower?1.65:3.13;
         for(int k=0;k<9;++k)
         {
             const bool outside=k<6;
-            const Vec spot{Bay(i)*Width+dice.Range(-1.87,1.87),outside?-11.858:-13.53,h+dice.Range(-.48,.792)};
-            const Vec velocity{dice.Range(-2.66,2.66),outside?dice.Range(.86,4.38):dice.Range(-1.76,.06),dice.Range(-2.,1.64)};
+            const Vec spot{Bay(i)*Width+dice.Range(-1.87,1.87),face+out*(outside?.582:-1.09),h+dice.Range(-.48,.792)};
+            const Vec velocity{dice.Range(-2.66,2.66),out*(outside?dice.Range(.86,4.38):dice.Range(-1.76,.06)),dice.Range(-2.,1.64)};
             bricks.push_back({Orient(aim.side,spot),Orient(aim.side,velocity),dice.Range(.081,.217),failure.detaches[i]+int(dice.Unit()*11.)});
         }
     }
@@ -215,6 +203,10 @@ void HouseTrial::Harm(Match& match,int i,int power,Vec where,Vec push)
 }
 void HouseTrial::Blast(Match& match,Vec p,double reach)
 {
+    const int enemy=1-Team(author);
+    const auto& wire=match.state.teams[enemy].wire;
+    if(wire.Exists() && (wire.pos-p).Sq()<Square(reach) && match.field.scene.Clear(p,wire.pos+Up*.38,.16))
+        match.HarmRelay(enemy,author,160,wire.pos);
     for(int i=0;i<Players;++i)
     {
         const auto& man=match.state.men[i];
@@ -263,10 +255,24 @@ void HouseTrial::Step(Match& match)
     auto& state=match.state;
     if(busy)
     {
+        if(live)Withdraw(match);
         ++elapsed;
+        for(const auto& cut:failure.cuts)if(cut.tick==elapsed)craters.push_back(cut);
         if(elapsed==0)
         {
             structures[target.side].count=failure.end.count;
+            if(live && OnBuilding(house.goal,target.point))
+            {
+                const auto p=Orient(house.goal,target.point);
+                const auto row=RowAt(p.y);
+                const int n=Nearest(p.x);
+                if(row!=Hall && failure.New(n,Lower,row))
+                {
+                    breach=Orient(house.goal,{Width*n,Center(row)-1.96*Outward(row),0.});
+                    breachedBy=Team(author);
+                    breachUntil=state.tick+18*TickRate;
+                }
+            }
             const double r=target.source==Source::Dive?5.4:target.source==Source::Charge?3.57:3.23;
             Blast(match,target.point+target.normal*.24,r);
         }
@@ -289,6 +295,13 @@ void HouseTrial::Step(Match& match)
     for(auto& p:state.men) if(p.Alive())Support(p,match.field.floor);
     if(!live){state.clock=RoundTime;return;}
     house.Sample(state);
+    if(state.clock>0.)Assault(match);
+    for(int j=0;j<Players;++j)
+    {
+        auto& man=state.men[j];
+        man.fastening=planting[j].ticks;
+        man.fixture=planting[j].mark.point;
+    }
     // The final simulation tick counts. A neutral building enters sudden death.
     if(state.clock<1.e-7)
     {

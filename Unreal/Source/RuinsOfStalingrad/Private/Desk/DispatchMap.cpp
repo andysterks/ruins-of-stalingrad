@@ -155,6 +155,48 @@ void FPrint::Map()
     Type(TEXT("Return it to your team's desk."),a,t+640,20,Ivory,Regular,0,348);
     Type(TEXT("[M]    CLOSE MAP"),a,t+707,19,Brass,Label);
 }
+void FPrint::Squads(float l,float t,float w,bool deliveries)
+{
+    const auto& game=G.Picture->display;
+    const int team=Team(G.Slot);
+    const TCHAR* headers[]={TEXT("DELIVERIES"),TEXT("KILLS"),TEXT("DEATHS"),TEXT("ASSISTS"),TEXT("K/D")};
+    const float dx[]={615.f,deliveries?745.f:642.f,deliveries?853.f:781.f,deliveries?966.f:916.f,1081.f};
+    for(int k=0;k<2;++k)
+    {
+        const int side=k^team;
+        const uint32 tint=k?Foe:Ally;
+        const float y=t+k*208;
+        Rect(l+42,y,w-84,37,Wash);
+        Rect(l+42,y,4,37,tint);
+        Type(Word(Sides[side]),l+60,y+9,18,tint,Caps,0,273);
+        Type(TEXT("KIT"),l+364,y+10,17,Silver,Mono);
+        for(int j=deliveries?0:1;j<5;++j)Type(headers[j],l+dx[j],y+10,17,j==4?Brass:Silver,Mono,.5f);
+        for(int j=0;j<3;++j)
+        {
+            const int i=j*2+side;
+            const auto& s=game.stats[i];
+            const int values[]={s.delivered,s.kills,s.deaths,s.assists};
+            const bool mine=G.Slot==i;
+            const auto ink=mine?Brass:Ivory;
+            const float row=y+42+j*47;
+            if(mine)
+            {
+                Rect(l+42,row,w-84,44,Brass,.08f);
+                Rect(l+42,row,4,44,Brass);
+            }
+            Emblem(l+71,row+22,j,tint);
+            Type(G.DisplayName(i).ToUpper(),l+111,row+11,21,ink,Bold,0,141);
+            Type(mine?TEXT("YOU"):G.Human(i)?TEXT("PLAYER"):TEXT("BOT"),l+268,row+13,17,mine?ink:Fade,Label,0,81);
+            Type(Word(Roles[j]),l+364,row+12,18,Silver,Mono,0,deliveries?175:205);
+            for(int n=deliveries?0:1;n<4;++n)
+                Type(FString::FromInt(values[n]),l+dx[n],row+10,22,values[n]&&n==0?Brass:ink,Mono,.5f);
+            const auto ratio=s.deaths?FString::Printf(TEXT("%.2f"),double(s.kills)/s.deaths):FString(TEXT("--"));
+            Type(ratio,l+dx[4],row+10,22,s.deaths?ink:Fade,Mono,.5f,95);
+            Rect(l+42,row+45,w-84,1,Bar,.58f);
+        }
+    }
+}
+
 void FPrint::Roster(bool end)
 {
     const auto& game=G.Picture->display;
@@ -172,33 +214,7 @@ void FPrint::Roster(bool end)
     Type(FString::Printf(TEXT("%d"),us.score),l+w-159,t+54,58,Ally,Bold,.5);
     Type(TEXT("/"),l+w-111,t+66,39,Border,Bold,.5);
     Type(FString::Printf(TEXT("%d"),them.score),l+w-63,t+54,58,Foe,Bold,.5);
-    for(int k=0;k<2;++k)
-    {
-        const int side=k^team;
-        const uint32 tint=k?Foe:Ally;
-        const float y=t+157+k*208;
-        Rect(l+42,y,w-84,37,Wash);
-        Rect(l+42,y,4,37,tint);
-        Type(Word(Sides[side]),l+60,y+9,18,tint,Caps);
-        const TCHAR* headers[]={TEXT("DELIVERIES"),TEXT("KILLS"),TEXT("ASSISTS"),TEXT("DEATHS")};
-        const float dx[]={732,861,980,1084};
-        for(int j=0;j<4;++j)Type(headers[j],l+dx[j],y+10,17,Silver,Mono,.5);
-        for(int j=0;j<3;++j)
-        {
-            const int i=j*2+side;
-            const auto& s=game.stats[i];
-            const int numbers[]={s.delivered,s.kills,s.assists,s.deaths};
-            const auto ink=G.Slot==i?Brass:Ivory;
-            const float row=y+42+j*47;
-            if(G.Slot==i)Rect(l+42,row,w-84,44,Brass,.067f);
-            Emblem(l+71,row+22,j,tint);
-            Type(G.DisplayName(i).ToUpper(),l+113,row+11,21,ink,Bold);
-            Type(G.Slot==i?TEXT("YOU"):G.Human(i)?TEXT("PLAYER"):TEXT("BOT"),l+274,row+13,17,ink==Brass?ink:Soft,Label);
-            Type(Word(Roles[j]),l+410,row+12,18,Silver,Mono);
-            for(int n=0;n<4;++n)Type(FString::FromInt(numbers[n]),l+dx[n],row+10,22,numbers[n]&&n==0?Brass:ink,Mono,.5);
-            Rect(l+42,row+45,w-84,1,Bar,.58f);
-        }
-    }
+    Squads(l,t+157,w,true);
     if(end)
     {
         Button(l+41,t+609,221,59,G.Online?TEXT("Leave room"):TEXT("Main menu"),EAction::Return);
@@ -206,7 +222,7 @@ void FPrint::Roster(bool end)
     }
     else
     {
-        Type(TEXT("[TAB]    BACK"),l+42,t+626,19,Brass,Label);
+        Type(TEXT("[TAB]    BACK       --  NO DEATHS"),l+42,t+626,19,Brass,Label);
         Type(G.Online?TEXT("[C]   COPY ROOM CODE"):TEXT("OFFLINE     /     AGAINST BOTS"),l+w-42,t+626,18,Silver,Label,1);
     }
 }

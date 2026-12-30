@@ -107,16 +107,16 @@ void BrokenEdge(Fabric& f,Random& rng,int bay,double level)
 }
 }
 
-Fabric Debris(House house,State damage)
+static Fabric WingDebris(State damage,Row row)
 {
     Fabric result;
     for(int n=-4;n<=4;++n)
     {
         Random rng{(damage.seed*0x98d52c6bu+uint32_t(n+5)*0x7191cdebu)|1u};
         const double x=Width*n;
-        const bool base=damage.Gone(n,Lower),slab=damage.Gone(n,Deck);
-        const bool upper=damage.Gone(n,Room),roof=damage.Gone(n,Roof);
-        const bool porch=damage.Gone(n,Balcony);
+        const bool base=damage.Gone(n,Lower,row),slab=damage.Gone(n,Deck,row);
+        const bool upper=damage.Gone(n,Room,row),roof=damage.Gone(n,Roof,row);
+        const bool porch=damage.Gone(n,Balcony,row);
         if(!base && !roof && !porch)continue;
         if(base||slab||porch||upper)
         {
@@ -150,17 +150,17 @@ Fabric Debris(House house,State damage)
         for(int s:{-1,1})
         {
             const auto edge=Vec{x+Width*.5*s,Face,0.};
-            if(base && !damage.Gone(n+s,Lower))Tear(result,rng,edge,-s,slab?2.92:2.605,slab?.85:.93);
-            if(upper && !damage.Gone(n+s,Room))Tear(result,rng,edge+Up*3.072,-s,3.281,1.3);
-            if(roof && !damage.Gone(n+s,Roof))
+            if(base && !damage.Gone(n+s,Lower,row))Tear(result,rng,edge,-s,slab?2.92:2.605,slab?.85:.93);
+            if(upper && !damage.Gone(n+s,Room,row))Tear(result,rng,edge+Up*3.072,-s,3.281,1.3);
+            if(roof && !damage.Gone(n+s,Roof,row))
             {
-                const double top=n+s==3||n+s==4||n+s==-2?6.931:10.0;
+                const double top=row==Rear?7.45:n+s==3||n+s==4||n+s==-2?6.931:10.0;
                 Tear(result,rng,edge+Up*6.333,-s,top-6.333,1.77);
             }
             for(int h=1;h<=2;++h)
             {
                 const Tier level=h==1?Deck:Roof;
-                if(!damage.Gone(n,level)||damage.Gone(n+s,level))continue;
+                if(!damage.Gone(n,level,row)||damage.Gone(n+s,level,row))continue;
                 const auto a=edge+Up*(Height*h-.137);
                 result.main.Beam(a,a-East*(Face-Spine),.199,.268,0x55433a);
                 for(int j=0;j<9;++j)
@@ -169,6 +169,48 @@ Fabric Debris(House house,State damage)
                     const auto q=p-North*(s*rng.Range(.148,.91))-Up*rng.Range(.04,.527);
                     result.main.Beam(p,q,.164,.112,j%2?Iron:Wood);
                 }
+            }
+        }
+    }
+    // The courtyard's outer wall is reversed. Mirror normals and winding
+    // together so it receives light and blocks shots from either side.
+    if(row==Rear)for(auto* sheet:{&result.main,&result.solid})
+    {
+        for(auto& v:sheet->vertices)
+        {
+            v.y=float(Back+Face-v.y);
+            v.ny=-v.ny;
+        }
+        for(size_t i=0;i<sheet->indices.size();i+=3)std::swap(sheet->indices[i+1],sheet->indices[i+2]);
+    }
+    return result;
+}
+
+Fabric Debris(House house,State damage)
+{
+    auto result=WingDebris(damage,Street);
+    const auto rear=WingDebris(damage,Rear);
+    result.main.Append(rear.main,{});
+    result.solid.Append(rear.solid,{});
+    for(int n=-4;n<=4;++n)
+    {
+        const bool deck=damage.Gone(n,Deck,Hall);
+        const bool top=damage.Gone(n,Roof,Hall);
+        if(!top && !deck && !damage.Gone(n,Lower,Hall))continue;
+        Random rng{(damage.seed+uint32_t(n+8)*0xd491323bu)|1u};
+        // Maintain a shallow traverse across the centre passage on either floor.
+        Bank(result,rng,{Width*n,Center(Hall),top&&!deck?Height:0.},deck?.67:.49,1.11,false);
+        for(int j=0;j<2;++j)if(j?top:deck)
+        {
+            for(int sign:{-1,1})
+            {
+                const double z=Height*(j+1)-.14;
+                const double x=Width*(n+sign*.5);
+                if(!damage.Gone(n+sign,j?Roof:Deck,Hall))
+                    result.main.Beam({x,BackSpine,z},{x,Spine,z},.135,.22,0x594c43);
+                const double y=sign>0?Spine:BackSpine;
+                if(!damage.Gone(n,j?Roof:Deck,sign>0?Street:Rear))
+                    result.main.Beam({Width*n-2.08,y,z},{Width*n+2.08,y,z},.144,.22,0x574a45);
             }
         }
     }

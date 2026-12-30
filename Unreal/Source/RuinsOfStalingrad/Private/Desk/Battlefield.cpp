@@ -41,11 +41,11 @@ void FFieldScene::Display(const Round& state,double dt,bool seeHands)
         }
         const int primary=Gun(i,Primary),sidearm=Gun(i,Secondary);
         const bool visible=man.Visible || (self&&!seeHands&&state.phase==Victory);
-        const bool pistol=p.kit==Secondary;
+        const bool pistol=p.kit==Secondary && !p.fastening;
         if(visible&&!pistol)
         {
             FTransform at=man.Pose[LongGun];
-            if(p.Alive()&&(p.kit>=Bomb||p.aid>0.||p.Releasing()))
+            if(p.Alive()&&(p.kit>=Bomb||p.aid>0.||p.fastening||p.Releasing()))
             {
                 auto base=man.Pose[Tunic];
                 at=FTransform(FRotator(62.,0.,91.),FVector(-.287,-.06,.049))*base;

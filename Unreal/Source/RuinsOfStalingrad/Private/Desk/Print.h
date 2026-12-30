@@ -58,6 +58,7 @@ private:
     void Reticle();
     void Tracker();
     void Roster(bool end);
+    void Squads(float Left,float Top,float Width,bool Deliveries);
     void Map();
     void Voice();
     void Notice();

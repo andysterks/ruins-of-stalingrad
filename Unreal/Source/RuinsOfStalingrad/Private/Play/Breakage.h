@@ -1,5 +1,6 @@
 #pragma once
 #include "Play/Arena.h"
+#include <bitset>
 
 namespace Volga::Breakage
 {
@@ -11,29 +12,46 @@ constexpr int Number(House h){return h==West17?17:16;}
 constexpr House SideOf(Vec p){return p.y>0.?East16:West17;}
 constexpr Vec Orient(House h,Vec p){return h==West17?p:Vec{-p.x,-p.y,p.z};}
 House DrawHouse(uint32_t seed);
-// Each facade has its own mask. Never shift a mask by a render index.
+// The front rooms, rear rooms and connecting corridor share the same nine
+// longitudinal bays. Only the front has a balcony. All rows use the same
+// metres as the actual section cuts for damage, cover and player movement.
 constexpr int RadiusInBays=4, Bays=2*RadiusInBays+1;
 constexpr double Width=4.16, Face=-12.44, Spine=-16.71, Height=3.32;
 enum Tier { Lower, Deck, Room, Roof, Balcony, Tiers };
-constexpr int Amount=Tiers*Bays;
+enum Row { Street, Rear, Hall };
+inline constexpr std::array<Row,3> Rows{Street,Rear,Hall};
+constexpr double Back=-23.069,BackSpine=-19.06;
+constexpr double Center(Row row){return row==Street?Face:row==Rear?Back:(BackSpine+Spine)*.5;}
+constexpr double Outward(Row row){return row==Rear?-1.:1.;}
+constexpr Row RowAt(double y){return y<BackSpine?Rear:y<Spine?Hall:Street;}
+constexpr int Amount=(Tiers+8)*Bays;
 constexpr int Piece(House h,int id){return int(h)*Amount+id;}
-constexpr int Id(int bay,Tier tier){return int(tier)*Bays+bay+RadiusInBays;}
+constexpr int Id(int bay,Tier tier,Row row=Street)
+{
+    return (int(tier)+(row==Street?0:row==Rear?Tiers:Tiers+4))*Bays+bay+RadiusInBays;
+}
 constexpr int Bay(int id){return id%Bays-RadiusInBays;}
-constexpr Tier Level(int id){return Tier(id/Bays);}
+constexpr Row RowOf(int id){return id<Tiers*Bays?Street:id<(Tiers+4)*Bays?Rear:Hall;}
+constexpr Tier Level(int id){return Tier(id/Bays-Id(-RadiusInBays,Lower,RowOf(id))/Bays);}
 constexpr bool HasPorch(int n){return n==-2 || n==1;}
 constexpr bool InBlock(int n){return n>=-RadiusInBays && n<=RadiusInBays;}
 inline int Nearest(double x){return std::clamp(int(std::round(x/Width)),-RadiusInBays,RadiusInBays);}
 inline bool Inside(House h,Vec feet){const Vec p=Orient(h,feet);return std::abs(p.x)<=18.74 && p.y>=-23.27 && p.y<=-12.18 && p.z<6.64;}
 inline bool OnFront(House h,Vec point){const Vec p=Orient(h,point);return std::abs(p.x)<18.84 && p.y>=Spine && p.y<=-10.57 && p.z>=-.08 && p.z<15.8;}
-using Mask=uint64_t;
-constexpr Mask Bit(int id){return Mask{1}<<id;}
-static_assert(Amount<=64);
+inline bool OnBuilding(House h,Vec point)
+{
+    const Vec p=Orient(h,point);
+    // The street below a projecting balcony is still street.
+    const bool lip=p.z>2.78 && p.z<4.47 && HasPorch(Nearest(p.x)) && p.y<=-10.57;
+    return std::abs(p.x)<18.97 && p.y>=-23.41 && (p.y<=-12.02 || lip) && p.z>=-.08 && p.z<15.8;
+}
+using Mask=std::bitset<Amount>;
 struct State
 {
     uint32_t seed=1;
     Mask lost=0;
     uint32_t count=0;
-    bool Gone(int n,Tier l) const {return InBlock(n) && (lost&Bit(Id(n,l)))!=0;}
+    bool Gone(int n,Tier l,Row row=Street) const {return InBlock(n) && (l!=Balcony || row==Street) && lost[Id(n,l,row)];}
 };
 using Houses=std::array<State,HouseCount>;
 Houses Structures(uint32_t seed);
@@ -51,13 +69,22 @@ struct Target
     Vec point{},normal{},order{};
     House side=West17;
     std::array<Vec,Drops-1> tail{};
+    Vec dive{};
     int Count() const {return source==Source::Pass?Drops:1;}
     Vec At(int drop) const {return drop?tail[drop-1]:point;}
 };
+struct Crater
+{
+    Vec spot;
+    double radius=0.;
+    int tick=0;
+};
+using Craters=std::vector<Crater>;
 struct StepChange
 {
     int tick;
     State walls,ground;
+    bool paving=false;
 };
 struct Failure
 {
@@ -67,12 +94,14 @@ struct Failure
     std::array<int,Amount> detaches{};
     int last=0;
     Target strike;
-    bool New(int n,Tier l) const {return InBlock(n)&&(changed&Bit(Id(n,l)))!=0;}
+    Craters cuts;
+    bool New(int n,Tier l,Row row=Street) const {return InBlock(n) && (l!=Balcony || row==Street) && changed[Id(n,l,row)];}
     Mask At(int tick) const;
     std::vector<StepChange> Timeline() const;
     // A collapse is local. A survivor under an intact floor next door stays safe.
     bool Crushes(Vec feet,int tick) const;
 };
 Failure Resolve(State old,Target hit);
+bool OpenSky(const Play::Arena& map,Vec eye);
 bool Select(const Play::Arena& map,const Houses& homes,Source kind,Vec eye,Vec aim,Target& hit);
 }

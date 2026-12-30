@@ -33,9 +33,16 @@ struct Works
     // weathering drawn later. They never include the street or the other flat.
     struct Span { size_t main=0,solid=0,glow=0; };
     Span Mark() const {return {main.indices.size(),solid.indices.size(),glow.indices.size()};}
-    struct Flat { std::array<Span,2> shell{},dressing{}; };
+    struct Flat
+    {
+        std::array<Span,2> shell{},dressing{};
+        std::array<Span,2> stairs[2]{};
+    };
     std::array<Flat,2> flats{};
-    std::array<Span,2> laundry{};
+    std::array<Span,2> laundry{},pavement{},chips{},rails{},runoff{};
+    std::array<Span,2> litter[3]{};
+    std::vector<std::array<Span,2>> roadside;
+    void Loose(Span from){if(collapseSite)roadside.push_back({from,Mark()});}
     bool collapseSite=false;
     double PartitionX(double x,double level) const
     {

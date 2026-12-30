@@ -33,7 +33,7 @@ void FHouseSite::UpdateSounds(FGame& game,double dt)
         }
     }
     else if(plays(0.))game.Stage->Sound(ECue::Rupture,(bag?.78f:1.21f)*gain,bag?1.19f:1.f);
-    if(Fall.changed)
+    if(Fall.changed.any())
     {
         if(plays(.22))game.Stage->Sound(ECue::Cracking,.49f*gain,bag?1.22f:.97f);
         if(plays(.49))game.Stage->Sound(ECue::Masonry,.735f*gain,bag?1.25f:1.f);
@@ -69,7 +69,21 @@ void FHouseSite::PlaceView(FGame& game)
         const auto local=[&](Vec v){return Unreal(Orient(ViewHouse,v));};
         const auto mark=Ordered?Orient(ViewHouse,Fall.strike.order):Vec{4.,-12.72,5.};
         auto focus=local({FMath::Clamp(mark.x,-12.,12.),-12.91,4.32});
-        if(Camera==2)
+        const bool rear=Ordered && mark.y<Spine;
+        const bool street=Ordered && !OnBuilding(ViewHouse,Fall.strike.order);
+        if(street)
+        {
+            const double x=FMath::Clamp(mark.x,-19.,19.);
+            const double shift=mark.y>-7.?-1.:1.;
+            Viewer=local({x-7.4,mark.y+shift*(Camera==2?5.6:8.),Camera==2?3.32:10.78});
+            focus=local({mark.x,mark.y,.48});
+        }
+        else if(rear)
+        {
+            Viewer=local({FMath::Clamp(mark.x+(Camera==2?-8.:6.),-22.,22.),Camera==2?-31.4:-37.2,Camera==2?2.7:10.18});
+            focus=local({mark.x,-22.3,3.98});
+        }
+        else if(Camera==2)
         {
             Viewer=local({12.1,-5.43,1.75});
             focus.Z=2.459;
@@ -109,10 +123,12 @@ void FHouseSite::CrossStreet(FGame& game)
 
 void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
 {
-    const bool testKeys=Take==14 && Frame>=Rate*24;
+    const bool testKeys=(Take==14 && Frame>=Rate*24) || Take==18 || Take==23;
+    if(Take==23)TestField(game);
     const auto tap=[&](const FKey& key){return (!Take||testKeys) && pc.WasInputKeyJustPressed(key);};
     const auto note=[&](const TCHAR* msg){Status=msg;Hint=2.3;};
     Hint=Approach(Hint,0.,dt);
+    if(!Take || testKeys)game.Roster=!Paused && pc.IsInputKeyDown(EKeys::Tab);
     if(tap(EKeys::Escape))
     {
         if(Holding){Holding=false;Trial.Cancel();note(TEXT("Planting stopped  /  Charge kept"));return;}
@@ -123,6 +139,7 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
         game.Controls={};
         game.Owner.SetMenu(Paused);
         game.HoldFire=.23;
+        if(Take==23)Review(game);
         return;
     }
     const bool ended=game.Local->state.phase==Victory;
@@ -136,6 +153,7 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
     if(Paused)
     {
         if(tap(EKeys::Q))UKismetSystemLibrary::QuitGame(&game.Owner,&pc,EQuitPreference::Quit,false);
+        if(Take==23)Review(game);
         return;
     }
     const auto& state=game.Local->state;
@@ -143,9 +161,10 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
     {
         game.Clean=false;
         if(tap(EKeys::Q))UKismetSystemLibrary::QuitGame(&game.Owner,&pc,EQuitPreference::Quit,false);
+        if(Take==23)Review(game);
         return;
     }
-    if(Take)Rehearse(game);
+    if(Take && Take!=23)Rehearse(game);
     if(!Take || testKeys)
     {
         if(testKeys)game.FocusOK=true;
@@ -170,7 +189,7 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
         }
         auto& input=game.Controls;
         input.tap&=~uint16_t(BringBarrage);
-        const bool playable=p.Alive() && !p.Climbing() && !p.throwing && game.FocusOK;
+        const bool playable=!game.Roster && p.Alive() && !p.Climbing() && !p.throwing && game.FocusOK;
         const bool five=tap(EKeys::Five),six=tap(EKeys::Six),seven=tap(EKeys::Seven);
         const bool holding=pc.IsInputKeyDown(EKeys::Six);
         if(Holding && (!holding || !playable || External || five || seven))
@@ -185,15 +204,15 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
         {
             if(seven)
             {
-                if(Trial.live && Trial.sortieUsed)note(TEXT("Air support already used"));
-                else if(External)note(TEXT("Press V to return to the street"));
+                if(Trial.live && Trial.sortieUsed[Team(game.Slot)])note(TEXT("Air support already used"));
+                else if(External)note(TEXT("Press V to return to first person"));
                 else Area=!Area;
             }
             if(five||six)Area=false;
             if(six)
             {
                 if(External)note(TEXT("Return to first person to place a charge"));
-                else if(Trial.live && Trial.chargeUsed)note(TEXT("Satchel already used"));
+                else if(Trial.live && Trial.chargeUsed[game.Slot])note(TEXT("Satchel already used"));
                 else if(Trial.live && state.InHome(game.Slot))note(TEXT("Leave spawn protection to plant a charge"));
                 else Holding=holding;
             }
@@ -218,9 +237,10 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
                 if(five || (Area && tap(EKeys::LeftMouseButton)))
                 {
                     if(Trial.live && state.InHome(game.Slot))note(TEXT("Leave spawn protection to call support"));
-                    else if(Trial.live && Trial.sortieUsed)note(TEXT("Air support already used"));
-                    else if(!Valid)note(TEXT("Aim at the street side of either house"));
-                    else if(!Call(game,Selected))note(TEXT("Choose another section of the house"));
+                    else if(Trial.live && Trial.sortieUsed[Team(game.Slot)])note(TEXT("Air support already used"));
+                    else if(!Valid)note(!OpenSky(*Site->Land,p.Eye())?TEXT("Step out from under cover to call air support"):
+                        TEXT("Aim at a visible surface or the ground"));
+                    else if(!Call(game,Selected))note(TEXT("Air support unavailable"));
                 }
             }
         }
