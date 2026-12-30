@@ -1,0 +1,119 @@
+#include "Desk/DispatchTest.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "InputKeyEventArgs.h"
+
+// Drive the normal player controller starting at the title screen.
+// No hardware cursor, clipboard, network, microphone or settings changes.
+// This course uses 60 FPS to time the held inputs in the packaged build.
+namespace Dispatch
+{
+using namespace Volga;
+using namespace Volga::Play;
+void FDispatchTest::Keyboard()
+{
+    auto& pc=*CastChecked<APlayerController>(G.Owner.GetController());
+    const auto key=[&pc](const FKey& k,bool down)
+    {
+        pc.InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),k,
+            down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
+    };
+    const auto press=[&](const FKey& k,int at,int duration=2)
+    {
+        if(Step==at)key(k,true);
+        if(Step==at+duration)key(k,false);
+    };
+    // The offscreen viewport is intentionally unfocused. This is the only
+    // simulated piece of the platform input path, as in the range trial.
+    G.FocusOK=true;
+    if(!G.OnRange())G.Keys(pc,1.f/60.f);
+    if(Step<197)
+    {
+        press(EKeys::Three,17);
+        press(EKeys::N,23);press(EKeys::Two,26);press(EKeys::K,29);
+        press(EKeys::M,32);press(EKeys::H,35);press(EKeys::Seven,38);
+        press(EKeys::BackSpace,44);press(EKeys::Delete,47);
+        press(EKeys::Escape,52);
+        press(EKeys::Four,60);
+        press(EKeys::W,78,27);
+        press(EKeys::T,89);
+        press(EKeys::Escape,108);press(EKeys::Q,116);
+        press(EKeys::One,128);
+        press(EKeys::Right,136);
+        press(EKeys::One,143);
+        press(EKeys::Enter,152);
+        switch(Step)
+        {
+        case 42:Expect(G.Page==EPage::Join && G.Entry==TEXT("N2KMH7"),TEXT("Join handles letters and numbers"));Photo();break;
+        case 50:Expect(G.Entry.IsEmpty(),TEXT("Clear room entry"));break;
+        case 74:
+            Expect(G.OnRange() && !G.Owner.bMenu && G.Owner.GetCharacterMovement()->IsMovingOnGround(),TEXT("Range restores walking"));
+            StartSpot=Metres(G.Owner.Feet()*.01);break;
+        case 103:
+            Expect((Metres(G.Owner.Feet()*.01)-StartSpot).FlatSq()>.273 && G.Owner.bThirdPerson,TEXT("Walk in third person on range"));Photo();break;
+        case 123:Expect(G.Page==EPage::Front&&G.Owner.bMenu&&!G.Owner.bThirdPerson,TEXT("Return from range"));break;
+        case 150:Expect(G.Page==EPage::Solo&&G.Map==1&&G.Slot==0,TEXT("Select map and role"));Photo();break;
+        case 172:
+            Expect(G.Page==EPage::Playing&&G.Local&&G.Map==1&&G.Slot==0&&!G.Owner.bMenu&&!G.Owner.bThirdPerson,TEXT("Enter starts first person"));
+            if(!G.Local || G.Slot!=0){Finish();return;}
+            Position();break;
+        case 186:Photo();break;
+        }
+        return;
+    }
+    if(!G.Local){Expect(false,TEXT("Local simulation stopped"));Finish();return;}
+    const auto& state=G.Local->state;
+    const auto& p=state.men[0];
+    press(EKeys::RightMouseButton,203,87);
+    press(EKeys::LeftShift,206,83);
+    press(EKeys::X,245);
+    press(EKeys::LeftMouseButton,252,27);
+    press(EKeys::R,296);
+    press(EKeys::MiddleMouseButton,453);
+    press(EKeys::MouseScrollDown,488);
+    press(EKeys::MouseScrollUp,528);
+    press(EKeys::G,563);
+    press(EKeys::One,596);
+    press(EKeys::C,637);
+    press(EKeys::Z,662);
+    press(EKeys::LeftShift,702,48);
+    press(EKeys::W,702,51);
+    press(EKeys::SpaceBar,764);
+    press(EKeys::E,831,25);
+    press(EKeys::M,860);
+    press(EKeys::Escape,879);
+    press(EKeys::Tab,888,18);
+    press(EKeys::Escape,911);press(EKeys::Enter,942);
+    press(EKeys::H,959);
+    press(EKeys::H,974);
+    if(Step==981)pc.InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),EKeys::MouseX,
+                130.f,1.f/60.f,1,FPlatformTime::Cycles64()));
+    switch(Step)
+    {
+    case 239:Expect(p.steady&&p.aim>.94,TEXT("Right mouse and Shift steady the sight"));Photo();break;
+    case 250:Expect(state.teams[0].ping.duration>0.,TEXT("X marks in world"));break;
+    case 288:Expect(p.ammo[0]<32&&!state.men[1].Alive(),TEXT("Left click fires and hits"));Photo();break;
+    case 306:Expect(p.load>0.,TEXT("R reloads"));break;
+    case 450:Expect(p.ammo[0]==32&&!p.load,TEXT("Reload completes"));break;
+    case 480:Expect(p.kit==Secondary,TEXT("Middle click to pistol"));break;
+    case 520:Expect(p.kit==Bomb,TEXT("Scroll forward to grenade"));Photo();break;
+    case 557:Expect(p.kit==Secondary,TEXT("Scroll back to pistol"));break;
+    case 593:Expect(p.kit==Bomb,TEXT("G selects grenade"));break;
+    case 633:Expect(p.kit==Primary,TEXT("1 selects primary"));break;
+    case 658:Expect(p.Low(),TEXT("C crouches"));break;
+    case 700:Expect(p.Down()&&p.height<=FlatHeight+.012,TEXT("Z settles prone"));Photo();break;
+    case 743:Expect(p.running&&(p.pos-StartSpot).FlatSq()>.8,TEXT("Shift opens stance and accelerates"));break;
+    case 778:Expect(!p.grounded,TEXT("Space jumps"));Photo();break;
+    case 850:Expect(p.lean>.6,TEXT("E leans right"));break;
+    case 871:Expect(G.MapOpen,TEXT("M opens map"));Photo();break;
+    case 886:Expect(!G.MapOpen&&G.Page==EPage::Playing,TEXT("Escape closes map"));break;
+    case 899:Expect(G.Roster,TEXT("Tab shows squad score"));break;
+    case 921:Expect(G.Page==EPage::Break,TEXT("Escape pauses"));Tick=state.tick;break;
+    case 939:Expect(state.tick==Tick,TEXT("Offline simulation paused"));break;
+    case 955:Expect(G.Page==EPage::Playing&&state.tick>Tick,TEXT("Enter resumes"));break;
+    case 969:Expect(G.Guide,TEXT("H shows controls"));break;
+    case 995:Expect(FMath::Abs(Wrap(G.Aim.yaw-ViewYaw))>.025,TEXT("Mouse turns the camera"));Photo();break;
+    case 1008:Finish();break;
+    }
+}
+}

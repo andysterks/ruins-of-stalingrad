@@ -16,7 +16,7 @@ bool Option(const TCHAR* flag){return FParse::Param(FCommandLine::Get(),flag);}
 void FDispatchTest::Start(FGame& g)
 {
     if(FApp::IsUnattended()&&Option(TEXT("RenderOffscreen"))&&
-        (Option(TEXT("DispatchReview")) || Option(TEXT("DispatchSights")) || Option(TEXT("DispatchAuto")) || Option(TEXT("DispatchSquad"))))
+        (Option(TEXT("DispatchKeys")) || Option(TEXT("DispatchReview")) || Option(TEXT("DispatchSights")) || Option(TEXT("DispatchAuto")) || Option(TEXT("DispatchSquad"))))
         g.Survey=MakeShared<FDispatchTest>(g);
 }
 FDispatchTest::FDispatchTest(FGame& game):G(game)
@@ -62,6 +62,12 @@ void FDispatchTest::Advance()
     const double now=FPlatformTime::Seconds();
     if(Step>70 && G.Page==EPage::Playing) Frames.Add((now-Mark)*1000.);
     Mark=now;
+    if(Option(TEXT("DispatchKeys")))
+    {
+        Keyboard();
+        ++Step;
+        return;
+    }
     const auto pending=G.Controls.tap;
     G.Controls={};
     G.Controls.tap=pending;

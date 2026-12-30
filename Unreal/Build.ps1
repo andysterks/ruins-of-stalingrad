@@ -46,16 +46,18 @@ function Test-RuinsPackage([string]$Game) {
     Test-WalkReport $Log.FullName $Start
     # Check the actual dispatch menu, viewport and match rules before
     # retiring the previous working desktop package.
-    $Start = [DateTime]::UtcNow
-    $Options = '-DispatchReview -NoPhotos -RenderOffscreen -d3d11 -unattended -nosound -windowed -ResX=960 -ResY=540 -ForceRes -NoVSync -UseFixedTimeStep -FPS=60 -UserDir="' + $Verify + '"'
-    $Test = Start-Process -FilePath $Game -WorkingDirectory (Split-Path -Parent $Game) -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru
-    if ($Test.ExitCode -ne 0) { throw "Packaged match test exited with code $($Test.ExitCode)" }
-    $Log = Get-ChildItem -LiteralPath $Verify -Filter report.txt -File -Recurse | Where-Object { $_.Directory.Name -eq 'Dispatch' -and $_.LastWriteTimeUtc -ge $Start } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-    if (!$Log) {throw 'No new packaged match report.'}
-    $Report = Get-Content -LiteralPath $Log.FullName -Raw
-    Write-Output $Report
-    if ($Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 20) {
-        throw 'Dispatch checks did not pass.'
+    foreach ($Check in ([ordered]@{Review=20;Keys=31}).GetEnumerator()) {
+        $Start = [DateTime]::UtcNow
+        $Options = '-Dispatch'+$Check.Key+' -NoPhotos -RenderOffscreen -d3d11 -unattended -nosound -windowed -ResX=960 -ResY=540 -ForceRes -NoVSync -UseFixedTimeStep -FPS=60 -UserDir="' + $Verify + '"'
+        $Test = Start-Process -FilePath $Game -WorkingDirectory (Split-Path -Parent $Game) -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru
+        if ($Test.ExitCode -ne 0) { throw "Packaged match test exited with code $($Test.ExitCode)" }
+        $Log = Get-ChildItem -LiteralPath $Verify -Filter report.txt -File -Recurse | Where-Object { $_.Directory.Name -eq 'Dispatch' -and $_.LastWriteTimeUtc -ge $Start } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+        if (!$Log) {throw 'No new packaged match report.'}
+        $Report = Get-Content -LiteralPath $Log.FullName -Raw
+        Write-Output $Report
+        if ($Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt $Check.Value) {
+            throw "Dispatch $($Check.Key) checks did not pass."
+        }
     }
 }
 if ($Task -eq 'Verify') {

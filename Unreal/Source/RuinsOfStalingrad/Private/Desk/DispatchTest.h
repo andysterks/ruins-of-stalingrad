@@ -23,6 +23,7 @@ private:
     void Expect(bool condition,const FString& description);
     void Finish();
     void Review();
+    void Keyboard();
     void Position();
     void Sights();
     void Endurance();

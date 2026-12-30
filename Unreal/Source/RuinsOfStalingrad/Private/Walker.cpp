@@ -4,6 +4,7 @@
 #include "MovementStudy.h"
 #include "Combat/Range.h"
 #include "Desk/DispatchGame.h"
+#include "Desk/DispatchTest.h"
 
 #include "Camera/CameraTypes.h"
 #include "Components/AudioComponent.h"
@@ -384,6 +385,7 @@ void ARuinsWalker::Tick(float dt)
             Game->Frame(*pc,dt);
             return;
         }
+        if(Game->Survey)Game->Survey->Advance();
         if((bMenu && pc->WasInputKeyJustPressed(EKeys::Q)) || Game->Click.Action==Dispatch::EAction::Return)
         {
             Game->LeaveRange();
