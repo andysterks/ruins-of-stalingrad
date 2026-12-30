@@ -83,10 +83,11 @@ html:has(.screen[open]){overflow:hidden}
 .title{gap:22px}
 .title .guide{flex:none}
 kbd{font:600 .86em var(--type);display:inline-block;padding:.025em .36em .04em;line-height:1.38;background:#202a2c;border:1px solid #4e5a5a;border-radius:3px;color:#fff3d8}
+details+details{margin-top:16px}
 details{margin-top:32px;padding-top:16px;border-top:1px solid var(--line)}
 summary{cursor:pointer;font-size:16px;color:#dfe5de;width:fit-content}
 summary::marker{color:var(--brass)}
-details p{padding:12px 0 0;font-size:15px;max-width:80ch}
+#enter details p{padding:12px 0 0;font-size:15px;max-width:78ch}
 #districts{background:#1c2526;border-block:1px solid var(--line)}
 .gallery{display:grid;grid-template-columns:34% 1fr;grid-template-rows:auto repeat(5,1fr);align-items:stretch;column-gap:5%;border:0;padding:0;min-width:0}
 .gallery h2{padding-bottom:27px}
@@ -186,13 +187,13 @@ details p{padding:12px 0 0;font-size:15px;max-width:80ch}
           <h1><img width="1405" height="330" alt="Ruins of Stalingrad" src="wordmark.svg"></h1>
           <p class="pitch">Fight for the satchel in a 3v3 first-person shooter across five districts. The first squad to bring it home three times wins.</p>
           <div class="actions">
-            <a class="get" href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/Ruins-of-Stalingrad-Windows.zip">
+            <a class="get" href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M6.5 10.25 12 16l5.5-5.75M3 16v5h18v-5"/></svg>
               Download for Windows
             </a>
             <a class="guide" id="watch" href="dispatch.mp4"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.3"/><path d="M10 7.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg>Watch trailer <span>0:43</span></a>
           </div>
-          <p class="minor">Free &nbsp; / &nbsp; 64-bit ZIP &nbsp; / &nbsp; <a href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest">Build 0.3.0</a></p>
+          <p class="minor">Free &nbsp; / &nbsp; 64-bit EXE &nbsp; / &nbsp; <a href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest">Build 0.3.0</a></p>
         </div>
       </div>
       <div class="bottom">
@@ -209,8 +210,8 @@ details p{padding:12px 0 0;font-size:15px;max-width:80ch}
     <div class="three">
       <article>
         <div class="digit">01</div>
-        <h3>Extract the ZIP</h3>
-        <p>Choose <strong>Extract All</strong> in Windows and open <strong>RuinsOfStalingrad.exe</strong> in the extracted folder. Press <kbd>F2</kbd> to set a call sign.</p>
+        <h3>Run the installer</h3>
+        <p>Open the download, click <strong>Install</strong>, then <strong>Finish</strong> to play. Press <kbd>F2</kbd> on the main menu to set a call sign.</p>
       </article>
       <article>
         <div class="digit">02</div>
@@ -224,8 +225,14 @@ details p{padding:12px 0 0;font-size:15px;max-width:80ch}
       </article>
     </div>
     <details>
+      <summary>Windows setup, updates and portable download</summary>
+      <p>For 64-bit Windows 10 or 11 with .NET Framework 4.8. Allow 700 MB of free space. Setup adds the game to your Start menu and offers a desktop shortcut. You can install offline and play against bots.</p>
+      <p>Automatic updates check GitHub when you open the game. You can skip an update or turn off checks in setup. Run setup again to repair the game or change these options. To uninstall, find Ruins of Stalingrad in Windows Settings under Apps.</p>
+      <p>Prefer a portable copy? <a href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/Ruins-of-Stalingrad-Windows.zip">Download the ZIP</a>, choose <strong>Extract All</strong> and open <strong>RuinsOfStalingrad.exe</strong> in the extracted folder. Update this copy manually.</p>
+    </details>
+    <details>
       <summary>Windows blocked the download or the game?</summary>
-      <p>This free playtest is unsigned. Windows may block it if it cannot verify the publisher. Keep your security settings on. Check the <a href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest">release files and checksum</a> or <a href="https://github.com/andysterks/ruins-of-stalingrad/issues">report a problem</a>. Leave room codes and personal details out of public reports.</p>
+      <p>This free playtest is unsigned. Windows may block it if it cannot verify the publisher. Keep your security settings on. See the <a href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe.sha256">installer checksum</a> or <a href="https://github.com/andysterks/ruins-of-stalingrad/issues">report a problem</a>. Leave room codes and personal details out of public reports.</p>
     </details>
   </section>
   <section id="districts" aria-labelledby="map-heading">

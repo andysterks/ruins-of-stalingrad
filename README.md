@@ -8,7 +8,11 @@
 
 Play a 3v3 first-person match across five fictional districts of Stalingrad. Choose **Play against bots** to play offline. For a private match, choose **Host a private match**, pick a map and kit, and create a room. Share the six-character code with friends. They choose **Join with code**. The host starts when everyone is ready. Bots fill the empty seats.
 
-[Get the latest Windows ZIP](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/Ruins-of-Stalingrad-Windows.zip). Extract the entire folder and launch `RuinsOfStalingrad.exe`. The build is unsigned. Leave Windows security features on if an installation is blocked.
+**[Download the Windows installer](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe)**. Open the EXE, choose **Install** and then **Finish** to play. Setup includes the game and adds it to the Start menu for your Windows account. You can also add a desktop shortcut. Allow 700 MB of free disk space on 64-bit Windows 10 or 11 with .NET Framework 4.8.
+
+- Automatic updates check GitHub at launch. Skip a download to keep playing the installed version. Run the latest setup again to repair or change options. Remove the game from Windows **Settings → Apps**.
+- Setup and the game are unsigned Windows apps. If Windows blocks them, keep your security features on. The [installer checksum](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe.sha256) checks download integrity. The launcher verifies a separate digital signature before installing updates.
+- For a [portable copy](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/Ruins-of-Stalingrad-Windows.zip), extract the whole folder and open `RuinsOfStalingrad.exe`. Update portable copies manually.
 
 Press **F2** on the main menu to set an optional call sign of up to eight letters or digits. The host can press **C** in the lobby to copy the invitation. Paste it with **Ctrl+V**. Late arrivals can take over for a bot. If the host leaves, another player takes charge. Use the same version on every PC.
 
@@ -104,7 +108,10 @@ Run these from the repository root.
 .\Unreal\Build.ps1 -Task Package
 .\Unreal\Build.ps1 -Task Verify
 .\Unreal\Tools\Bundle.ps1
+.\Unreal\Setup\Build.ps1 -Task Check
 ```
+
+See the [Windows setup guide](Unreal/Setup/README.md) for the NSIS build, installation tests and release steps. The setup checks use disposable local packages and work without a signing key.
 
 - **Play** builds the editor module, prepares assets if needed and starts a game window. **Editor** compiles only. **Assets** forces a fresh import.
 - **Check** verifies the shared agent instructions, project identity, version, material and sound sources. **Test** runs the movement and controller checks in the editor.

@@ -6,7 +6,8 @@ param(
     [string]$FFmpeg = 'ffmpeg',
     [string]$Archive = (Join-Path $PSScriptRoot 'Builds\Walk'),
     [ValidateRange(1,24)][int]$Jobs = 3,
-    [ValidateRange(30,240)][int]$TestFPS = 60
+    [ValidateRange(30,240)][int]$TestFPS = 60,
+    [string]$VerifyGame
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Tools\LocalBuild.ps1"
@@ -61,6 +62,11 @@ function Test-RuinsPackage([string]$Game) {
     }
 }
 if ($Task -eq 'Verify') {
+    # Reuse the complete desktop suite for the installed copy as well.
+    if ($VerifyGame) {
+        $Game = (Get-Item -LiteralPath $VerifyGame -ErrorAction Stop).FullName
+        if ((Split-Path -Leaf $Game) -ne 'RuinsOfStalingrad.exe') {throw 'Expected a packaged RuinsOfStalingrad.exe.'}
+    }
     Test-RuinsPackage $Game
     return
 }
