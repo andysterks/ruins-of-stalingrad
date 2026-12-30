@@ -28,11 +28,11 @@ void FPrint::Logotype(float x,float y,float size)
             break;
         case 'T':bar(0,0,12,3.25f);bar(4.1f,3.83f,3.8f,16.17f);break;
         case 'A':
-            beam(1.84f,19.77f,4.76f,.28,3.66f);beam(10.16f,19.77f,7.24f,.28,3.66f);
+            beam(1.84f,19.77f,4.76f,.28f,3.66f);beam(10.16f,19.77f,7.24f,.28f,3.66f);
             bar(3.31f,0,5.35f,1.85f);bar(2.85f,12.9f,6.05f,3.1f);break;
         case 'L':bar(0,0,3.8f,20);bar(3.72f,16.67f,7.42f,3.33f);break;
         case 'I':bar(0,0,3.8f,20);x-=8.2f*k;break;
-        case 'N':bar(0,0,3.38f,20);bar(8.67f,0,3.35f,20);beam(1.88f,.65,10.1f,19.34f,3.14f);break;
+        case 'N':bar(0,0,3.38f,20);bar(8.67f,0,3.35f,20);beam(1.88f,.65f,10.1f,19.34f,3.14f);break;
         case 'G':
             bar(1,0,10,3.25f);bar(0,1,3.73f,18);bar(8.36f,1,3.64f,4.8f);
             bar(5.78f,9,6.22f,3);bar(8.36f,11,3.64f,8);bar(1,16.75f,10,3.25f);break;

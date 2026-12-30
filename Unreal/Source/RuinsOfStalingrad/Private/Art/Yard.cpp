@@ -140,19 +140,27 @@ void Works::BuildYard()
 
     // A patched perimeter with bricked-in sidings and angled ruin silhouettes.
     // Breaches from the sidings to the mill, on both sides of the cellar.
-    const double spans[][2]={{-34.,-21.8},{-16.9,-5.8},{-1.64,1.77},{5.74,16.43},{21.59,34.}};
+    const double spans[][2]={{-34.,-32.51},{-27.58,-21.8},{-16.9,-5.8},{-1.64,1.77},{5.74,16.43},{21.59,27.58},{32.51,34.}};
     for(const auto& span:spans) Wall({-22.95,span[0],0},{-22.95,span[1],0},.59,2.22,Brick);
     for(int j=-4;j<=4;++j)
     {
-        const double y=7.47*j;
+        const double y=std::abs(j)==4?std::copysign(27.54,double(j)):7.47*j;
         const double h=rng.Range(2.74,5.11);
         Mass({-22.89,y,h*.5},{.968,1.029,h},0x874936);
         main.Box({-22.89,y,h},{1.06,1.15,.219},StoneGrey);
         if(j==-4 || j==3)
-            Broken({-22.92,y,2.22},{-22.92,y+6.16,2.22},.546,3.68,.13,Brick);
+            Broken({-22.92,y,2.22},{-22.92,y+5.04,2.22},.546,3.68,.13,Brick);
     }
     for(double s:{-1.,1.})
     {
+        // Keep both exits usable. The original end pier blocked the
+        // north edge of each new guard room on the works map.
+        Mass({-22.905,s*32.59,1.61},{.892,.918,3.22},Brick);
+        Mass({-22.921,s*30.04,2.763},{.535,5.41,.25},Iron);
+        for(double lip:{2.628,2.897})
+            main.Box({-22.921,s*30.04,lip},{.68,5.33,.072},Metal);
+        main.Box({-23.222,s*30.04,2.781},{.079,2.38,.44},Tar);
+        main.Lettering({-23.267,s*30.04,2.641},-North,s<0.?"01":"02",.283,Gold);
         Wall({-23.,s*33.97,0},{-8.,s*33.97,0},.69,2.14,Burnt);
         Broken({-22.,s*33.97,2.14},{-10.,s*33.97,2.14},.6,.55,3.28,Brick);
         const Vec p={-21.5,s*18.63,0};

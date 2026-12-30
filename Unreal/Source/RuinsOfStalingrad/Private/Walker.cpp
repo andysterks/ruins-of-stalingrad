@@ -59,6 +59,14 @@ ARuinsWalker::ARuinsWalker()
 void ARuinsWalker::BeginPlay()
 {
     Super::BeginPlay();
+    // The engine ignores -FPS in Shipping. Only honor the requested sample
+    // rate in unattended offscreen tests that ask for a fixed clock.
+    if(FApp::IsUnattended() && FApp::UseFixedTimeStep() && FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")))
+    {
+        int rate=0;
+        if(FParse::Value(FCommandLine::Get(),TEXT("FPS="),rate) && rate>=30 && rate<=240)
+            FApp::SetFixedDeltaTime(1./rate);
+    }
     for (TActorIterator<AWorksSite> it(GetWorld());it;++it) { Site=*it; break; }
     if(Site) Rifle=Site->MakeRifle(*this);
     FeetSounds[0]=FindSound(TEXT("S_step1")); FeetSounds[1]=FindSound(TEXT("S_step2")); FeetSounds[2]=FindSound(TEXT("S_step3"));

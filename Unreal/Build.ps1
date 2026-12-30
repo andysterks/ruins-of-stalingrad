@@ -29,6 +29,7 @@ function Test-WalkReport([string]$Path,[datetime]$Start) {
     }
     $Report = Get-Content -LiteralPath $Path -Raw
     Write-Output $Report
+    if (!$Report.Contains("sampleHz=$TestFPS")) {throw "The walk did not run at the requested $TestFPS Hz"}
     if ($Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 82) {
         throw 'Movement checks did not pass.'
     }
@@ -43,6 +44,19 @@ function Test-RuinsPackage([string]$Game) {
     $Log = Get-ChildItem -LiteralPath $Verify -Filter report.txt -File -Recurse | Where-Object { $_.Directory.Name -eq 'Checks' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
     if (-not $Log) { throw 'No packaged walk report.' }
     Test-WalkReport $Log.FullName $Start
+    # Check the actual dispatch menu, viewport and match rules before
+    # retiring the previous working desktop package.
+    $Start = [DateTime]::UtcNow
+    $Options = '-DispatchReview -NoPhotos -RenderOffscreen -d3d11 -unattended -nosound -windowed -ResX=960 -ResY=540 -ForceRes -NoVSync -UseFixedTimeStep -FPS=60 -UserDir="' + $Verify + '"'
+    $Test = Start-Process -FilePath $Game -WorkingDirectory (Split-Path -Parent $Game) -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru
+    if ($Test.ExitCode -ne 0) { throw "Packaged match test exited with code $($Test.ExitCode)" }
+    $Log = Get-ChildItem -LiteralPath $Verify -Filter report.txt -File -Recurse | Where-Object { $_.Directory.Name -eq 'Dispatch' -and $_.LastWriteTimeUtc -ge $Start } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if (!$Log) {throw 'No new packaged match report.'}
+    $Report = Get-Content -LiteralPath $Log.FullName -Raw
+    Write-Output $Report
+    if ($Report -notmatch 'failures=0\b' -or ([regex]::Matches($Report,'(?m)^PASS')).Count -lt 20) {
+        throw 'Dispatch checks did not pass.'
+    }
 }
 if ($Task -eq 'Verify') {
     Test-RuinsPackage $Game

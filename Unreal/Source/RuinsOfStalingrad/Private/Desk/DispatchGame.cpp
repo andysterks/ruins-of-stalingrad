@@ -164,8 +164,7 @@ void FGame::BeginRound(uint32 seed)
     Notice=0.;
     Owner.GetCharacterMovement()->DisableMovement();
     Owner.SetActorEnableCollision(false);
-    Hall.Reset();
-    Owner.ChangeSite(Map,true,true);
+    Deploy();
     Picture=MakeShared<Observer>(*Owner.Site->Land,Slot,Online.IsValid());
     Stage=MakeShared<FFieldScene>();
     Stage->Init(Owner,Slot);

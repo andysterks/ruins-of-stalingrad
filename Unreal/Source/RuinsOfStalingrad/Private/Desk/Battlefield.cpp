@@ -171,6 +171,9 @@ void FFieldScene::Camera(const Round& state,double dt)
         FallAngle=FQuat::Slerp(FallAngle,face,1.-std::exp(-dt*(body.Moving?5.8:4.3))).GetNormalized();
         Eye=FallEye*100.;
         Angle=FallAngle.Rotator();
+        // Let the fall finish before easing the gaze just clear of the
+        // ground. Keep the physical direction and roll of the head.
+        Angle.Pitch+=FMath::Max(0.,-9.-Angle.Pitch)*Smooth(.64,1.46,DropTime);
         FieldOfView=89.f;
         return;
     }

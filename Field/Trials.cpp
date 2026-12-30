@@ -76,7 +76,11 @@ void Routes(const Arena& world,const std::string& root)
             auto spawn=home+North*dx;
             Check(world.floor.CanStand(spawn),"home pad walkable");
             Check(world.walk.Find(spawn,.88,world.walk.Largest)>=0,"home pad on network");
+            auto entry=area.Exit(team,dx);
+            Check(world.floor.Path(spawn,entry),"walking forward clears shelter exit");
+            Check((entry-home).FlatSq()>Square(5.66),"shelter exit leads out of safe zone");
             auto eye=spawn+Up*1.54;
+            Check(world.scene.Clear(eye,entry+Up*1.54),"first view faces the door");
             for(auto strike:area.pickups)
                 Check(!world.scene.Clear(eye,strike+Up*1.61),"pad screened from neutral ground");
         }

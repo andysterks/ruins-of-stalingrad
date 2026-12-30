@@ -56,6 +56,7 @@ void FSiteReview::Advance(ARuinsWalker& p,float dt)
 #endif
     if(bViews) { Views(p);return; }
     if(Frame<120) return;
+    if(Frame==120)Report+=FString::Printf(TEXT("sampleHz=%d\n"),FMath::RoundToInt32(1.f/dt));
     if(bWalk) { Check(p); return; }
     if(bFilm) { Tour(p,dt); return; }
     if(Index>=27) {ReviewRange(p);return;}

@@ -13,6 +13,7 @@ class USoundAttenuation;
 class UFont;
 struct FSiteReview;
 struct FWorksWeather;
+struct FPreparedArena;
 struct FMovementStudy;
 namespace Volga { struct Mesh; }
 namespace Volga::Play { struct Arena; }
@@ -37,6 +38,8 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     void ConstructSite(int32 District=0,bool Playing=false);
     TSharedPtr<Volga::Play::Arena> Land;
+    TSharedPtr<FPreparedArena> Preparing;
+    bool EnterDistrict();
     int32 DistrictId=0;
     void ShowFigures(bool show);
     double ExposureAt(FVector point) const;

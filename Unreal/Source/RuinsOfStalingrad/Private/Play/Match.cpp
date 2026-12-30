@@ -78,7 +78,12 @@ void Match::Spawn(int i,bool initial)
     }
     field.floor.CanStand(soldier.pos);
     soldier.yaw=(state.bag-soldier.pos).Heading();
-    if(!front) soldier.yaw=(team?-1.:1.)*Pi*.5+(Class(i)-1)*.382*(team?1.:-1.);
+    if(!front)
+    {
+        // Holding forward on deployment should lead through a screened door.
+        auto exit=field.Info().Exit(team,(Class(i)-1)*2.15);
+        soldier.yaw=(exit-soldier.pos).Heading();
+    }
     Equip(soldier,i);
     crew[i].Reset(seed+state.tick*49339u,i);
     assist[i]={};

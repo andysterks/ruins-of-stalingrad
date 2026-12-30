@@ -76,6 +76,7 @@ private:
     int LastSpawn=-1;
     void VisitRange();
     void Surround();
+    void Deploy();
     void Rest();
     void Connect(bool Hosting);
     void Cables(APlayerController& PC);

@@ -18,6 +18,11 @@ struct District
     std::array<const char*,3> places;
     std::array<Postcard,4> views;
     Vec Home(int team) const {return {homeX,(team?1.:-1.)*(depth-3.7),0.};}
+    Vec Exit(int team,double offset) const
+    {
+        const bool north=offset==0.?team!=0:offset>0.;
+        return Home(team)+Vec{north?5.975:-5.975,team?-.295:.295,0.};
+    }
     Vec Desk(int team) const {return Home(team)+Vec{0.,team?-8.65:8.65,0.};}
     Vec Center() const {return {(west+east)*.5,0.,0.};}
 };

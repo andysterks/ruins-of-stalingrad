@@ -48,6 +48,13 @@ struct FShowroom
         Key=lamp(FLinearColor(1.f,.802f,.604f),2.36f);
         Rim=lamp(FLinearColor(.632f,.831f,1.f),5.2f);
     }
+    void Dismiss()
+    {
+        for(auto& unit:Pattern)for(auto* piece:unit)if(piece)piece->SetHiddenInGame(true);
+        for(auto* prop:Items)prop->SetHiddenInGame(true);
+        Key->SetVisibility(false);
+        Rim->SetVisibility(false);
+    }
     void Frame(int id,double time,FVector eye,FRotator angle)
     {
         if(Selected!=id)
@@ -81,6 +88,13 @@ struct FShowroom
         Rim->SetWorldLocation(camera.TransformPosition({209.,87.,52.}));
     }
 };
+void FGame::Deploy()
+{
+    const bool same=Hall && Hall->Identity==FObjectKey(Owner.Site.Get()) && Owner.Site->DistrictId==Map;
+    if(same)Hall->Dismiss();
+    Hall.Reset();
+    if(!same || !Owner.Site->EnterDistrict()) Owner.ChangeSite(Map,true,true);
+}
 void FGame::Surround()
 {
     if(Stage)return;

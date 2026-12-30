@@ -1,5 +1,6 @@
 #include "RuinsMode.h"
 #include "Play/Arena.h"
+#include "Tasks/Task.h"
 #include "Art/Works.h"
 #include "Art/Rain.h"
 #include "Combat/Surface.h"
@@ -218,6 +219,17 @@ UProceduralMeshComponent* AWorksSite::MakePiece(AActor& owner,const Volga::Mesh&
     prop->SetHiddenInGame(true);
     return prop;
 }
+struct FPreparedArena
+{
+    UE::Tasks::TTask<TSharedPtr<Volga::Play::Arena>> Loading;
+};
+bool AWorksSite::EnterDistrict()
+{
+    if(!Preparing || Land)return false;
+    Land=Preparing->Loading.GetResult();
+    Preparing.Reset();
+    return Land && Land->district==DistrictId;
+}
 void AWorksSite::ConstructSite(int32 district,bool playing)
 {
     using namespace Volga;
@@ -240,6 +252,7 @@ void AWorksSite::ConstructSite(int32 district,bool playing)
     }
     ShotSurface=MakeShared<Arsenal::FSurface>();
     ShotSurface->Build(site.main);
+    const size_t geometry=site.main.indices.size(),vertices=site.main.vertices.size();
     auto pools=MakeRunoff(site.main,DistrictId);
     Weather=MakeShared<FWorksWeather>();
     Weather->Rain.Project(site.main);
@@ -304,6 +317,31 @@ void AWorksSite::ConstructSite(int32 district,bool playing)
         bulb->SetAttenuationRadius(lamp.radius*100.f);
         bulb->SetWorldLocation(Axis(lamp.at)*100.);
         bulb->RegisterComponent();
+    }
+    if(!playing && !FParse::Param(FCommandLine::Get(),TEXT("WorksViews"))
+        && !FParse::Param(FCommandLine::Get(),TEXT("WorksReview"))
+        && !FParse::Param(FCommandLine::Get(),TEXT("WorksWalk"))
+        && !FParse::Param(FCommandLine::Get(),TEXT("WorksFilm")))
+    {
+        // The lobby already has the exact match geometry. Transfer it after
+        // upload and prepare the same cover and walking grid as the server.
+        // Cosmetic runoff added after the shot mesh is deliberately excluded.
+        site.main.indices.resize(geometry);
+        site.main.vertices.resize(vertices);
+        Preparing=MakeShared<FPreparedArena>();
+        TWeakPtr<FPreparedArena> ticket=Preparing;
+        auto blocks=MakeShared<Works>();
+        blocks->district=DistrictId;
+        blocks->main=std::move(site.main);
+        blocks->solid=std::move(site.solid);
+        Preparing->Loading=UE::Tasks::Launch(UE_SOURCE_LOCATION,[ticket,blocks]()
+        {
+            TSharedPtr<Volga::Play::Arena> result;
+            if(!ticket.IsValid())return result;
+            result=MakeShared<Volga::Play::Arena>();
+            result->Build(*blocks);
+            return result;
+        },UE::Tasks::ETaskPriority::BackgroundNormal);
     }
     BuildMs=(FPlatformTime::Seconds()-stamp)*1000.;
     UE_LOG(LogTemp,Display,TEXT("%s | %d triangles, %d collision, %d groups. %.1f ms"),UTF8_TO_TCHAR(Volga::Block(DistrictId).name),SurfaceCount,SolidCount,Batches,BuildMs);

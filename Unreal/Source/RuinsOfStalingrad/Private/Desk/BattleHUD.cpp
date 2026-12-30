@@ -46,6 +46,7 @@ void FPrint::Destination(Volga::Vec pos,const FString& title,uint32 color,int gl
     }
     const float x=float(point.X),y=float(point.Y);
     const bool tight=(point-FVector2D(CX,CY)).SizeSquared()<9200.;
+    if(tight&&G.Picture->display.men[G.Slot].aim>.72)return;
     const float alpha=(tight?.33f:1.f)*opacity;
     const float r=glyph==2?5.f:glyph==0?14.f:10.5f;
     if(side)
@@ -214,7 +215,7 @@ void FPrint::Combat()
     {
         Rect(CX-70,bottom-2,140,3,Bar);
         Rect(CX-70,bottom-2,140.f*me.breath,3,me.steady?Ally:Silver);
-        if(me.aim>.25)Type(me.steady?TEXT("STEADY"):me.breath<.237?TEXT("RECOVER"):G.Preferences.Guides?TEXT("SHIFT    STEADY"):TEXT(""),CX,bottom-33,16,me.steady?Ally:Silver,Label,.5,223,.86,true);
+        if(me.aim>.25)Type(me.steady?TEXT("STEADY"):me.breath<.237?TEXT("RECOVER"):G.Preferences.Guides?TEXT("SHIFT    STEADY"):TEXT(""),CX,bottom-33,16,me.steady?Ally:Silver,Label,.5,223,.86f,true);
     }
     if(leader)
     {
@@ -299,7 +300,7 @@ void FPrint::MatchHud()
     Type(objective,left+44,72,17,Brass,Label,0,354,aim,true);
     if(G.Preferences.Guides && !me.aim)
         Type(G.Online?TEXT("M  MAP    X  MARK    V  TALK    H  HELP"):TEXT("M  MAP    X  MARK    TAB  TEAM    H  HELP"),
-            W-left,42,16,Silver,Mono,1,412,.92,true);
+            W-left,42,16,Silver,Mono,1,412,.92f,true);
     int n=0;
     for(const auto& hit:news.Feed)
     {

@@ -106,10 +106,33 @@ void Works::Shelter(int team)
         Crate(pos(s*3.05,-2.42),1.15,.99,1.08,.04*s);
         Crate(pos(s*3.05,-2.4,1.08),.97,.8,.67,.19*s);
         main.Box(pos(s*2.81,2.55,1.48),{1.01,.056,.74},Tar);
-        main.Lettering(pos(s*2.81,2.514,1.278),dir*-1.,((s>0.)!=bool(team))?">":"<",.405,Paper);
-        for(int i=-3;i<=3;++i)
-            main.Box(pos(i*1.42,0.,3.409),{.095,6.46,.124},Metal);
+        main.Lettering(pos(s*2.81,2.514,1.278),dir*-1.,((s>0.)!=bool(team))?"<":">",.405,Paper);
+        // Painted doors, worn thresholds and warm work lamps stand out
+        // from the colder yard and face the players' initial line of travel.
+        const Vec jamb=pos(s*4.06,-.819,1.4);
+        main.Box(jamb,{.39,.169,2.79},Iron);
+        main.Box(jamb-North*(s*.218),{.07,.177,1.94},Gold);
+        for(int n=-2;n<=2;++n)main.Box(jamb-North*(s*.262)+Up*(n*.388),{.037,.189,.155},Tar);
+        const auto light=pos(s*4.093,.541,2.791);
+        main.Box(light,{.38,2.98,.169},Iron);
+        main.Box(light-Up*.107,{.328,.875,.08},Tar);
+        glow.Box(light-Up*.161,{.194,.579,.051},0xf5c579);
+        lights.push_back({light-Up*.335,0xffce8f,93.f,3.31f});
+        for(int i=0;i<3;++i)
+        {
+            const auto v=pos(s*(2.96+.423*i),.224,.022);
+            for(double k:{-1.,1.})
+                main.Beam(v+dir*(k*.341),v+North*(s*.214),.086,.009,0xb58a41);
+        }
+        const Vec sill=pos(s*4.13,.42,.015);
+        main.Box(sill,{.281,2.37,.032},Metal);
+        for(int n=-2;n<=2;++n)
+            main.Box(sill+dir*(n*.407)+Up*.023,{.178,.043,.019},Iron);
+        main.Box(pos(s*4.83,2.89,1.379),{.073,3.739,.242},team?0x963d33:0x315d6c);
+        main.Box(pos(s*5.22,2.89,1.379),{.073,3.739,.242},team?0x963d33:0x315d6c);
     }
+    for(int i=-3;i<=3;++i)
+        main.Box(pos(i*1.42,0.,3.409),{.095,6.46,.124},Metal);
     // Front and back identification is consistent across the five districts.
     for(double sign:{-1.,1.})
     {
