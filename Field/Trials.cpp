@@ -117,11 +117,15 @@ int Simulate(const std::string& test,const std::string& root);
 int Rules();
 int Protocol();
 int Prediction();
+int Capacity(const std::string& root);
+int MapSheets(const std::string& root);
 int main(int argc,char** argv)
 {
     if(argc<2) return 2;
     const std::string test=argv[1];
     const std::string root=argc>2?argv[2]:".";
+    if(test=="capacity")return Capacity(root);
+    if(test=="sheets")return MapSheets(root);
     if(test=="rules")return Rules();
     if(test=="wire")return Protocol();
     if(test=="delay")return Prediction();
