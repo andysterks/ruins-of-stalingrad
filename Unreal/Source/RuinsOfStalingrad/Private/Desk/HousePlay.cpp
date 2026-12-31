@@ -19,7 +19,8 @@ void FHouseSite::UpdateSounds(FGame& game,double dt)
     const bool pair=Fall.strike.source==Source::Pass,bag=Fall.strike.source==Source::Charge;
     const double distance=FVector::Distance(Viewer,Unreal(Fall.strike.point));
     const float gain=FMath::Clamp(float(1.-(distance-9.)*.016),.38f,1.f);
-    if(!bag && plays(-3.))game.Stage->Sound(pair?ECue::Engines:ECue::Siren,.557f);
+    if(!bag && plays(-3.))
+        game.Stage->Sound(pair || Team(Trial.author)==1?ECue::Engines:ECue::Siren,.557f);
     if(bag && distance<8.)
         for(int n=1;n<=9;++n)if(plays(-.5*n))game.Stage->Sound(ECue::Score,.053f,1.43f);
     if(pair)
@@ -123,8 +124,9 @@ void FHouseSite::CrossStreet(FGame& game)
 
 void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
 {
-    const bool testKeys=(Take==14 && Frame>=Rate*24) || Take==18 || Take==23;
-    if(Take==23)TestField(game);
+    const bool testKeys=(Take==14 && Frame>=Rate*24) || Take==18 || Take==23 || Take==26;
+    const bool checksPause=Take==23 || Take==26;
+    if(checksPause)TestField(game);
     const auto tap=[&](const FKey& key){return (!Take||testKeys) && pc.WasInputKeyJustPressed(key);};
     const auto note=[&](const TCHAR* msg){Status=msg;Hint=2.3;};
     Hint=Approach(Hint,0.,dt);
@@ -139,7 +141,7 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
         game.Controls={};
         game.Owner.SetMenu(Paused);
         game.HoldFire=.23;
-        if(Take==23)Review(game);
+        if(checksPause)Review(game);
         return;
     }
     const bool ended=game.Local->state.phase==Victory;
@@ -153,7 +155,7 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
     if(Paused)
     {
         if(tap(EKeys::Q))UKismetSystemLibrary::QuitGame(&game.Owner,&pc,EQuitPreference::Quit,false);
-        if(Take==23)Review(game);
+        if(checksPause)Review(game);
         return;
     }
     const auto& state=game.Local->state;
@@ -161,10 +163,10 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
     {
         game.Clean=false;
         if(tap(EKeys::Q))UKismetSystemLibrary::QuitGame(&game.Owner,&pc,EQuitPreference::Quit,false);
-        if(Take==23)Review(game);
+        if(checksPause)Review(game);
         return;
     }
-    if(Take && Take!=23)Rehearse(game);
+    if(Take && !checksPause)Rehearse(game);
     if(!Take || testKeys)
     {
         if(testKeys)game.FocusOK=true;
@@ -199,13 +201,19 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
             if(p.Alive())note(TEXT("Planting stopped  /  Charge kept"));
         }
         if(!playable || Trial.busy)Area=false;
-        if((five||six||seven)&&Trial.busy)note(TEXT("Wait for the debris to settle"));
-        if(playable && !Trial.busy)
+        const int team=Team(game.Slot);
+        const bool radioLocked=(five||seven) && !Trial.AirReady(team);
+        if(radioLocked)
+        {
+            Area=false;
+            note(Trial.AirLeft(team)?TEXT("Both aircraft share the air timer"):TEXT("No air calls left this round"));
+        }
+        else if((five||six||seven)&&Trial.busy)note(TEXT("Wait for the debris to settle"));
+        if(playable && !Trial.busy && !radioLocked)
         {
             if(seven)
             {
-                if(Trial.live && Trial.sortieUsed[Team(game.Slot)])note(TEXT("Air support already used"));
-                else if(External)note(TEXT("Press V to return to first person"));
+                if(External)note(TEXT("Press V to return to first person"));
                 else Area=!Area;
             }
             if(five||six)Area=false;
@@ -237,7 +245,6 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
                 if(five || (Area && tap(EKeys::LeftMouseButton)))
                 {
                     if(Trial.live && state.InHome(game.Slot))note(TEXT("Leave spawn protection to call support"));
-                    else if(Trial.live && Trial.sortieUsed[Team(game.Slot)])note(TEXT("Air support already used"));
                     else if(!Valid)note(!OpenSky(*Site->Land,p.Eye())?TEXT("Step out from under cover to call air support"):
                         TEXT("Aim at a visible surface or the ground"));
                     else if(!Call(game,Selected))note(TEXT("Air support unavailable"));

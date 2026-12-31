@@ -10,6 +10,13 @@ void FHouseSite::Sortie(double t)
 {
     const auto p=Unreal(Fall.strike.point);
     const FVector g(0.,0.,-4.905);
+    const auto twin=[&](){
+        (Volga::Play::Team(Trial.author)==1?Soviet:Pair).Set(0,FTransform(Heading,Craft));
+        const auto r=Heading.Quaternion();
+        for(int i=0;i<2;++i)
+            Prop.Set(i,FTransform(r*FQuat(FVector::ForwardVector,t*(98.+i*13.)),
+                Craft+r.RotateVector({3.193,i?3.417:-3.417,.081}),FVector(1.1)));
+    };
     Plane.Hide(0);Pair.Hide(0);Soviet.Hide(0);Prop.Hide(0);Prop.Hide(1);Bag.Hide(0);
     for(int i=0;i<Drops;++i)Bomb.Hide(i);
     if(Fall.strike.source==Source::Charge)
@@ -31,16 +38,7 @@ void FHouseSite::Sortie(double t)
         Heading=v.Rotation();
         Heading.Roll=3.;
         Craft=p+v*t+FVector(0.,0.,height+1.06-p.Z);
-        if(t<2.8)
-        {
-            (Volga::Play::Team(Trial.author)==1?Soviet:Pair).Set(0,FTransform(Heading,Craft));
-            for(int i=0;i<2;++i)
-            {
-                auto r=Heading.Quaternion();
-                Prop.Set(i,FTransform(r*FQuat(FVector::ForwardVector,t*(98.+i*13.)),
-                    Craft+r.RotateVector({3.193,i?3.417:-3.417,.081}),FVector(1.1)));
-            }
-        }
+        if(t<2.8)twin();
         for(int i=0;i<Drops;++i)
         {
             const double clock=t-i*gap;
@@ -70,7 +68,8 @@ void FHouseSite::Sortie(double t)
         Heading.Roll=-11.-24.*alpha;
         const auto mount=Heading.Quaternion();
         Craft+=mount.RotateVector({0.,0.,1.22});
-        if(t<2.41)
+        if(t<2.41 && Volga::Play::Team(Trial.author)==1)twin();
+        else if(t<2.41)
         {
             Plane.Set(0,FTransform(mount,Craft));
             Prop.Set(0,FTransform(mount*FQuat(FVector::ForwardVector,t*107.),Craft+mount.RotateVector({3.846,0.,.044})));

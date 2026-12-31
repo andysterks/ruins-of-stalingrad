@@ -80,10 +80,13 @@ void Doors(Arena& map,House h)
 void Counters(Arena& map,House h)
 {
     const auto loc=[&](Vec p){return Orient(h,p);};
+    enum class Mission { Charge, FirstCall, UpperWindow, Corridor };
     for(int team:{0,1})
     {
-        for(bool pilot:{false,true})
+        for(auto mission:{Mission::Charge,Mission::FirstCall,Mission::UpperWindow,Mission::Corridor})
         {
+            const bool pilot=mission!=Mission::Charge;
+            const bool follow=mission==Mission::UpperWindow || mission==Mission::Corridor;
             Match game(map);
             HouseTrial run;
             run.Begin(game,h==West17?14:8,true);
@@ -103,6 +106,15 @@ void Counters(Arena& map,House h)
             Expect(run.sapper.slot<0,"do not target own house");
             run.house.owner=run.defending=1-team;
             run.since=11*TickRate;
+            if(follow)
+            {
+                // The first call has cooled down, with a new sighting in
+                // either the upstairs bay or the hall behind the facade.
+                run.flights[team]=1;
+                run.sight[team]=loc(mission==Mission::UpperWindow?
+                    Vec{0.,Face-1.14,4.79}:Vec{0.,Center(Hall),1.31});
+                run.sightUntil[team]=game.state.tick+10*TickRate;
+            }
             bool injury=false;
             int consecutive=0;
             for(int j=0;j<34*TickRate&&!run.busy;++j)
@@ -124,13 +136,17 @@ void Counters(Arena& map,House h)
             if(!run.busy)continue;
             if(pilot)
             {
-                Expect(run.sortieUsed[team] && !run.sortieUsed[1-team] && !run.chargeUsed[who],"independent sortie stock");
-                Expect(run.target.source==(team?Source::Pass:Source::Dive),"faction aircraft");
+                Expect(run.flights[team]==(follow?2:1) && run.AirReady(1-team) && !run.chargeUsed[who],
+                    "independent sortie stock");
+                if(!follow)Expect(run.target.source==(team?Source::Pass:Source::Dive),"faction opening");
+                else if(mission==Mission::UpperWindow)Expect(run.target.source==Source::Dive,
+                    "observed defender at the front window draws a precision strike");
+                else Expect(run.target.source==Source::Pass,"distant corridor sighting prompts a wider follow-up");
             }
             else
             {
                 Expect(injury && consecutive==Planting::Duration-1,"fresh five-second hold after damage");
-                Expect(run.chargeUsed[who] && !run.chargeUsed[team] && !run.sortieUsed[team],"does not take leader's equipment");
+                Expect(run.chargeUsed[who] && !run.chargeUsed[team] && run.AirReady(team),"does not take leader's equipment");
                 Expect(run.elapsed==-HouseTrial::Fuse,"AI same fuse");
                 const auto mark=run.target;
                 while(run.elapsed<0)game.Advance({},&run);
@@ -152,6 +168,86 @@ void Counters(Arena& map,House h)
     lead.protection=0.;
     game.Advance({},&run);
     Expect(run.sapper.slot<0 && !run.orders,"AI respects overhead cover");
+}
+
+void Flights(const Arena& street)
+{
+    // Exercise every order of three mixed calls, on both sides. A missed
+    // run spends a call. A preview, early request or failed order spends none.
+    for(int leader:{0,1})for(int sequence=0;sequence<8;++sequence)
+    {
+        Match game(street);
+        HouseTrial trial;
+        trial.Begin(game,14,true);
+        game.Attendance(63);
+        const auto select=[&](Source type){
+            Target target;
+            Expect(Select(street,trial.structures,type,{6.,-3.,1.61},Unit({-1.,0.,-.153}),target),"open-air preview");
+            return target;
+        };
+        const int other=1-leader;
+        const auto dive=select(Source::Dive),pass=select(Source::Pass);
+        Expect(trial.AirLeft(leader)==3 && trial.AirReady(leader),"three fresh calls");
+        Expect(!trial.Arm(pass,leader+2) && trial.AirLeft(leader)==3,"rifleman cannot use the radio");
+        for(int j=0;j<3;++j)
+        {
+            const auto& strike=sequence&(1<<j)?pass:dive;
+            Expect(trial.Arm(strike,leader),"confirm chosen air order");
+            Expect(trial.AirLeft(leader)==2-j && trial.flights[other]==0,"one debit per mission");
+            Expect(!trial.Arm(pass,leader) && trial.AirLeft(leader)==2-j,"duplicate input ignored");
+            if(j==2)break;
+            Expect(trial.WaitSeconds(leader)==90 && trial.AirReady(other),"only caller's squad waits");
+            auto& actor=game.state.men[leader];
+            const auto life=actor.spawn;
+            actor.hp=0;actor.knocked=.8;
+            for(int k=1;k<90*TickRate;++k)
+            {
+                game.Advance({},&trial);
+                if(k==TickRate*30)Expect(trial.WaitSeconds(leader)==60,"timer follows the match clock");
+            }
+            Expect(actor.spawn>life && !trial.busy && trial.WaitSeconds(leader)==1 &&
+                !trial.Arm(pass,leader) && !trial.Arm(dive,leader) &&
+                trial.AirLeft(leader)==2-j,"both keys locked through tick 4499 and respawn");
+            game.Advance({},&trial);
+            Expect(trial.AirReady(leader) && trial.WaitSeconds(leader)==0,"ready exactly 90 seconds from confirmation");
+        }
+        for(int k=0;k<91*TickRate;++k)game.Advance({},&trial);
+        Expect(!trial.AirReady(leader) && trial.AirLeft(leader)==0 && !trial.Arm(dive,leader) &&
+            !trial.Arm(pass,leader),"no fourth call on either key");
+        Expect(trial.Arm(dive,other) && trial.AirLeft(other)==2,"opponent's radio is independent");
+        trial.Begin(game,19,true);
+        Expect(trial.AirLeft(0)==3 && trial.AirLeft(1)==3 && trial.AirReady(0) && trial.AirReady(1),"new round, new allotments");
+    }
+    // The opposing leader can respond as soon as debris clears, even
+    // while the first squad is counting down. Use all six in one round.
+    Match game(street);
+    HouseTrial trial;
+    trial.Begin(game,14,true);
+    game.Attendance(63);
+    for(int call=0;call<6;++call)
+    {
+        const int team=call%2;
+        const int time=(call/2*90+team*15)*TickRate;
+        for(int tick=int(game.state.tick);tick<time;++tick)game.Advance({},&trial);
+        Target mark;
+        Expect(Select(street,trial.structures,team?Source::Pass:Source::Dive,
+            {6.,-3.,1.61},Unit({-1.,0.,-.153}),mark),"counterstrike preview");
+        Expect(trial.AirReady(team) && trial.Arm(mark,team),"each squad can use its own window");
+        Expect(!trial.Arm(mark,1-team),"cannot overlap demolition sequences");
+        if(team && call<5)Expect(trial.WaitSeconds(0)==75 && trial.WaitSeconds(1)==90,
+            "opposing confirmation does not reset our clock");
+    }
+    Expect(trial.orders==6 && !trial.AirLeft(0) && !trial.AirLeft(1),"six total possible");
+    trial.Begin(game,19,false);
+    for(int n=0;n<4;++n)
+    {
+        Target mark;
+        Expect(Select(street,trial.structures,n%2?Source::Pass:Source::Dive,
+            {6.,-3.,1.61},Unit({-1.,0.,-.153}),mark) && trial.Arm(mark),"sandbox order");
+        for(int tick=0;tick<15*TickRate && trial.busy;++tick)game.Advance({},&trial);
+        Expect(!trial.busy && trial.AirReady(0) && !trial.WaitSeconds(0),"sandbox waits only for debris");
+    }
+    std::cout<<"Air support: both leaders, 16 sequences, staggered windows, free sandbox\n";
 }
 
 void Scars(const Works& block,const Structure& shell,Arena& stage)
@@ -273,7 +369,8 @@ void Scars(const Works& block,const Structure& shell,Arena& stage)
     {
         game.state.stats[i]={3,2,0,1};
         trial.chargeUsed[i]=true;
-        trial.sortieUsed[Team(i)]=true;
+        trial.flights[Team(i)]=1;
+        trial.airWait[Team(i)]=2410;
     }
     trial.Begin(game,11,false);
     Expect(trial.craters.empty() && trial.orders==0,"fresh ground on reset");
@@ -281,7 +378,7 @@ void Scars(const Works& block,const Structure& shell,Arena& stage)
     {
         const auto& line=game.state.stats[i];
         Expect(!line.kills && !line.deaths && !line.assists,"reset clears squad report");
-        Expect(!trial.chargeUsed[i] && !trial.sortieUsed[Team(i)],"fresh stock on both sides");
+        Expect(!trial.chargeUsed[i] && !trial.flights[Team(i)] && !trial.airWait[Team(i)],"fresh stock on both sides");
     }
 }
 }
@@ -299,6 +396,7 @@ int Assault()
         district.Build(main);
     }
     for(auto house:Both){Doors(district,house);Counters(district,house);}
+    Flights(district);
     Scars(street,shell,district);
     std::cout<<"Free placement and craters. Errors "<<faults<<"\n";
     return faults?1:0;

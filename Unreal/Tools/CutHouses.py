@@ -7,7 +7,7 @@ import subprocess
 
 here = Path(__file__).resolve().parent
 args = ArgumentParser(description=__doc__)
-args.add_argument("edit", choices=["tuning", "east", "eastpass", "compare", "breach", "light", "street", "dive", "scatter", "player", "reel", "all", "craters", "charges"])
+args.add_argument("edit", choices=["tuning", "east", "eastpass", "compare", "breach", "light", "street", "dive", "scatter", "player", "reel", "all", "craters", "charges", "shelter", "radio"])
 args.add_argument("--ffmpeg", default="ffmpeg")
 args.add_argument("--folder", type=Path, default=here.parent / "Saved" / "HouseLab")
 args.add_argument("--out", type=Path, default=here.parents[1] / "scratch" / "Reviews" / "TwinHouses")
@@ -195,9 +195,20 @@ def reel():
     print(f"Saved {dest}")
 
 
-# The review script only needs these four takes. Archived comparisons
-# and individual trials remain optional edits for regression work.
-if args.edit == "craters":
+# The radio fixture advances the real simulation during each quiet wait.
+# Cut at those boundaries so the viewer can see where time has elapsed.
+if args.edit == "shelter":
+    player(25, "Crater-Cover", 17)
+elif args.edit == "radio":
+    field_test("Air-Orders.mp4", [
+        (26, 0, 142, "PREVIEW    /    CANCEL    /    STUKA"),
+        (26, 243, 340, "FIRST CALL    /    SINGLE DIVE"),
+        (26, 380, 465, "BOTH AIRCRAFT SHARE THE TIMER"),
+        (26, 465, 596, "77 SECONDS LATER    /    BOMBER"),
+        (26, 728, 850, "FOUR BOMBS    /    ONE CALL"),
+        (26, 990, 1110, "NEXT WINDOW    /    LAST CALL"),
+    ])
+elif args.edit == "craters":
     field_test("Crater-Walk.mp4", [
         (19, 119, 447, "LIGHT BOMBER    /    FOUR MISSES"),
         (18, 120, 651, "STUKA    /    STREET IMPACT"),

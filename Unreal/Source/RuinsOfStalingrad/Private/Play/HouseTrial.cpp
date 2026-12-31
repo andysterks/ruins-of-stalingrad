@@ -143,8 +143,8 @@ bool HouseTrial::Arm(Target aim,int from)
     const bool bomb=aim.source!=Source::Charge;
     if(busy || from<0 || from>=Players || (bomb&&Class(from)!=Leader))return false;
     const int team=Team(from);
-    if(!bomb && !Carries(from))return false;
-    if(live && (bomb?sortieUsed[team]:chargeUsed[from]))return false;
+    if(bomb && !AirReady(team))return false;
+    if(!bomb && (!Carries(from) || (live && chargeUsed[from])))return false;
     const auto& hold=planting[from];
     if(!bomb && (hold.ticks<Planting::Duration || hold.slot!=from ||
         (hold.mark.point-aim.point).Sq()>.000001 || hold.mark.side!=aim.side))return false;
@@ -158,7 +158,12 @@ bool HouseTrial::Arm(Target aim,int from)
     ++orders;
     planting={};
     sapper={};
-    if(bomb)sortieUsed[team]=true;else chargeUsed[from]=true;
+    if(!bomb)chargeUsed[from]=true;
+    else if(live)
+    {
+        ++flights[team];
+        if(AirLeft(team)>0)airWait[team]=AirCooldown;
+    }
     elapsed=bomb?-Lead:-Fuse;
     bricks.clear();
     Random dice{(structure.seed*0xbebba371u+failure.end.count*0x09ee78c1u)|1u};
@@ -253,6 +258,9 @@ void HouseTrial::MoveBricks(Match& match)
 void HouseTrial::Step(Match& match)
 {
     auto& state=match.state;
+    // The cooldown uses the match clock. A confirmed mission starts it.
+    // Leaving the pause menu or spawning a replacement never changes it.
+    if(live)for(auto& wait:airWait)if(wait>0)--wait;
     if(busy)
     {
         if(live)Withdraw(match);
@@ -295,6 +303,7 @@ void HouseTrial::Step(Match& match)
     for(auto& p:state.men) if(p.Alive())Support(p,match.field.floor);
     if(!live){state.clock=RoundTime;return;}
     house.Sample(state);
+    if(!craters.empty())IncomingFire(match);
     if(state.clock>0.)Assault(match);
     for(int j=0;j<Players;++j)
     {

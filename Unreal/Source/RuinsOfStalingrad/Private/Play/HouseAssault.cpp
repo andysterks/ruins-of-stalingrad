@@ -26,7 +26,7 @@ bool CanWork(const Round& state,int i)
         !p.throwing && !p.Climbing() && p.kit<=Secondary && !p.load && !p.change &&
         !p.aid && !p.fireGrace && p.lastHit>.73 && p.lastShot>.38;
 }
-Source Aircraft(int team){return team?Source::Pass:Source::Dive;}
+double ClearanceFor(Source type){return type==Source::Pass?9.75:7.15;}
 }
 
 Input HouseTrial::Order(Match& match,int i)
@@ -49,8 +49,21 @@ Input HouseTrial::Order(Match& match,int i)
         match.state.tick<breachUntil && !Inside(house.goal,me.pos) &&
         (me.pos-breach).FlatSq()<Square(20.))post=breach;
 
+    const auto& hole=refuge[i];
+    if(hole.react && hole.life==me.spawn && match.state.tick>=hole.react)
+    {
+        brain.cover=hole.spot;
+        brain.duck=.8;
+        post=hole.spot;
+    }
     auto input=brain.Decide(i,match.state,match.field,&post);
     input.tap&=~uint16_t(BringBarrage);
+    if(TakeCover(match,i,input))
+    {
+        if(working)sapper.fitting=false;
+        brain.last=input;
+        return input;
+    }
     if(!working)return input;
     // The approach still uses normal route finding, reaction delay, cover,
     // weapons and grenade avoidance. Only take over the last step and hands.
@@ -84,7 +97,8 @@ bool HouseTrial::SendPlane(Match& match,int team)
 {
     const auto& state=match.state;
     const int i=team;
-    if(!Computer(match,i) || sortieUsed[team] || !CanWork(state,i) || !OpenSky(match.field,state.men[i].Eye()))return false;
+    if(!Computer(match,i) || !AirReady(team) || !CanWork(state,i) ||
+        refuge[i].react || !OpenSky(match.field,state.men[i].Eye()))return false;
     const auto& leader=state.men[i];
     const auto& brain=match.crew[i];
     if(brain.visible && (brain.seen-leader.pos).Sq()<Square(16.))return false;
@@ -95,11 +109,21 @@ bool HouseTrial::SendPlane(Match& match,int team)
     const auto& structure=structures[h];
     double best=-1.e9;
     Vec face;
+    Source selected=Source::Dive;
     for(int n=-4;n<=4;++n)
     {
         if(structure.Gone(n,Room,row))continue;
         const auto at=Orient(h,{Width*n,Center(row),4.89});
-        const double clearance=team?9.75:7.15;
+        // Keep each faction's opening tactic. Later, spread a pass over
+        // intact rooms or finish a weakened bay with a single aimed dive.
+        const bool weak=structure.Gone(n,Lower,row) || structure.Gone(n,Roof,row);
+        const bool sighting=state.tick<sightUntil[team];
+        // Only a sighting near this room justifies a precision strike.
+        // Other sightings still help choose a side of the house.
+        const bool spotted=sighting && (sight[team]-at).Sq()<Square(Width*.64);
+        const bool precision=flights[team]==0 ? !team : weak || spotted || state.clock<35.;
+        const Source type=precision?Source::Dive:Source::Pass;
+        const double clearance=ClearanceFor(type);
         for(double dx:{-1.38,1.38})
         {
             const Vec wall=Orient(h,{Width*n+dx,Center(row),4.89});
@@ -114,14 +138,15 @@ bool HouseTrial::SendPlane(Match& match,int team)
             const auto landing=Orient(h,{Orient(h,point).x,Center(row)-Outward(row)*1.08,6.62});
             const auto stop=eye+leader.velocity.Flat()*(leader.velocity.Flat().Length()/36.8);
             if(AtRisk(state,i,landing,clearance) || (landing-stop).FlatSq()<Square(clearance+.21))continue;
-            const double contact=state.tick<sightUntil[team]?std::sqrt((sight[team]-at).FlatSq()):std::abs(Width*n);
+            const double contact=sighting?std::sqrt((sight[team]-at).FlatSq()):std::abs(Width*n);
             const double score=(structure.Gone(n,Lower,row)?4.:0.)-contact*.53-hit.range*.029-
                 (structure.Gone(n,Roof,row)?2.:0.)+dir.Dot(Direction(leader.yaw,leader.pitch));
-            if(score>best){best=score;face=point;}
+            if(score>best){best=score;face=point;selected=type;}
         }
     }
     if(best< -1.e6)return false;
     sapper={i,leader.spawn,state.tick,leader.pos,face,false,true};
+    sapper.aircraft=selected;
     return true;
 }
 
@@ -135,8 +160,8 @@ bool HouseTrial::SendSapper(Match& match,int team)
     for(int i:{team+2,team})
     {
         const auto& man=state.men[i];
-        if(!Computer(match,i) || chargeUsed[i] || !man.Alive() || man.Climbing() ||
-            Inside(h,man.pos) || (i==team && !sortieUsed[team] && state.clock>60.))continue;
+        if(!Computer(match,i) || chargeUsed[i] || !man.Alive() || man.Climbing() || refuge[i].react ||
+            Inside(h,man.pos) || (i==team && flights[team]==0 && state.clock>60.))continue;
         double best=-1.e9;
         Vec post,brick;
         int chosen=0;
@@ -253,10 +278,11 @@ void HouseTrial::Assault(Match& match)
         {
             if(++sapper.aligned<TickRate/2)return;
             Target mark;
-            if(!CanWork(state,i) || !Select(match.field,structures,Aircraft(team),me.Eye(),dir,mark)
+            const auto clearance=ClearanceFor(sapper.aircraft);
+            if(!CanWork(state,i) || !Select(match.field,structures,sapper.aircraft,me.Eye(),dir,mark)
                 || mark.side!=house.goal || !OnBuilding(house.goal,mark.order)
-                || AtRisk(state,i,mark.order,team?9.75:7.15)
-                || (mark.order-me.pos).FlatSq()<Square(team?9.75:7.15)
+                || AtRisk(state,i,mark.order,clearance)
+                || (mark.order-me.pos).FlatSq()<Square(clearance)
                 || !Arm(mark,i)){cancel();return;}
         }
         else

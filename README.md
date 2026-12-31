@@ -20,7 +20,7 @@ Use **V** to talk through your Windows default microphone in an online room. **F
 
 ### Local experiment
 
-[Twin Houses](House17.md) is an offline destruction and area-control test on this branch. Each round chooses House 16 or 17. Both can collapse. Hold **6** on a nearby surface for five seconds, then use the separate five-second fuse to get clear. Under open sky, **5** calls a Stuka and **7** previews a four-bomb run. Street impacts leave craters you can enter. Press **Esc** in Twin Houses or hold **Tab** for the round’s K/D report. The normal shortcut and published downloads still open Dispatch.
+[Twin Houses](House17.md) is an offline destruction and area-control test on this branch. Each round chooses House 16 or 17. Both can collapse. Hold **6** on a nearby surface for five seconds, then use the separate five-second fuse to get clear. Under open sky, **5** calls a Stuka and **7** previews a four-bomb run. Each squad gets three calls in any mix, with 90 seconds between confirmed orders. The sandbox allows unlimited calls. Street impacts leave craters you and the bots can use for cover. Press **Esc** in Twin Houses or hold **Tab** for the round’s K/D report. The normal shortcut and published downloads still open Dispatch.
 
 ## Dispatch
 

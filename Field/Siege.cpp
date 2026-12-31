@@ -29,7 +29,8 @@ int Siege(const std::string& argument)
     HouseStage film;
     int attempts[2]{},projects[2]{},starts[2]{},planted[2]{},air[2]{},survived[2]{};
     bool spent[Players]{};
-    int dead=0,flips=0,owner=-1,faults=0;
+    int dead=0,flips=0,owner=-1,faults=0,cover[2]{};
+    uint32_t lastFlight[2]{};
     const auto check=[&](bool valid,const char* label){
         if(!valid){std::cerr<<"FAIL "<<seed<<" t "<<game.state.tick*TickTime<<" "<<label<<"\n";++faults;}
     };
@@ -39,7 +40,17 @@ int Siege(const std::string& argument)
         const auto before=run.sapper;
         const int placed=before.slot<0?0:run.planting[before.slot].ticks;
         const auto order=run.orders;
+        const auto beforeCover=run.refuge;
         game.Advance({},&run);
+        for(int i=0;i<Players;++i)
+        {
+            if(!beforeCover[i].low && run.refuge[i].low)
+            {
+                const auto& man=game.state.men[i];
+                check(man.Down() && man.pos.z<-.25,"using the crater");
+                ++cover[Team(i)];
+            }
+        }
         if(owner!=run.house.owner){++flips;owner=run.house.owner;}
         for(auto& event:game.events)if(event.what==Kind::Knockout)++dead;
         const int active=run.sapper.slot;
@@ -57,7 +68,7 @@ int Siege(const std::string& argument)
             const auto& mark=run.target;
             const auto& who=game.state.men[slot];
             const bool plantedHere=mark.source==Source::Charge;
-            std::cout<<"  at "<<game.state.tick*TickTime<<" s "<<Names[slot]<<" "<<(plantedHere?"charge":team?"bomber":"Stuka")
+            std::cout<<"  at "<<game.state.tick*TickTime<<" s "<<Names[slot]<<" "<<(plantedHere?"charge":mark.source==Source::Pass?"bomber":team?"dive":"Stuka")
                 <<" mark ("<<mark.order.x<<","<<mark.order.y<<","<<mark.order.z<<") damage "
                 <<run.failure.changed.count()<<" pits "<<run.failure.cuts.size()<<"\n";
             check(owner==1-team,"only attackers demolish");
@@ -74,9 +85,11 @@ int Siege(const std::string& argument)
             else
             {
                 ++air[team];
-                check(slot==team && air[team]==1,"one aircraft per team leader");
+                check(slot==team && air[team]<=3 && run.AirLeft(team)==3-air[team],"one call per accepted order");
+                check(!lastFlight[team] || game.state.tick-lastFlight[team]>=90*TickRate,"90s between air missions");
+                lastFlight[team]=game.state.tick;
                 check(OpenSky(district,who.Eye()),"caller in open");
-                check(mark.Count()==(team?4:1),"air load");
+                check(mark.Count()==(mark.source==Source::Pass?4:1),"air load");
             }
         }
     }
@@ -88,6 +101,6 @@ int Siege(const std::string& argument)
         <<" tries "<<attempts[0]<<" "<<attempts[1]<<" radio "<<projects[0]<<" "<<projects[1]
         <<" air "<<air[0]<<" "<<air[1]<<" holds "<<starts[0]<<" "<<starts[1]
         <<" satchels "<<planted[0]<<" "<<planted[1]<<" clear "<<survived[0]<<" "<<survived[1]
-        <<" stages "<<film.applied<<" errors "<<faults<<"\n";
+        <<" cover "<<cover[0]<<" "<<cover[1]<<" stages "<<film.applied<<" errors "<<faults<<"\n";
     return faults?1:0;
 }

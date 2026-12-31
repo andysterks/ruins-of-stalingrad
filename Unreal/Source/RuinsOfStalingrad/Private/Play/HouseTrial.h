@@ -41,10 +41,26 @@ struct HouseTrial
     Occupation house;
     std::vector<Brick> bricks;
     Breakage::Craters craters;
+    // Local tactical state only. A bot can enter a hole, hunker below
+    // the rim, then release its stance and rejoin the squad.
+    struct Refuge
+    {
+        Vec spot;
+        uint32_t react=0,leave=0,limit=0,retry=0;
+        int life=0;
+        bool low=false;
+    };
+    std::array<Refuge,Players> refuge{};
     int elapsed=0,injuries=0,buried=0,author=0;
     unsigned wounded=0;
     bool live=false,busy=false;
-    bool sortieUsed[2]{},chargeUsed[Players]{};
+    static constexpr int AirLimit=3;
+    static constexpr int AirCooldown=90*TickRate;
+    int flights[2]{},airWait[2]{};
+    int AirLeft(int team) const {return AirLimit-flights[team];}
+    int WaitSeconds(int team) const {return (airWait[team]+TickRate-1)/TickRate;}
+    bool AirReady(int team) const {return !live || (AirLeft(team)>0 && !airWait[team]);}
+    bool chargeUsed[Players]{};
     // The human leader keeps their own satchel and controls their squad's
     // aircraft. The rifleman carries a second charge on both teams.
     static bool Carries(int slot){return Class(slot)==Leader || Class(slot)==Rifle;}
@@ -56,6 +72,7 @@ struct HouseTrial
         Vec stand,face;
         bool fitting=false,radio=false;
         int aligned=0;
+        Breakage::Source aircraft=Breakage::Source::Dive;
     } sapper;
     int defending=-1;
     uint32_t since=0,restUntil[2]{},tryAgain=0;
@@ -83,6 +100,8 @@ private:
     bool SendPlane(Match& match,int team);
     bool SendSapper(Match& match,int team);
     void Withdraw(Match& match);
+    void IncomingFire(const Match& match);
+    bool TakeCover(Match& match,int slot,Input& input);
     void Blast(Match& match,Vec at,double radius);
     void Harm(Match& match,int slot,int damage,Vec here,Vec dir);
 };

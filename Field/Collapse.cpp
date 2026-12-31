@@ -505,7 +505,8 @@ int Collapse()
                 Check(run.Arm(hit,0),"one air order");
             }
             film.Update(game,run,district,street,shell);
-            if(n==TickRate*60)Check(!run.Arm(hit,0),"one plane in combat");
+            if(n==TickRate*60)Check(run.AirLeft(0)==2 && run.WaitSeconds(0)==63 && !run.Arm(hit,0),
+                "second aircraft waits for the cooldown");
             game.Advance({},&run);
             if(owner!=run.house.owner){++flips;owner=run.house.owner;}
             for(int i=0;i<2;++i)if(first[i]<0 && run.house.bodies[i])first[i]=n;

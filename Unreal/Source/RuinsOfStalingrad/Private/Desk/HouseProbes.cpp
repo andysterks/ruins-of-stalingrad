@@ -26,6 +26,8 @@ int FHouseSite::Duration() const
     case 22:return 19;
     case 23:return 10;
     case 24:return 16;
+    case 25:return 17;
+    case 26:return 37;
     default:return 12;
     }
 }
@@ -41,11 +43,23 @@ void FHouseSite::TestField(FGame& game)
     };
     if(Frame==-36)
     {
-        Reset(game,14u,bot||report);
+        Reset(game,14u,bot||report||Take==25||Take==26);
         game.Clean=false;
         auto& match=*game.Local;
         auto& lead=match.state.men[0];
-        if(Take==18)lead.pos={6.45,-2.63,0.};
+        if(Take==18 || Take==26)lead.pos={6.45,-2.63,0.};
+        if(Take==25 || Take==26)
+        {
+            match.Attendance(63);
+            lead.protection=0.;
+            if(Take==25)
+            {
+                lead.pos={-18.66,-3.32,0.};
+                auto& actor=match.state.men[3];
+                actor.pos={-10.24,-3.32,0.};
+                actor.protection=0.;
+            }
+        }
         if(Take==20)lead.pos={1.44,-24.61,0.};
         if(Take==21)lead.pos={-.54,-17.92,0.};
         if(bot)
@@ -90,7 +104,8 @@ void FHouseSite::TestField(FGame& game)
     };
     // The crossing and roster tests use player-controller input. A render
     // frame can fall between match ticks. Only Simulate consumes key taps.
-    if(Take!=18 && Take!=23)game.Controls={};
+    if(Take!=18 && Take!=23 && Take!=26)game.Controls={};
+    if(Take==25)game.Clean=t>=2.22 && t<14.11;
     if(Take==18)
     {
         game.Aim.yaw=Pi;
@@ -192,6 +207,94 @@ void FHouseSite::TestField(FGame& game)
             if(Take==22)test(actor.Alive() && Trial.chargeUsed[2] && !Trial.chargeUsed[0],TEXT("Otto survives, own kit retained"));
         }
     }
+    else if(Take==25)
+    {
+        // An actual missed shot alerts Lev. From this point movement,
+        // reaction, stance and the decision to leave belong to the bot.
+        auto& match=*game.Local;
+        const auto& actor=match.state.men[3];
+        const Vec street{-4.66,-3.32,0.};
+        const auto aim=street-me.Eye();
+        game.Aim={aim.Heading(),aim.Elevation()+Smooth(8.2,9.7,t)*(.071-aim.Elevation())-.159*Smooth(10.5,13.42,t)};
+        if(Frame==Rate)test(call(Source::Dive),TEXT("Order a street strike"));
+        if(Frame==9*Rate)test(Trial.craters.size()==1 && PavingNow && !Pending &&
+            (Trial.target.point-street).Sq()<.1 && actor.Alive(),TEXT("Soldier at the edge of a real crater"));
+        if(Frame==10*Rate)match.Attendance(63^(1<<3));
+        if(t>=9.5 && t<10.24)game.Controls.held=AimIn;
+        if(t>=10. && t<10.24)game.Controls.held|=HoldTrigger;
+        if(Frame==10*Rate+Rate/3)test(me.ammo[0]<Weapons[0].clip && actor.suppressed>0. &&
+            actor.hp==100,TEXT("Near miss, no wound"));
+        if(Frame==12*Rate)
+        {
+            test(Trial.refuge[3].low && actor.Alive() && actor.Down() && actor.pos.z<-.35,
+                TEXT("Bot went prone in street crater"));
+            test(!match.field.scene.Clear(me.Eye(),actor.Eye()),TEXT("Bank between shooter and bot"));
+        }
+        if(Frame==16*Rate)test(actor.Alive() && !actor.Down() && !Trial.refuge[3].react &&
+            actor.velocity.FlatSq()>.04,TEXT("Alive and moving again"));
+    }
+    else if(Take==26)
+    {
+        // Drive both aircraft via the player controls. Skip only the
+        // uneventful wait using regular match ticks, preserving the timer.
+        game.Aim={Pi,-.145};
+        const auto press=[&](int second,const FKey& k){
+            if(Frame==Rate*second)key(k,true);
+            if(Frame==Rate*second+2)key(k,false);
+        };
+        press(1,EKeys::Seven);
+        if(Frame==Rate*2)test(Area && Valid && Trial.AirLeft(0)==3,TEXT("Preview is free"));
+        press(2,EKeys::RightMouseButton);
+        if(Frame==Rate*3)test(!Area && !Trial.orders && Trial.AirReady(0),TEXT("Cancel keeps aircraft ready"));
+        press(3,EKeys::Five);
+        // The controller queues a press for the following frame. Measure
+        // from the simulation tick that actually accepted the request.
+        const auto timerMatches=[&](){
+            const int age=Trial.elapsed+HouseTrial::Lead;
+            return age>=TickRate && age<2*TickRate && Trial.WaitSeconds(0)==89 &&
+                Trial.airWait[0]==HouseTrial::AirCooldown-age;
+        };
+        if(Frame==Rate*4+Rate/2)test(Trial.orders==1 && Trial.target.source==Source::Dive &&
+            Trial.AirLeft(0)==2 && timerMatches(),TEXT("Stuka starts shared countdown"));
+        if(Frame==Rate*14)test(!Trial.busy && !Trial.AirReady(0) && Trial.AirReady(1),
+            TEXT("Only the calling squad rearming"));
+        press(14,EKeys::Seven);
+        if(Frame==Rate*15+Rate/2)
+        {
+            test(!Area && Trial.AirLeft(0)==2 && Trial.orders==1,TEXT("No bomber during Stuka cooldown"));
+            for(int tick=0;tick<TickRate*77;++tick)game.Local->Advance({},&Trial);
+            game.Picture->Intake(game.Local->state,0);
+            test(Trial.WaitSeconds(0)==1,TEXT("Last second before rearm"));
+        }
+        if(Frame==Rate*17)test(Trial.AirReady(0),TEXT("Ready again after ninety seconds"));
+        press(17,EKeys::Seven);
+        press(18,EKeys::LeftMouseButton);
+        if(Frame==Rate*19+Rate/2)test(!Area && Trial.orders==2 && Trial.target.source==Source::Pass &&
+            Trial.AirLeft(0)==1 && timerMatches() && Trial.AirLeft(1)==3,
+            TEXT("Four bombs cost one call and restart the timer"));
+        press(20,EKeys::Escape);
+        if(Frame==Rate*20+Rate/2)TestAmmo=Trial.airWait[0];
+        if(Frame==Rate*21)test(Paused && TestAmmo>0 && TestAmmo==Trial.airWait[0],
+            TEXT("Pausing freezes the air timer"));
+        press(21,EKeys::Escape);
+        if(Frame==Rate*22)test(!Paused && Trial.airWait[0]<TestAmmo,
+            TEXT("Air clock resumes with the round"));
+        if(Frame==Rate*33)
+        {
+            test(!Trial.busy && !Pending && Trial.WaitSeconds(0)>0 && me.Alive(),
+                TEXT("Last call held back until the second mission clears"));
+            const int remaining=Trial.airWait[0];
+            if(!Trial.busy && !Pending)
+                for(int tick=0;tick<remaining;++tick)game.Local->Advance({},&Trial);
+            game.Picture->Intake(game.Local->state,0);
+        }
+        press(34,EKeys::Five);
+        if(Frame==Rate*35)test(Trial.AirLeft(0)==0 && Trial.orders==3 && !Trial.AirReady(0) &&
+            Trial.WaitSeconds(0)==0,TEXT("Third mission exhausts squad aircraft"));
+        press(35,EKeys::Seven);
+        if(Frame==Rate*36)test(!Area && Trial.orders==3 && Trial.AirLeft(1)==3,
+            TEXT("No fourth mission or charge to the enemy"));
+    }
     else if(report)
     {
         if(Frame==Rate)key(EKeys::Tab,true);
@@ -242,6 +345,31 @@ void FHouseSite::FieldCamera(FGame& game)
     {
         const auto v=Smooth(2.61,14.76,t);
         view({-9.2+15.52*v,5.22+1.7*v,6.431+8.164*v},{.84,-8.5,5.4-5.13*Smooth(6.22,12.,t)},73.);
+    }
+    if(Take==25 && t>=2.22 && t<14.11)
+    {
+        const auto impact=Unreal(Trial.target.point);
+        const auto& bot=game.Local->state.men[3];
+        const auto soldier=Unreal(bot.pos+Up*(bot.height*.50));
+        if(t<5.68)
+        {
+            // Look up the tram line into the dive before cutting to the street.
+            const double u=Smooth(2.22,5.68,t);
+            view(impact+FVector(5.2-4.*u,-2.87,2.68),
+                impact+FVector(-23.,0.,35.4+5.9*u),45.-12.*u);
+        }
+        else if(t<9.38)
+        {
+            const double u=Smooth(5.68,9.38,t);
+            const FVector look=impact+FVector(-1.45,0.,2.45*(1.-Smooth(5.68,7.15,t))+.30);
+            view(impact+FVector(5.8-u*5.9,-6.67,6.3+u*4.),look,73.);
+        }
+        else
+        {
+            const double u=Smooth(9.38,14.11,t);
+            const FVector focus=soldier+FVector(1.08*(1.-Smooth(9.8,12.1,t)),0.,0.);
+            view(focus+FVector(1.61-2.8*u,-4.35,1.28+1.18*u),focus,52.);
+        }
     }
     if(Take==24 && t>1.14)
         view({-15.66,4.14,6.41},{.32,-9.42,4.14},65.);

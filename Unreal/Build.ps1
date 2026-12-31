@@ -68,7 +68,7 @@ function Test-HousePackage([string]$Game) {
     # second while exercising the same controls at different frame rates.
     $Rate=[Math]::Min(120,$TestFPS)
     $Skip=[int]($Rate/2)
-    $Plan=[ordered]@{ '14'=26; '18'=6; '19'=3; '20'=6; '21'=6; '22'=4; '23'=5; '24'=2 }
+    $Plan=[ordered]@{ '14'=26; '18'=6; '19'=3; '20'=6; '21'=6; '22'=4; '23'=5; '24'=2; '25'=6; '26'=13 }
     foreach ($Take in $Plan.Keys) {
         $Start = [datetime]::UtcNow
         $Options = "-HouseLab -HouseFilm=$Take -HouseSkip=$Skip -RenderOffscreen -d3d11 -unattended -nosound -windowed -ResX=960 -ResY=540 -ForceRes -NoVSync -UseFixedTimeStep -FPS=$Rate -UserDir=`"$Verify`""

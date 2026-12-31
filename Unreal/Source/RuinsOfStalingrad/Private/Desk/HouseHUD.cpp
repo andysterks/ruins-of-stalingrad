@@ -19,6 +19,11 @@ void FPrint::House()
     const FString house=west?TEXT("HOUSE 17"):TEXT("HOUSE 16");
     const bool seated=p.Alive() && !lab.External;
     const float left=X+44,right=W-X-44;
+    const int squad=Team(G.Slot),leftAir=trial.AirLeft(squad),wait=trial.WaitSeconds(squad);
+    const auto radio=leftAir==0?FString::Printf(TEXT("AIR   0 / %d    SPENT"),HouseTrial::AirLimit):
+        wait?FString::Printf(TEXT("AIR   %d / %d    %d:%02d"),leftAir,HouseTrial::AirLimit,wait/60,wait%60):
+        FString::Printf(TEXT("AIR   %d / %d    %s"),leftAir,HouseTrial::AirLimit,
+            trial.busy?TEXT("ON HOLD"):TEXT("READY"));
     const auto name=[&](int team){return team==0?TEXT("GERMAN"):team==1?TEXT("SOVIET"):TEXT("NEUTRAL");};
     if(lab.Paused || end || G.Roster)
     {
@@ -44,6 +49,7 @@ void FPrint::House()
         else Type(TEXT("DAMAGE TEST"),x+width-43,y+81,20,Fade,Label,1);
         Squads(x,y+144,width,false);
         Type(TEXT("K/D   KILLS PER DEATH     /     --   NO DEATHS"),x+43,y+568,16,Fade,Mono);
+        if(trial.live && !end)Type(radio,x+width-43,y+566,18,leftAir?Brass:Fade,Mono,1);
         Rect(x+42,y+606,width-84,1,Border);
         Type(end?TEXT("ENTER   Next round"):lab.Paused?TEXT("ESC   Resume"):TEXT("Release TAB to return"),
             x+43,y+638,21,Brass,Bold);
@@ -100,8 +106,19 @@ void FPrint::House()
         if(state.tick<4*TickRate && p.aim<.38)
             ribbon(CX-184,116,368,west?TEXT("WEST   /   RED BRICK"):TEXT("EAST   /   OCHRE PLASTER"),Silver);
     }
-    const bool locked=trial.live&&trial.sortieUsed[Team(G.Slot)];
+    const bool locked=!trial.AirReady(squad);
     const bool spent=trial.live&&trial.chargeUsed[G.Slot];
+    if(trial.live && !end)
+    {
+        // The same three calls and the same timer serve both aircraft.
+        // Keep the meter visible during the order, even with enemies overhead.
+        const float x=right-397;
+        Rect(x,36,397,41,Ink,.86f*alpha);
+        for(int n=0;n<HouseTrial::AirLimit;++n)
+            Rect(x+17+n*24,52,19,8,n<leftAir?(wait?Brass:Ally):Bar,alpha);
+        Type(radio,right-17,46,19,leftAir?(wait?Brass:Ivory):Fade,Mono,1,285,alpha);
+    }
+    const float line=trial.live?79.f:36.f;
     if(lab.Holding)
     {
         const float fraction=float(trial.planting[G.Slot].ticks)/Planting::Duration;
@@ -126,13 +143,13 @@ void FPrint::House()
         if(!ours)
         {
             if(charge && near && remains>0.)
-                ribbon(right-375,36,375,FString::Printf(TEXT("SATCHEL NEARBY    /    %.1f s"),remains),Foe);
+                ribbon(right-397,line,397,FString::Printf(TEXT("SATCHEL NEARBY    /    %.1f s"),remains),Foe);
             else if(!charge && remains<=3. && lab.Clock<.55)
-                ribbon(right-375,36,375,TEXT("ENEMY AIRCRAFT    /    TAKE COVER"),Foe);
+                ribbon(right-397,line,397,TEXT("ENEMY AIRCRAFT    /    TAKE COVER"),Foe);
         }
         else
         {
-            ribbon(right-397,36,397,remains>0.?FString::Printf(TEXT("%s   /   %s    %.1f s"),*source,*address,remains):
+            ribbon(right-397,line,397,remains>0.?FString::Printf(TEXT("%s   /   %s    %.1f s"),*source,*address,remains):
                 FString::Printf(TEXT("%s   /   %s"),*address,trial.failure.changed.any()?TEXT("DEBRIS FALLING"):TEXT("IMPACT")),
                 remains<2.?Foe:Brass);
             if(!trial.live)
@@ -140,15 +157,16 @@ void FPrint::House()
         }
     }
     else if(lab.Area)
-        ribbon(right-381,36,381,TEXT("LMB   Confirm     RMB   Cancel"),Brass);
+        ribbon(right-397,line,397,TEXT("LMB   Confirm     RMB   Cancel"),Brass);
     else if(!lab.External || !trial.live)
     {
-        if(!locked)ribbon(right-337,36,337,TEXT("5   Stuka      7   Light bomber"),Ivory);
-        if(!spent && !lab.External)ribbon(right-337,locked?36:79,337,TEXT("Hold 6   Satchel   /   5 s"),Fade);
+        const float width=trial.live?397.f:337.f;
+        if(!locked)ribbon(right-width,line,width,TEXT("5   Stuka      7   Light bomber"),Ivory);
+        if(!spent && !lab.External)ribbon(right-width,line+(locked?0.f:43.f),width,TEXT("Hold 6   Satchel   /   5 s"),Fade);
     }
     const int worker=trial.sapper.slot;
     if(worker>=0 && Team(worker)==Team(G.Slot) && trial.planting[worker].ticks>0 && !lab.Area)
-        ribbon(right-337,122,337,FString::Printf(TEXT("%s   /   PLANTING   %.1f s"),*G.DisplayName(worker).ToUpper(),
+        ribbon(right-397,165,397,FString::Printf(TEXT("%s   /   PLANTING   %.1f s"),*G.DisplayName(worker).ToUpper(),
             (Planting::Duration-trial.planting[worker].ticks)*TickTime),Ally);
     if(seated && !lab.Holding && (lab.Area || (trial.busy && Team(trial.author)==Team(G.Slot) && lab.Clock<0. &&
         trial.target.source==Volga::Breakage::Source::Pass)))
