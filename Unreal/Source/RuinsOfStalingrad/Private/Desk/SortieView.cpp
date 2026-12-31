@@ -28,6 +28,20 @@ void FHouseSite::Sortie(double t)
             Bag.Set(0,FTransform(rot,p));
         }
     }
+    else if(IsBarrage(Fall.strike.source))
+    {
+        // A single shell is in the last half-second of its arc at a time.
+        const bool heavy=Fall.strike.source==Source::Artillery;
+        for(int i=0;i<Fall.strike.Count();++i)
+        {
+            const double dt=t-i*Fall.strike.Gap()*.02;
+            if(dt>=0. || dt<-.48)continue;
+            const double approach=heavy?18.:4.;
+            const FVector v(Volga::Play::Team(Trial.author)?-approach:approach,.64,heavy?-61.:-46.);
+            const auto end=Unreal(Fall.strike.At(i));
+            Bomb.Set(0,FTransform((v+2.*g*dt).Rotation(),end+v*dt+g*dt*dt,FVector(heavy?.44:.274)));
+        }
+    }
     else if(Fall.strike.source==Source::Pass)
     {
         const FVector q=Unreal(Fall.strike.At(1));

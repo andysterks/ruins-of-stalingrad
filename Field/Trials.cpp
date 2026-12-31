@@ -126,6 +126,9 @@ int Assault();
 int Shelter();
 int Siege(const std::string& argument);
 int Openings();
+int PrivateHouses();
+int Mortars();
+int Ruins();
 int main(int argc,char** argv)
 {
     if(argc<2) return 2;
@@ -138,6 +141,9 @@ int main(int argc,char** argv)
     if(test=="assault")return Assault();
     if(test=="shelter")return Shelter();
     if(test=="siege")return Siege(root);
+    if(test=="private")return PrivateHouses();
+    if(test=="mortars")return Mortars();
+    if(test=="ruins")return Ruins();
     if(test=="openings")return Openings();
     if(test=="rules")return Rules();
     if(test=="contacts")return Contacts();

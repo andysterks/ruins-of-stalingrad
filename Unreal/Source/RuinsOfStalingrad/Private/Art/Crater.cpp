@@ -45,7 +45,8 @@ struct Earth
             const double shape=.033*std::cos(4.*a+hole.spot.y)+.022*std::sin(7.*a+hole.spot.x);
             const double r=raw*(1.+shape*Smooth(0.,.83,raw));
             nearest=std::min(nearest,r);
-            const double bowl=-.344*hole.radius*(1.-Smooth(.061,1.02,r));
+            const double depth=hole.radius<2.?.263:.344;
+            const double bowl=-depth*hole.radius*(1.-Smooth(.061,1.02,r));
             const double crest=hole.radius*(.082+.019*std::sin(6.*a+.42)+.012*std::sin(11.*a))*
                 Smooth(.67,.98,r)*(1.-Smooth(.98,1.405,r));
             floor=std::min(floor,bowl);

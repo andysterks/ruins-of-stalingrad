@@ -21,7 +21,7 @@ constexpr Color Gold=0xc4964d, Brass=0xa57a41, Teal=0x42656a, Tar=0x21262b;
 constexpr Color Metal=0x667376, Paper=0xe5d6b6, Wood=0x885e40, Rust=0x714535;
 constexpr Color Floor=0x736e67, StoneGrey=0x8d847c, Dust=0xab937b;
 
-struct Fixture { Vec at; Color color; float power, radius; };
+struct Fixture { Vec at; Color color; float power, radius; int support=-1; };
 struct Works
 {
     Mesh main, glow, solid, sky, distant, people, hoist;
@@ -41,6 +41,8 @@ struct Works
     std::array<Flat,2> flats{};
     std::array<Span,2> laundry{},pavement{},chips{},rails{},runoff{};
     std::array<Span,2> litter[3]{};
+    struct Pendant {std::array<Span,2> geometry;size_t light;};
+    std::vector<Pendant> pendants;
     std::vector<std::array<Span,2>> roadside;
     void Loose(Span from){if(collapseSite)roadside.push_back({from,Mark()});}
     bool collapseSite=false;

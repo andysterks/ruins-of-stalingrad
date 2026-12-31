@@ -86,6 +86,7 @@ void FGame::Front()
     Radio.End();
     if(Online)Online->Drop();
     Online.Reset();
+    HoldMode=false;
     if(Owner.bThirdPerson) Owner.SetThirdPerson(false);
     Rest();
     Owner.GetCharacterMovement()->DisableMovement();
@@ -117,7 +118,7 @@ void FGame::Message(const FString& text,double duration)
 }
 void FGame::PickMap(int index)
 {
-    if(index<0 || index>=DistrictCount || Map==index)return;
+    if(HoldMode || index<0 || index>=DistrictCount || Map==index)return;
     if(Online&&Online->Ready()&&Page==EPage::Room)
     {
         if(Host())Online->Send(Wire::DistrictVote,index);
@@ -151,7 +152,7 @@ void FGame::Connect(bool hosting)
     Previous=Page;
     Panel(EPage::Wait);
     Notice=0.;
-    Online->Call(Map,Slot,hosting?FString():Entry,Preferences.Tag);
+    Online->Call(Map,Slot,hosting?FString():Entry,Preferences.Tag,hosting && HoldMode);
 }
 FString FGame::DisplayName(int index) const
 {
@@ -198,6 +199,7 @@ void FGame::BeginRound(uint32 seed)
     Picture=MakeShared<Observer>(*Owner.Site->Land,Slot,Online.IsValid());
     Stage=MakeShared<FFieldScene>();
     Stage->Init(Owner,Slot);
+    if(Online && Owner.Site->House)Owner.Site->House->LoadSounds(*this);
     SeenRoster=0;
     Elapsed=ElapsedMatch=0.;
     if(!Online)
@@ -237,6 +239,7 @@ void FGame::Cables(APlayerController& PC)
     }
     if(!Online->Ready())return;
     const auto& room=Online->Room;
+    HoldMode=room.Houses;
     if(room.Status==0)
     {
         if(Page==EPage::Wait||Page==EPage::Finished||Stage)
@@ -292,8 +295,19 @@ void FGame::Act(EAction action,int value)
         Preferences.Apply(Owner,true);
         Panel(Previous);break;
     case A::ClearName:Draft.Reset();break;
-    case A::Solo:Panel(EPage::Solo);break;
-    case A::Private:Panel(EPage::Host);break;
+    case A::Solo:HoldMode=false;Panel(EPage::Solo);break;
+    case A::Private:
+        DispatchMap=Map;
+        Panel(EPage::Host);
+        Act(A::Mode,1);
+        break;
+    case A::Mode:
+        if(page!=EPage::Host || Online)break;
+        if(!HoldMode)DispatchMap=Map;
+        HoldMode=value!=0;
+        Map=HoldMode?Tenements:DispatchMap;
+        Surround();
+        break;
     case A::Join:Panel(EPage::Join);Notice=0.;break;
     case A::Start:
         if(page==EPage::Join || page==EPage::Host)Connect(page==EPage::Host);

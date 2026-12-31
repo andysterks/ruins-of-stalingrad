@@ -8,10 +8,11 @@ param(
     [string]$Output=(Join-Path $PSScriptRoot '..\..\scratch\Reviews\TwinHouses'),
     [switch]$Street,
     [switch]$Support,
+    [switch]$Battery,
     [switch]$ReuseTakes
 )
 $ErrorActionPreference='Stop'
-if ($Street -and $Support) {throw 'Choose -Street or -Support for one set of takes.'}
+if (@($Street,$Support,$Battery | Where-Object {$_}).Count -gt 1) {throw 'Choose one set of takes.'}
 $Unreal=Split-Path -Parent $PSScriptRoot
 $Project=Join-Path $Unreal 'RuinsOfStalingrad.uproject'
 $Editor=Join-Path $Engine 'Binaries\Win64\UnrealEditor-Cmd.exe'
@@ -23,6 +24,7 @@ if (!$ReuseTakes) {
     $Frames=[ordered]@{'7'=300;'8'=300;'15'=360;'16'=1020}
     if ($Street) {$Frames=[ordered]@{'19'=480;'18'=660;'20'=510;'22'=570;'21'=510}}
     if ($Support) {$Frames=[ordered]@{'25'=510;'26'=1110;'27'=690}}
+    if ($Battery) {$Frames=[ordered]@{'28'=600;'31'=690;'32'=750;'33'=480}}
     foreach ($Take in $Frames.Keys) {
         $Start=[DateTime]::UtcNow
         $Flags=@('-game','-HouseLab',"-HouseFilm=$Take",'-HouseSkip=1','-RenderOffscreen','-unattended',
@@ -54,6 +56,7 @@ if (!$ReuseTakes) {
 $Cuts=[ordered]@{'all'='Twin-Houses.mp4'}
 if ($Street) {$Cuts=[ordered]@{'craters'='Crater-Walk.mp4';'charges'='Satchels.mp4'}}
 if ($Support) {$Cuts=[ordered]@{'shelter'='Crater-Cover.mp4';'radio'='Air-Orders.mp4';'map'='Bombing-Map.mp4'}}
+if ($Battery) {$Cuts=[ordered]@{'battery'='Gun-Battery.mp4';'listen'='Shell-and-Stuka.mp4';'piles'='House-17-Rubble.mp4';'mortars'='Mortar-Craters.mp4'}}
 foreach ($Cut in $Cuts.Keys) {
     & $Python "$PSScriptRoot\CutHouses.py" $Cut --ffmpeg $FFmpeg --out $Output
     if ($LASTEXITCODE -ne 0) {throw 'Twin Houses editing failed.'}

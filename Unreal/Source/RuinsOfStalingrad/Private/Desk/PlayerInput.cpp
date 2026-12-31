@@ -167,6 +167,7 @@ void FGame::Enlist(APlayerController& pc)
     }
     else if(Page==EPage::Solo||Page==EPage::Host||Page==EPage::Room)
     {
+        if(Page==EPage::Host && tap(EKeys::T))Act(EAction::Mode,HoldMode?0:1);
         if(tap(EKeys::Left))Act(EAction::MapPrev);
         if(tap(EKeys::Right))Act(EAction::MapNext);
         if(tap(EKeys::Tab))Pick(Slot^1);
@@ -187,10 +188,10 @@ void FGame::Keys(APlayerController& pc,double dt)
     if(tap(EKeys::F3))Settings(EAction::Stats,0);
     if(tap(EKeys::Escape)){Act(EAction::Back);return;}
     if(Page!=EPage::Playing){Enlist(pc);return;}
-    if(!Owner.Site->House)
+    if(!Owner.Site->House || Online)
     {
         if(tap(EKeys::F1)||tap(EKeys::H)){Guide=!Guide;MapOpen=false;Clean=false;}
-        if(tap(EKeys::M)){MapOpen=!MapOpen;Guide=false;Clean=false;}
+        if(!Owner.Site->House && tap(EKeys::M)){MapOpen=!MapOpen;Guide=false;Clean=false;}
         Roster=held(EKeys::Tab);
     }
     if(tap(EKeys::F8)) Clean=!Clean;
@@ -257,7 +258,7 @@ void FGame::Keys(APlayerController& pc,double dt)
     if(tap(EKeys::One))cmd.tap|=BringPrimary;
     if(tap(EKeys::Two))cmd.tap|=BringSidearm;
     if(tap(EKeys::Four))cmd.tap|=BringSmoke;
-    if(tap(EKeys::Five))cmd.tap|=BringBarrage;
+    if(!Owner.Site->House && tap(EKeys::Five))cmd.tap|=BringBarrage;
     if(tap(EKeys::MouseScrollDown)||tap(EKeys::MiddleMouseButton))cmd.tap|=NextKit;
     if(tap(EKeys::MouseScrollUp))cmd.tap|=PreviousKit;
 }

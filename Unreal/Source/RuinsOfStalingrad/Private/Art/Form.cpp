@@ -126,6 +126,9 @@ void Mesh::Append(const Mesh& source, Vec location, double yaw, double scale)
     const int first = static_cast<int>(vertices.size());
     for (const Vertex& v : source.vertices)
         Add(location + RotateZ(v.Point(),yaw)*scale, RotateZ(v.Normal(),yaw), v.color, v.u, v.v);
+    const size_t base=indices.size();
+    for(const auto& anchor:source.anchors)
+        anchors.push_back({base+anchor.begin,base+anchor.end,anchor.part});
     for (int i : source.indices) indices.push_back(i + first);
 }
 }

@@ -14,6 +14,7 @@ struct FSoundByte
 struct FSeats
 {
     int Own=0,Host=0,Map=0,Humans=0,Status=0;
+    bool Houses=false;
     FString Code,Names[Volga::Play::Players];
     bool Member() const { return !Code.IsEmpty(); }
     bool Owns() const { return Own==Host; }
@@ -23,7 +24,7 @@ class FFieldLink : public TSharedFromThis<FFieldLink>
 {
 public:
     ~FFieldLink();
-    void Call(int Map,int Seat,const FString& Invite,const FString& Tag);
+    void Call(int Map,int Seat,const FString& Invite,const FString& Tag,bool Houses);
     void Drop();
     void Maintain();
     void Send(const Volga::Play::Input& Command);

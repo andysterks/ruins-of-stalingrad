@@ -11,6 +11,7 @@ struct Impact
     double range=192.;
     Vec normal{};
     Color paint=0;
+    int support=-1;
 };
 class SightLines
 {
@@ -32,7 +33,10 @@ private:
         static Point Pack(Vec p){return {float(p.x),float(p.y),float(p.z)};}
         float Component(int i) const {return i==0?x:i==1?y:z;}
     };
-    struct Triangle {Point a,b,c;Color color;};
+    // RGB is 24 bits. Keep the existing 40-byte ray triangle footprint
+    // including the one-based section index for detachable trim.
+    struct Triangle {Point a,b,c;uint32_t color:24,anchor:8;};
+    static_assert(sizeof(Triangle)==40);
     struct Leaf {Point lo,hi;int first,count;};
     std::vector<Triangle> faces;
     std::vector<Leaf> nodes;
@@ -57,17 +61,28 @@ public:
     std::vector<double> Levels(double x,double y) const;
     size_t Cost() const;
 private:
-    struct Span {int16_t bottom,top;};
+    struct Span {int16_t bottom,top;bool operator==(const Span&) const=default;};
     struct Strip
     {
         Span spans[8]{};
         int16_t count=0;
         void Add(double bottom,double top);
+        bool operator==(const Strip&) const=default;
     };
+public:
+    // Prepared impact stages share a district. Keep just the changed
+    // vertical cells until that stage becomes the playable floor.
+    struct Patch
+    {
+        std::vector<std::pair<int,Strip>> cells;
+    };
+    Patch Difference(const Paving& base) const;
+    void Apply(const Paving& base,const Patch& changes);
+private:
     std::vector<Strip> grid;
     int width=0,height=0;
     Vec origin;
-    void Paint(Vec a,Vec b,Vec c);
+    void Paint(Vec a,Vec b,Vec c,bool bank);
 };
 struct Waypoint
 {

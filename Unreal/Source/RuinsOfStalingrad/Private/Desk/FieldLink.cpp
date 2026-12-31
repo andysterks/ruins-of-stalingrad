@@ -1,6 +1,7 @@
 #include "Desk/FieldLink.h"
 #include "WebSocketsModule.h"
 #include "IWebSocket.h"
+#include "Misc/CommandLine.h"
 
 namespace Dispatch
 {
@@ -44,27 +45,35 @@ void FFieldLink::Problem(const FString& Text)
 {
     if(Fault.IsEmpty()) Fault=Text;
 }
-void FFieldLink::Call(int Map,int Seat,const FString& Invite,const FString& Tag)
+void FFieldLink::Call(int Map,int Seat,const FString& Invite,const FString& Tag,bool Houses)
 {
     Drop();
     Fault.Reset();Tip.Reset();
     Heard=SampleTime=FPlatformTime::Seconds();
     SentPing=-20.;LastFrame=0.;PingSamples=0;LastPing=0.;
-    Socket=FWebSocketsModule::Get().CreateWebSocket(TEXT("wss://tanks.sterkowitz.com/ruins/play"));
+    FString Endpoint=TEXT("wss://tanks.sterkowitz.com/ruins/play");
+    // The unattended multi-process test may point at a local worker.
+    // Interactive launches always use the encrypted match service.
+    int32 Port=0;
+    const auto* Args=FCommandLine::Get();
+    if(FApp::IsUnattended() && FParse::Param(Args,TEXT("DispatchSquad")) &&
+        FParse::Value(Args,TEXT("LoopbackPort="),Port) && Port>1023 && Port<65536)
+        Endpoint=FString::Printf(TEXT("ws://127.0.0.1:%d/ruins/play"),Port);
+    Socket=FWebSocketsModule::Get().CreateWebSocket(Endpoint);
     Socket->SetTextMessageMemoryLimit(1024);
     TWeakPtr<FFieldLink> Weak=AsShared();
-    Socket->OnConnected().AddLambda([Weak,Map,Seat,Invite,Tag]()
+    Socket->OnConnected().AddLambda([Weak,Map,Seat,Invite,Tag,Houses]()
     {
         auto Self=Weak.Pin();
         if(!Self)return;
         Wire::Writer Out;
         if(Invite.IsEmpty())
         {
-            Out.U8(Wire::Host);Out.U8(Wire::Version);Out.U8(Map);Out.U8(Seat);
+            Out.U8(Wire::Host);Out.U8(Houses?Wire::HouseVersion:Wire::Version);Out.U8(Map);Out.U8(Seat);
         }
         else
         {
-            Out.U8(Wire::Join);Out.U8(Wire::Version);Out.U8(255);
+            Out.U8(Wire::Join);Out.U8(Wire::HouseVersion);Out.U8(255);
             for(TCHAR C:Invite) Out.U8(int(C));
         }
         for(TCHAR C:Tag)Out.U8(int(C));
@@ -111,8 +120,8 @@ void FFieldLink::Post(const uint8* Data,int Size)
 void FFieldLink::Send(const Input& Command)
 {
     Wire::Writer Out;
-    Out.data.reserve(Wire::InputSize);
-    Wire::Encode(Out,Command);
+    Out.data.reserve(Room.Houses?Wire::HouseInputSize:Wire::InputSize);
+    Wire::Encode(Out,Command,Room.Houses);
     Post(Out.data.data(),int(Out.data.size()));
 }
 void FFieldLink::Send(Wire::Op Order,int Arg)
@@ -161,8 +170,10 @@ void FFieldLink::Parse(std::span<const uint8> Data)
         return;
     case Wire::Roster:
     {
-        if(In.U8()!=Wire::Version)break;
+        const int Protocol=In.U8();
+        if(Protocol!=Wire::Version && Protocol!=Wire::HouseVersion)break;
         FSeats New;
+        New.Houses=Protocol==Wire::HouseVersion;
         New.Own=In.U8();New.Host=In.U8();New.Map=In.U8();New.Humans=In.U8();New.Status=In.U8();
         for(int i=0;i<Wire::Invite;++i)
         {
@@ -182,6 +193,7 @@ void FFieldLink::Parse(std::span<const uint8> Data)
             }
         }
         if(!In.End() || New.Own>=Players || New.Host>=Players || New.Map>=DistrictCount ||
+            (New.Houses && New.Map!=Tenements) || (Room.Member() && Room.Houses!=New.Houses) ||
             New.Status>2 || New.Humans>=64 || !New.Human(New.Own) || !New.Human(New.Host))break;
         if(!New.Status) {Inbox.Reset();LastFrame=0.;}
         Room=MoveTemp(New);
@@ -192,7 +204,7 @@ void FFieldLink::Parse(std::span<const uint8> Data)
     {
         if(!Room.Member()||!Room.Status)break;
         Wire::Message Sample;
-        if(!Wire::Decode(Data,Sample) || Sample.round.map!=Room.Map)break;
+        if(!Wire::Decode(Data,Sample) || Sample.round.map!=Room.Map || bool(Sample.house)!=Room.Houses)break;
         if(LastFrame>0.)JitterMs+=.094*(FMath::Abs((Heard-LastFrame)*1000.-40.)-JitterMs);
         LastFrame=Heard;
         if(Inbox.Num()>=16){Inbox.RemoveAt(0,1,EAllowShrinking::No);++Lost;}

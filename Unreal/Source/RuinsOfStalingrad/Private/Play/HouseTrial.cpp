@@ -40,6 +40,86 @@ void HouseTrial::Begin(Match& match,uint32_t roundSeed,bool combat,int life)
         Deploy(match,i);
     }
 }
+// A human may inherit a bot's seat (or vice versa). An armed charge stays
+// in the world. An unfinished hold or AI intention belongs to the old pilot.
+void HouseTrial::TakeSeat(int slot)
+{
+    if(slot<0 || slot>=Players)return;
+    Cancel(slot);
+    releaseCharge&=~(1u<<slot);
+    if(sapper.slot==slot)sapper={};
+    refuge[slot]={};
+}
+
+void HouseTrial::AdvanceRoom(Match& match,Orders inputs)
+{
+    const auto& state=match.state;
+    if(!state.Live()){match.Advance({},this);return;}
+    unsigned working=0;
+    // Only one demolition timeline runs at once. Rotate the first seat in
+    // case several requests reach the server in the same 20 ms window.
+    for(int j=0;j<Players;++j)
+    {
+        const int i=(j+int(state.tick%Players))%Players;
+        if(!(match.humans&(1<<i)))continue;
+        const unsigned bit=1u<<i;
+        const auto& p=state.men[i];
+        auto& input=inputs[i];
+        input.tap&=~uint16_t(BringBarrage);
+        if(!input.Down(FitCharge))
+        {
+            Cancel(i);
+            releaseCharge&=~bit;
+        }
+        else if(!(releaseCharge&bit))
+        {
+            if(Carries(i) && !busy && !chargeUsed[i] && p.Alive() && !state.InHome(i))
+            {
+                working|=bit;
+                input.held&=~uint16_t(HoldTrigger|ShortLob|AimIn|Dress|Sprint);
+                input.tap&=uint16_t(ToggleLow|ToggleProne|JumpPress);
+            }
+            else {releaseCharge|=bit;Cancel(i);}
+        }
+        if(input.air==AirRequest::None || input.Down(FitCharge) || !p.Alive() || p.Climbing() ||
+            p.throwing || busy || Class(i)!=Leader)continue;
+        const auto kind=input.air==AirRequest::MapArtillery?Source::Artillery:
+            input.air==AirRequest::MapMortars?Source::Mortars:input.air==AirRequest::MapPass?Source::Pass:Source::Dive;
+        if(IsBarrage(kind)?!BarrageReady(Team(i)):!AirReady(Team(i)))continue;
+        Target request;
+        const auto aim=Direction(input.yaw,input.pitch);
+        const bool valid=input.air==AirRequest::QuickDive?
+            Select(match.field,structures,Source::Dive,p.Eye(),aim,request):
+            Plot(match.field,structures,kind,input.mark,request);
+        if(valid)Arm(request,i);
+    }
+    match.Advance(inputs,this);
+    // Finish only after simulated movement, gunfire and damage. In particular,
+    // a bullet on tick 250 still interrupts this attempt without using a charge.
+    for(int j=0;j<Players;++j)
+    {
+        const int i=(j+int(state.tick%Players))%Players;
+        if(!(match.humans&(1<<i)))continue;
+        const unsigned bit=1u<<i;
+        if(working&bit)
+        {
+            const auto& man=state.men[i];
+            const auto outcome=Plant(match,i,Direction(man.yaw,man.pitch));
+            if(outcome!=Placement::Working)
+            {
+                if(outcome==Placement::Ready)Arm(planting[i].mark,i);
+                releaseCharge|=bit;
+                Cancel(i);
+            }
+        }
+    }
+    for(int i=0;i<Players;++i)
+    {
+        auto& man=match.state.men[i];
+        man.fastening=planting[i].ticks;
+        man.fixture=planting[i].mark.point;
+    }
+}
 void HouseTrial::Deploy(Match& match,int i) const
 {
     auto& p=match.state.men[i];
@@ -104,12 +184,17 @@ void HouseTrial::Replan(Match& match) const
             p.climbLength=p.climb=0.;
         if(!p.grounded)continue;
         const auto room=floor.Room(p.pos,StairRise);
-        if(!room.fits(p.pos.z,p.height))
+        if(room.floor>p.pos.z || !room.fits(p.pos.z,p.height))
         {
             // Fresh scree can rise around the player's boots. Bring them
             // onto its surface, never up through the ceiling to the next floor.
             Vec clear=p.pos;
-            if(floor.CanStand(clear,p.height,1.95) && clear.z>=p.pos.z)p.pos=clear;
+            const double lift=room.ceiling<=p.pos.z+.01 && p.pos.z<.81?2.24-p.pos.z:1.95;
+            if(floor.CanStand(clear,p.height,lift) && clear.z>=p.pos.z)
+            {
+                p.pos=clear;
+                continue; // The old clearance describes a point below the new surface.
+            }
         }
         if(room.floor<p.pos.z-.28)p.grounded=false;
     }
@@ -140,15 +225,17 @@ Placement HouseTrial::Plant(const Match& match,int slot,Vec aim)
 }
 bool HouseTrial::Arm(Target aim,int from)
 {
+    const bool barrage=IsBarrage(aim.source);
     const bool bomb=aim.source!=Source::Charge;
     if(busy || from<0 || from>=Players || (bomb&&Class(from)!=Leader))return false;
     const int team=Team(from);
-    if(bomb && !AirReady(team))return false;
+    if(barrage?!BarrageReady(team):(bomb && !AirReady(team)))return false;
     if(!bomb && (!Carries(from) || (live && chargeUsed[from])))return false;
     const auto& hold=planting[from];
     if(!bomb && (hold.ticks<Planting::Duration || hold.slot!=from ||
         (hold.mark.point-aim.point).Sq()>.000001 || hold.mark.side!=aim.side))return false;
     const auto& structure=structures[aim.side];
+    beforeCount=structure.count;
     failure=Resolve(structure,aim);
     busy=true;
     author=from;
@@ -159,12 +246,20 @@ bool HouseTrial::Arm(Target aim,int from)
     planting={};
     sapper={};
     if(!bomb)chargeUsed[from]=true;
+    else if(live && barrage)barrageUsed[team]=true;
     else if(live)
     {
         ++flights[team];
         if(AirLeft(team)>0)airWait[team]=AirCooldown;
     }
-    elapsed=bomb?-Lead:-Fuse;
+    elapsed=barrage?-Warning(aim.source):bomb?-Lead:-Fuse;
+    SeedBricks();
+    return true;
+}
+void HouseTrial::SeedBricks()
+{
+    const auto& aim=target;
+    const auto& structure=structures[aim.side];
     bricks.clear();
     Random dice{(structure.seed*0xbebba371u+failure.end.count*0x09ee78c1u)|1u};
     for(int i=0;i<Amount;++i)
@@ -181,15 +276,14 @@ bool HouseTrial::Arm(Target aim,int from)
             bricks.push_back({Orient(aim.side,spot),Orient(aim.side,velocity),dice.Range(.081,.217),failure.detaches[i]+int(dice.Unit()*11.)});
         }
     }
-    return true;
 }
-void HouseTrial::Harm(Match& match,int i,int power,Vec where,Vec push)
+void HouseTrial::Harm(Match& match,int i,int power,Vec where,Vec push,double force,int exposed)
 {
     // A friendly collapse is an environmental death. It must never award
     // points for hitting a teammate or hit that same life twice.
     const int cause=Team(author)==Team(i)?i:author;
     const int before=match.state.men[i].hp;
-    match.Wound(i,cause,power,Tunic,where,push);
+    match.Wound(i,cause,power,force>0.?-1:int(Tunic),where,push,force,exposed);
     if(before>match.state.men[i].hp)
     {
         const unsigned slot=1u<<i;
@@ -216,12 +310,52 @@ void HouseTrial::Blast(Match& match,Vec p,double reach)
     {
         const auto& man=match.state.men[i];
         const Vec mid=man.pos+Up*(man.height*.53);
-        const double d=(mid-p).Length();
-        if(!man.Alive()||d>reach||!match.field.scene.Clear(p,mid,.107))continue;
-        Harm(match,i,int(139.*(1.-Smooth(.72,reach,d))),mid,Unit(mid-p+Up*.23));
+        Vec origin=p;
+        // A bomb can burst through the roof of the precise bay it
+        // penetrates. Intact slabs, the next room and the floor below
+        // a surviving deck still protect their occupants. Test the final
+        // metres against the actual walls before the scene changes.
+        if(target.source==Source::Dive && OnBuilding(target.side,target.point) &&
+            (target.point-mid).FlatSq()<Square(1.83) && target.point.z>mid.z+.65)
+        {
+            const Vec local=Orient(target.side,target.point);
+            const Vec person=Orient(target.side,mid);
+            const int bay=Nearest(local.x);
+            const auto row=RowAt(local.y);
+            const bool upper=mid.z>Height;
+            const bool ceiling=local.z>=6.32;
+            const auto open=[&](Tier tier){return failure.end.Gone(bay,tier,row);};
+            const bool pierced=ceiling?failure.New(bay,Roof,row) || (open(Roof) && failure.New(bay,Deck,row)):
+                local.z>=3.055 && failure.New(bay,Deck,row);
+            if(pierced && (upper || open(Deck)) && Nearest(person.x)==bay && RowAt(person.y)==row)
+                origin=target.point.Flat()+Up*(mid.z+.53);
+        }
+        if(!man.Alive())
+        {
+            // The rendered body can have moved since the knockout.
+            // Leave the precise distance and cover check to the local pose.
+            if((mid-origin).Sq()<Square(reach+4.))
+                match.Emit({Kind::ImpactBody,author,i,0,man.spawn,origin,{},reach});
+            continue;
+        }
+        double d=(mid-origin).Length();
+        if(d>reach || !match.field.scene.Clear(origin,mid,.107))continue;
+        // A charge on the ceiling can be just over a soldier's helmet.
+        // Count the nearest exposed upper body, not solely waist height.
+        if(origin.z>mid.z+.36)
+        {
+            const auto head=Pose(man,i).head;
+            if(match.field.scene.Clear(origin,head,.087))d=std::min(d,(head-origin).Length()+.16);
+        }
+        // Only the pressure wave carries a blast origin and exposed limbs.
+        // Keep falling masonry separate, even if it hits on the same tick.
+        const double pressure=1.-Smooth(.72,reach,d);
+        const int damage=int(139.*pressure);
+        const int limbs=damage>=man.hp?match.ExposedLimbs(origin,Pose(man,i)):0;
+        Harm(match,i,damage,origin,Unit(mid-origin+Up*.23),pressure*1.12,limbs);
     }
 }
-void HouseTrial::MoveBricks(Match& match)
+void HouseTrial::MoveBricks(const Arena& field,Match* authority)
 {
     for(auto& brick:bricks)
     {
@@ -232,11 +366,11 @@ void HouseTrial::MoveBricks(Match& match)
         const auto d=brick.velocity*TickTime;
         const auto dir=Unit(d);
         Impact wall{d.Length()+brick.size*.66};
-        const bool stopped=match.field.scene.Ray(a,dir,wall);
+        const bool stopped=field.scene.Ray(a,dir,wall);
         const Vec b=stopped?a+dir*std::max(0.,wall.range-brick.size*.66):a+d;
-        for(int i=0;i<Players;++i)
+        if(authority)for(int i=0;i<Players;++i)
         {
-            const auto& man=match.state.men[i];
+            const auto& man=authority->state.men[i];
             if(!man.Alive() || (a-man.pos).Sq()>Square(2.56))continue;
             const auto body=Pose(man,i);
             const double r=brick.size*.73;
@@ -247,7 +381,7 @@ void HouseTrial::MoveBricks(Match& match)
                 SegmentDistanceSq(body.knee[1],a,b)<Square(.111+r);
             if(!helmet&&!bodyHit)continue;
             const int damage=int(Clamp(brick.size*brick.velocity.Length()*(helmet?39.:23.),6.,122.));
-            Harm(match,i,damage,b,dir);
+            Harm(*authority,i,damage,b,dir);
             brick.spent=true;
             break;
         }
@@ -281,10 +415,31 @@ void HouseTrial::Step(Match& match)
                     breachUntil=state.tick+18*TickRate;
                 }
             }
-            const double r=target.source==Source::Dive?5.4:target.source==Source::Charge?3.57:3.23;
-            Blast(match,target.point+target.normal*.24,r);
+            if(!IsBarrage(target.source))
+            {
+                const double r=target.source==Source::Dive?5.4:target.source==Source::Charge?3.57:3.23;
+                Blast(match,target.point+target.normal*.24,r);
+            }
         }
-        for(int i=1;i<target.Count();++i)
+        if(IsBarrage(target.source))
+        {
+            if(elapsed>=0 && elapsed<=target.LastImpact() && elapsed%target.Gap()==0)
+            {
+                const auto at=target.At(elapsed/target.Gap())+Up*.19;
+                const bool heavy=target.source==Source::Artillery;
+                const double shock=heavy?11.5:9.;
+                Blast(match,at,heavy?4.7:3.5);
+                for(int i=0;i<Players;++i)
+                {
+                    auto& man=state.men[i];
+                    if(!man.Alive() || man.Safe() || state.InHome(i))continue;
+                    const double distance=(man.Eye()-at).Length();
+                    if(distance>shock || !match.field.scene.Clear(at,man.Eye(),.08))continue;
+                    man.suppressed=Clamp(man.suppressed+(heavy?.95:.71)*(1.-Smooth(1.5,shock,distance)));
+                }
+            }
+        }
+        else for(int i=1;i<target.Count();++i)
             if(elapsed==i*Interval)Blast(match,target.At(i)+Up*.24,3.23);
         if(elapsed>=0)
         {
@@ -298,7 +453,7 @@ void HouseTrial::Step(Match& match)
             }
             MoveBricks(match);
         }
-        if(elapsed>=failure.last+188)busy=false;
+        if(elapsed>=failure.FinishTick())busy=false;
     }
     for(auto& p:state.men) if(p.Alive())Support(p,match.field.floor);
     if(!live){state.clock=RoundTime;return;}

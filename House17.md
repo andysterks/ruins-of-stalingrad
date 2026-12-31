@@ -2,7 +2,9 @@
 
 The building can come down. The team that owns its footprint when the bell rings wins.
 
-Choose **Twin Houses** or press **5** on the main menu to start a seven-minute match with two friendly bots and three opponents. **F7** switches to the demolition sandbox and back, rebuilding the street each time. Private online rooms play Dispatch. On the development PC, **Ruins - Twin Houses** goes straight into combat and **Ruins - House 17 Test** opens the sandbox with five stationary soldiers and the structural strengths from the two-satchel video.
+Choose **Host a private match**, keep **Twin Houses** selected, choose your kit and press **Enter**. Press **C** to copy the invitation. Friends choose **Join with code**, paste with **Ctrl+V** and press **Enter**. The host starts the round with **Enter**. Players can take a vacant seat mid-round. Bots cover open seats and **V** carries team voice.
+
+For an offline match choose **Twin Houses vs bots** or press **5** on the main menu. **F7** switches to unlimited demolition and back, rebuilding the street each time. On the development PC, **Ruins - Twin Houses** goes straight into combat and **Ruins - House 17 Test** opens the sandbox with five stationary soldiers.
 
 ## Capture and hold
 
@@ -11,12 +13,13 @@ Look for the house number at the top left and the marker above the building. Eac
 - The squads start at opposite ends of the tram line. Outnumber the other team inside the marked house for eight seconds to take it. Standing, crouching and prone players count on either playable floor, including on rubble inside the original walls. Dead, airborne and climbing players do not count.
 - Equal numbers erode partial progress. An owner keeps control after leaving. You can lose on the very last tick, even after defending for most of the round. If nobody has captured it at seven minutes, the first capture in overtime wins.
 - Call air support from anywhere, including inside either house or at the protected start. **Each squad gets three air calls for the whole round.** Mix the single dive and the four-bomb run in any order. Either costs one call, even on a miss. Your first call is ready immediately.
-- Both aircraft use the same **90-second cooldown**. It starts as soon as you confirm the order. The three bars and clock at the top right show your remaining calls and time to rearm. **Tab** and the pause screen also show this. Previewing or canceling costs nothing. Pausing freezes the timer, dying leaves it running, and a new round restores all three calls.
+- Both aircraft use the same **90-second cooldown**. It starts as soon as you confirm the order. The three bars and clock at the top right show your remaining calls and time to rearm. **Tab** and the pause screen also show this. Previewing or canceling costs nothing. The offline pause freezes the timer. In private rooms, the clock keeps running in menus. A new round restores all three calls.
 - The other squad has its own timer. Only one demolition sequence can run at a time across the street. **ON HOLD** means you have air support available once the current blast and debris clear. **SPENT** means you have used all three.
+- **One barrage per squad** is available during the air cooldown. Choose mortars for quick suppression or artillery to open roofs and carve deeper cover. The leader can send it from anywhere on the map. Once confirmed, either choice spends that squad’s barrage.
 - Each leader and rifleman has **one satchel per round**. Satchels have a separate supply and can be placed during the air cooldown. Respawning does not restore a satchel.
-- When the other team holds the house, bots can attack an intact span, back away from a planted charge and use the breach. They wait for an opening if allies are nearby and save their explosives if their team is already taking the house. Otto can plant his own charge. You control all three German air calls. The Soviet leader opens with a four-bomb run. On later attacks, a sighting near a window, a weakened part of the building or the last 35 seconds favors a single dive. An intact stretch with no clear target favors another pass. The Soviet plane keeps its own markings and engine sound. An incoming enemy plane is audible, and a nearby charge warns you during its fuse.
+- When the other team holds the house, bots can attack an intact span, back away from a planted charge and use the breach. They wait for an opening if allies are nearby and save their explosives if their team is already taking the house. Bot riflemen can plant their own charge. A human squad leader controls that squad’s aircraft and barrage. The Soviet bot leader opens with a four-bomb run. On later attacks, a sighting near a window, a weakened part of the building or the last 35 seconds favors a single dive. An intact stretch with no clear target favors another pass. While aircraft rearm, bot leaders can call artillery against intact roofs or mortars on exposed rooms. The Soviet plane keeps its own markings and engine sound. An incoming enemy plane is audible, and a nearby charge warns you during its fuse.
 - Hold **Tab** for live kills, deaths, assists and K/D. **Esc** shows the same report while paused, and the final report appears at the bell. A double dash means the soldier has yet to die. Scores reset every round.
-- Press **Enter** after the result to play again. **F5** or **F6** in combat starts a new round with a fresh draw. **Esc** pauses when the map is closed. Press **F1** while paused to return to the main menu. **Q** while paused or at the result closes the game.
+- **Offline only** — Press **Enter** after the result to play again. **F5** or **F6** in combat starts a new round with a fresh draw. **Esc** pauses when the map is closed. Press **F1** while paused to return to the main menu. **Q** while paused or at the result closes the game.
 
 ## Calling support and trying the sandbox
 
@@ -27,25 +30,40 @@ The map stays live. Find cover, open it and click a target anywhere in the distr
 | **Hold 6** | Aim at a solid surface within 2.4 m. Try a rear wall, an interior partition, a ceiling, the floor or the street. Keep the same spot in view for five seconds while the gold bar fills. Both hands are occupied. Once the HUD says **FUSE**, you have another five seconds to get clear. |
 | **7** or **M** | Open the map for a four-bomb run. Move the 4.5 m target circle and left-click to confirm. The four bombs scatter along one pass and can all miss. **M** also opens the map while rearming. |
 | **5** | With the map open, select the Stuka and left-click to place the strike. With the map closed, call it immediately at the crosshair. It arrives in six seconds. A roof can intercept the bomb. |
+| **8** | Call mortars. Click the map for six shells inside a 12 m radius. The first arrives after four seconds, then one every 1.5 seconds. |
+| **9** | Call artillery. Click the map for four heavy shells inside a 16 m radius. The first arrives after six seconds, then one every 2.5 seconds. Their grouping varies and all four can miss your intended target. |
 | **Right-click**, **Esc** or **M** | Close the map without spending a call. Once confirmed, an order cannot be recalled. |
-| **H** | Face the other house from across the street once debris settles. Damage to both houses persists. |
-| **V** | Cycle through two inspection views and back to first person. Return to first person before planting a charge. |
-| **F5** / **F6** | Rebuild the same street or roll new structural strengths. |
-| **F7** / **F8** | Start a bot round or toggle the HUD. |
+| **H** in sandbox | Face the other house from across the street once debris settles. Damage to both houses persists. |
+| **V** in sandbox | Cycle through two inspection views and back to first person. Return to first person before planting a charge. |
+| **F5** / **F6** offline | Rebuild the same street or roll new structural strengths. |
+| **F7** / **F8** offline | Start a bot round or toggle the HUD. |
 
 Releasing **6**, moving off the spot, losing aim, taking damage, dying or pressing **Esc** during placement cancels it. You keep the charge and the next attempt takes the full five seconds. The fuse cannot be cancelled after placement.
 
-The sandbox has unlimited calls and satchels, with no 90-second wait. One demolition sequence runs at a time. You can put a charge on a prop to cause a local blast. Structural collapse applies to the two tenements. The independent outside stairways stay in place.
+The sandbox has unlimited calls and satchels, with no 90-second wait. One demolition sequence runs at a time. You can put a charge on a prop to cause a local blast. Structural collapse applies to the two tenements. Exposed beams can be charged directly. Outside stairs fall when their landing goes, and a corridor loses its support when both wings beside it collapse. The whole structure can come down. Its footprint remains capturable.
 
 A bomb that hits open pavement leaves a bowl with a raised rim. A Stuka crater measures about 9.3 m across and 1.6 m deep. Smaller bombs dig roughly 6.2 m across and 1.1 m deep. Adjacent hits can join together, displace loose street cover and cut the tracks. Foundations, lamp posts, spawn pads and the tram limit digging. Walk in, press **Z** to go prone and check what you can see over the lip. The terrain lasts for the round.
+
+On open ground, mortar pits are about 25–32 cm deep. The artillery pits are about 70–79 cm deep. The shell group stays within the selected circle and clear of protected starts. An intact roof shelters players from mortars, while a direct artillery hit can open that roof. Repeated hits on the same room can break the floor. These measurements are playtest settings. Listen for a short falling whistle followed by a sharp artillery impact and a rattle of debris. A Stuka produces a much deeper, longer boom.
 
 A hit or a close pass can send a bot into a nearby crater. Bots check for a walkable route and enough ground between them and the incoming fire to hide their head and torso. They can also go prone where they are if they’re already in the bowl. They usually stay low for two seconds, up to five under continued fire. A grenade or strike warning can make them leave sooner. Approaching the rim can expose a player to return fire.
 
 In the sandbox, try a second satchel under the window beside your first opening. One opening may hold. When supports disappear side by side, at least one floor above them gives way. Watch for dust and listen for cracks before it falls. The center of three consecutive openings cannot stay suspended.
 
-Walk over a mound and use **Z** to lie prone behind a ridge. Bullets and feet follow the rubble. Hold **F** while still to dress a light injury. Heavy falling sections can kill anyone underneath, including friendly soldiers. A charge inside the central corridor can remove the upper floor. Small decorative fragments and dust are cosmetic.
+When several rooms come down, their rubble spills across the old walls and corridor. The new slopes carry broken slabs, brickwork and splintered joists. Walk up a mound and use **Z** to lie prone behind a ridge. Bullets and feet follow the rubble. Hold **F** while still to dress a light injury. Heavy falling sections can kill anyone underneath, including friendly soldiers. A charge inside the central corridor can remove the upper floor. Small decorative fragments and dust are cosmetic.
 
-## Test results
+## Private room and demolition checks
+
+Run `./Field/Check.ps1 -Suite private,mortars,ruins,contacts` for state restoration during orders, scatter, the end banks, exposed beam placement, full collapse and suppression. The room test checks both starting objectives, including an arrival during a strike and a capture on the final tick. Use `node Field/HouseProof.mjs` for six local seats and a separate control room. Use `./Unreal/Tools/Peers.ps1 -HoldHouse -Peers 6 -FullMatch` for six packaged clients.
+
+### Windows 0.5.0 test results
+
+- A controlled encounter at 16 m ran 192 times per condition. The opposing leader hit a stationary player in the first second in 14 calm trials and zero trials with near misses. By three seconds the figures were 192 and 188. This tests the time to take cover in one encounter. Map layout and return fire will affect a real match.
+- Both houses passed all 47 walking lines through a heavy front collapse. On 44 of those lines a prone player could break the test sightline while a standing player remained visible. Each completely levelled house also passed 13 angled crossings in each direction.
+- The private round test restored 7,214 states independently from single snapshots, with a largest snapshot of 920 bytes. A local loopback run of three simultaneous six-seat rooms held 50 ticks per second through four orders per room. It used simulated clients. Internet latency and rendering costs vary.
+- The service admits up to three Twin Houses rooms at once. Each room holds six players. A room reserves capacity from the moment the host creates it.
+
+## Earlier offline results through 0.4.0
 
 These are seeded local game tests. They measure the rules and the bot approaches. Human balance and online performance still need separate playtests.
 
@@ -90,4 +108,6 @@ Add `-Street` to capture `Crater-Walk.mp4` and `Satchels.mp4` with the live game
 
 Add `-Support` to record three more clips. `Bombing-Map.mp4` shows a first-person indoor order, then cuts to an exterior view of the impact. In `Crater-Cover.mp4`, a player calls a strike into the road. A burst over Lev’s head starts the test. The bot decides how to react. In `Air-Orders.mp4`, the controller previews and cancels a bomber, calls a Stuka, tries to switch during the cooldown, then spends the last two calls. The clip skips the quiet waits. The simulator runs every intervening tick.
 
-The script needs Python 3 and FFmpeg with libx264 and drawtext. It writes `scratch/Reviews/TwinHouses/Twin-Houses.mp4` and the individual clips. Pass `-ReuseTakes` to edit saved frames. The optional `tuning` edit compares archived take 6 from revision `29c3f65` with take 9. The five effect sources are checked in. To regenerate them, run `python Unreal/Tools/MixHouses.py` with NumPy and SciPy installed.
+The script needs Python 3 and FFmpeg with libx264 and drawtext. It writes `scratch/Reviews/TwinHouses/Twin-Houses.mp4` and the individual clips. Pass `-ReuseTakes` to edit saved frames. The optional `tuning` edit compares archived take 6 from revision `29c3f65` with take 9. Run `python Unreal/Tools/MixHouses.py` and `python Unreal/Tools/MixBattery.py` with NumPy and SciPy installed to regenerate the effects. The original artillery recording is in `Unreal/Tools/Takes/FieldGun.wav`.
+
+Add `-Battery` to see the mortar and artillery maps, the final collapse and the first-person crossing. The comparison clip `Shell-and-Stuka.mp4` uses the first artillery impact and a Stuka at the same point with the same camera, observer and playback gain. The rubble clip starts after earlier damage. Run `./Field/Check.ps1 -Suite ruins,collapse,mortars,private` for geometry, crossing, damage, strike and replication tests.

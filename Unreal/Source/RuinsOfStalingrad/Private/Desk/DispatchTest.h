@@ -78,6 +78,8 @@ private:
     Volga::Play::Travel Track;
     int Waypoint=0;
     void March();
+    void SupportDrill();
+    void CheckHouses();
     void Proof();
     int Index=0;
     Volga::Vec StartSpot,Target;

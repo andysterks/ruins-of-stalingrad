@@ -19,9 +19,13 @@ void FPrint::StrikeMap()
     const int team=Team(G.Slot);
     const auto& friends=state.teams[team];
     const bool bomb=lab.MapAircraft==Source::Pass;
-    const bool ready=trial.AirReady(team) && !trial.busy;
+    const bool barrage=IsBarrage(lab.MapAircraft);
+    const bool heavy=lab.MapAircraft==Source::Artillery;
+    const double spread=ScatterRadius(lab.MapAircraft);
+    const bool leader=Class(G.Slot)==Leader;
+    const bool ready=leader && !trial.busy && (barrage?trial.BarrageReady(team):trial.AirReady(team));
     const bool inbound=trial.busy && Team(trial.author)==team &&
-        trial.target.source!=Source::Charge && lab.Clock<0.;
+        trial.target.source!=Source::Charge && lab.Clock<trial.target.LastImpact()*TickTime;
     const auto& map=lab.Site->Land->Info();
     const auto at=[&](Volga::Vec p){return FVector2D(CX,CY)+Chart::At(p);};
     const float unit=Chart::Meter;
@@ -74,7 +78,9 @@ void FPrint::StrikeMap()
         {
             const double angle=k*2.*Volga::Pi/count;
             const auto b=p+FVector2D(std::cos(angle)*r,std::sin(angle)*r);
-            if(!dashed || k%4)Stroke(a.X,a.Y,b.X,b.Y,color,thick);
+            if((!dashed || k%4) && a.X>=x && b.X>=x && a.X<=x+w && b.X<=x+w &&
+                a.Y>=y && b.Y>=y && a.Y<=y+h && b.Y<=y+h)
+                Stroke(a.X,a.Y,b.X,b.Y,color,thick);
             a=b;
         }
     };
@@ -184,7 +190,7 @@ void FPrint::StrikeMap()
         const auto& m=state.men[i];
         if(!m.Alive())continue;
         if(i!=G.Slot)arrow(at(m.pos),m.yaw,Ally,1.f);
-        near|=lab.Valid && (lab.Spot-m.pos).FlatSq()<Volga::Square(bomb?9.75:7.15);
+        near|=lab.Valid && (lab.Spot-m.pos).FlatSq()<Volga::Square(barrage?spread+(heavy?4.7:3.5):bomb?9.75:7.15);
     }
     const auto you=at(me.pos);
     circle(you,21.f,Ink,4.f);
@@ -197,13 +203,14 @@ void FPrint::StrikeMap()
     {
         const auto aim=at(lab.Spot);
         const uint32 color=near?Foe:Brass;
-        const float radius=bomb?unit*MarkRadius:17.f;
-        circle(aim,radius,Ink,5.6f,bomb);
-        circle(aim,radius,color,2.8f,bomb);
+        const float radius=barrage?unit*spread:bomb?unit*MarkRadius:17.f;
+        circle(aim,radius,Ink,5.6f,bomb||barrage);
+        circle(aim,radius,color,2.8f,bomb||barrage);
         for(float dir:{-1.f,1.f})
         {
-            Rect(aim.X-1.5f,aim.Y+dir*radius-7,3,14,color);
-            Rect(aim.X+dir*radius-7,aim.Y-1.5f,14,3,color);
+            const double tx=aim.X+dir*radius,ty=aim.Y+dir*radius;
+            if(ty>=y+7 && ty<=y+h-7)Rect(aim.X-1.5f,ty-7,3,14,color);
+            if(tx>=x+7 && tx<=x+w-7)Rect(tx-7,aim.Y-1.5f,14,3,color);
         }
         Diamond(aim.X,aim.Y,7.f,Ink,5.f);
         Diamond(aim.X,aim.Y,7.f,Ivory,2.7f);
@@ -212,51 +219,55 @@ void FPrint::StrikeMap()
     if(inbound)
     {
         const auto p=at(trial.target.order);
-        const float r=trial.target.source==Source::Pass?unit*MarkRadius:17.f;
+        const float r=IsBarrage(trial.target.source)?unit*ScatterRadius(trial.target.source):trial.target.source==Source::Pass?unit*MarkRadius:17.f;
         circle(p,r,Ink,5.f,true);circle(p,r,Brass,2.6f,true);
         Diamond(p.X,p.Y,7.f,Brass,3.f);
     }
 
-    Type(TEXT("SQUAD LEADER"),left,CY-374,17,Brass,Label);
-    Type(TEXT("Air support"),left-2,CY-334,44,Ivory,Bold);
+    Type(leader?TEXT("SQUAD LEADER"):TEXT("TWIN HOUSES"),left,CY-374,17,Brass,Label);
+    Type(leader?TEXT("Fire support"):TEXT("Squad map"),left-2,CY-334,43,Ivory,Bold);
     const int stock=trial.AirLeft(team);
     if(trial.live)
     {
         for(int k=0;k<HouseTrial::AirLimit;++k)Rect(left+28*k,CY-258,23,8,k<stock?Ally:Bar);
-        Type(FString::Printf(TEXT("%d / %d CALLS LEFT"),stock,HouseTrial::AirLimit),right,CY-265,17,Ally,Mono,1);
+        Type(FString::Printf(TEXT("%d / %d AIR CALLS LEFT"),stock,HouseTrial::AirLimit),right,CY-265,17,Ally,Mono,1);
     }
     else Type(TEXT("UNLIMITED CALLS"),left,CY-265,17,Ally,Mono);
     Rect(left,CY-224,Chart::Width,1,Border);
-
-    if(!ready)
+    const int sec=trial.WaitSeconds(team);
+    if(!leader)
     {
-        const int sec=trial.WaitSeconds(team);
-        const FString message=!stock?FString(TEXT("No calls left")):
-            sec?FString::Printf(TEXT("Rearming   %d:%02d"),sec/60,sec%60):FString(TEXT("On hold"));
-        Type(message,left,CY-163,31,Brass,Bold,0,Chart::Width);
-        Type(!stock?TEXT("All aircraft used this round."):sec?TEXT("Both aircraft share this timer."):
-            TEXT("Waiting for debris to settle."),left,CY-108,20,Silver,Regular,0,Chart::Width);
-        if(inbound)
-            Type(FString::Printf(TEXT("IMPACT IN %.1f s"),-lab.Clock),left,CY-36,20,Brass,Mono);
+        Type(FString::Printf(TEXT("House %d"),Number(trial.house.goal)),left,CY-181,32,Ivory,Bold);
+        Type(TEXT("Hold the building at the whistle."),left,CY-128,20,Silver,Regular,0,Chart::Width);
+        Type(TEXT("Both floors and ruins count."),left,CY-94,20,Silver,Regular,0,Chart::Width);
+        Type(TEXT("Your leader calls fire support."),left,CY-33,20,Brass,Regular,0,Chart::Width);
     }
-    else for(int i=0;i<2;++i)
+    else for(int i=0;i<int(Chart::Options.size());++i)
     {
-        const bool selected=i?!bomb:bomb,over=Chart::Button(lab.Pointer)==i;
+        const bool selected=lab.MapAircraft==Chart::Options[i];
+        const bool over=Chart::Button(lab.Pointer)==i;
+        const bool available=i>=2?trial.BarrageReady(team):trial.AirReady(team);
         const auto color=selected?Brass:over?Ivory:Fade;
         const float top=CY+Chart::Top+i*Chart::Step;
+        const auto title=i==3?TEXT("Artillery"):i==2?TEXT("Mortars"):i==1?(team?TEXT("Dive bomber"):TEXT("Stuka")):TEXT("Bombing run");
+        const FString hint=available?FString(i==3?TEXT("4 heavy shells   /   16 m"):i==2?TEXT("6 light shells   /   12 m"):i==1?TEXT("Single precision dive"):TEXT("Four bombs with spread")):
+            i>=2?FString(TEXT("Barrage used")):!stock?FString(TEXT("No air calls left")):
+            FString::Printf(TEXT("Rearming   %d:%02d"),sec/60,sec%60);
         Rect(left,top,Chart::Width,Chart::Height,selected?0x342c20:over?Wash:Ink);
         Edge(left,top,Chart::Width,Chart::Height,selected||over?color:Border);
-        Rect(left+15,top+17,32,32,selected?Brass:Bar);
-        Type(i?TEXT("5"):TEXT("7"),left+31,top+21,22,selected?Ink:Ivory,Mono,.5f);
-        Type(i?TEXT("Stuka"):TEXT("Bombing run"),left+63,top+13,25,selected?Ivory:color,Bold);
-        Type(i?TEXT("Single precision dive"):TEXT("Four bombs with spread"),left+63,top+50,18,selected?color:Silver,Regular);
+        Rect(left+15,top+19,32,32,selected?Brass:Bar);
+        Type(i==3?TEXT("9"):i==2?TEXT("8"):i==1?TEXT("5"):TEXT("7"),left+31,top+23,22,selected?Ink:Ivory,Mono,.5f);
+        Type(title,left+62,top+9,24,available?Ivory:Soft,Bold,0,Chart::Width-110);
+        Type(hint,left+62,top+42,18,selected?color:Silver,Regular,0,Chart::Width-72);
         if(selected)
         {
-            Stroke(right-37,top+35,right-30,top+42,Brass,3);
-            Stroke(right-30,top+42,right-17,top+26,Brass,3);
+            Stroke(right-37,top+32,right-30,top+39,Brass,3);
+            Stroke(right-30,top+39,right-17,top+23,Brass,3);
         }
     }
-    Type(ready||inbound?TEXT("TARGET"):TEXT("MAP POSITION"),left,CY+33,16,Soft,Label);
+    if(leader && trial.live && trial.BarrageReady(team))
+        Type(TEXT("One barrage per squad"),left,CY+96,16,Silver,Regular,0,Chart::Width);
+    Type(ready||inbound?TEXT("TARGET"):TEXT("MAP POSITION"),left,CY+121,16,Soft,Label);
     FString address=TEXT("Choose a location");
     if(lab.Valid || inbound)
     {
@@ -272,20 +283,25 @@ void FPrint::StrikeMap()
         else if(local.y<Back)address=side==West17?TEXT("West yard"):TEXT("East yard");
         else if(FMath::Abs(q.y-3.42)<1.75)address=TEXT("Tram line");
         else address=q.x>19.?TEXT("North approach"):q.x< -19.?TEXT("South approach"):TEXT("Street");
-        Type(FString::Printf(TEXT("%.0f m"),(q-me.pos.Flat()).Length()),right,CY+30,19,Silver,Mono,1);
+        Type(FString::Printf(TEXT("%.0f m"),(q-me.pos.Flat()).Length()),right,CY+119,19,Silver,Mono,1);
     }
-    Type(address,left,CY+66,28,Ivory,Bold,0,Chart::Width);
-    if(ready)Type(near?TEXT("Danger close to your squad"):bomb?TEXT("Bombs may miss the circle."):
-        TEXT("Roofs can intercept the dive."),left,CY+113,20,near?Foe:Silver,Regular,0,Chart::Width);
-    Rect(left,CY+181,Chart::Width,1,Border);
+    Type(address,left,CY+147,28,Ivory,Bold,0,Chart::Width);
+    if(ready)Type(near?TEXT("Danger close to your squad"):barrage?TEXT("Random hits inside the circle."):
+        bomb?TEXT("Bombs may miss the circle."):TEXT("Roofs can intercept the dive."),left,CY+192,20,near?Foe:Silver,Regular,0,Chart::Width);
+    else if(inbound)
+        Type(lab.Clock<0.?FString::Printf(TEXT("IMPACT IN %.1f s"),-lab.Clock):FString(TEXT("TAKE COVER")),
+            left,CY+192,20,Brass,Mono);
+    else if(trial.busy)Type(TEXT("Waiting for debris to settle"),left,CY+192,19,Silver,Regular,0,Chart::Width);
+    else if(leader)Type(barrage?TEXT("One barrage per round"):TEXT("Choose another order"),left,CY+192,20,Brass,Regular);
+    Rect(left,CY+224,Chart::Width,1,Border);
     if(ready)
     {
-        Type(TEXT("LMB"),left,CY+217,21,Brass,Mono);
-        Type(TEXT("Click map to call"),right,CY+215,23,Ivory,Bold,1);
+        Type(TEXT("LMB"),left,CY+244,21,Brass,Mono);
+        Type(TEXT("Click map to call"),right,CY+242,23,Ivory,Bold,1);
     }
-    Type(TEXT("RMB / ESC"),left,CY+270,20,Silver,Mono);
-    Type(ready?TEXT("Cancel"):TEXT("Close map"),right,CY+268,22,Silver,Regular,1);
-    if(ready)Type(bomb?TEXT("4.5 M CIRCLE    /    6 S TO IMPACT"):TEXT("SINGLE DIVE    /    6 S TO IMPACT"),
+    Type(TEXT("RMB / ESC"),left,CY+286,20,Silver,Mono);
+    Type(ready?TEXT("Cancel"):TEXT("Close map"),right,CY+284,22,Silver,Regular,1);
+    if(ready)Type(heavy?TEXT("16 M RADIUS   /   6 S TO IMPACT"):barrage?TEXT("12 M RADIUS   /   4 S TO IMPACT"):bomb?TEXT("4.5 M CIRCLE    /    6 S TO IMPACT"):TEXT("SINGLE DIVE    /    6 S TO IMPACT"),
         left,CY+356,16,Soft,Label,0,Chart::Width);
     else Type(trial.live?TEXT("ROUND IN PROGRESS"):TEXT("DAMAGE TEST"),left,CY+356,16,Soft,Label);
 }

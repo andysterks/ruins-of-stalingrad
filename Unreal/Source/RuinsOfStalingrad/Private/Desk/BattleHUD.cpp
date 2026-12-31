@@ -1,4 +1,5 @@
 #include "Desk/Print.h"
+#include "Desk/HouseSite.h"
 #include "GameFramework/PlayerController.h"
 
 namespace Dispatch
@@ -107,7 +108,7 @@ void FPrint::Tracker()
         Destination(side.wire.pos+Volga::Up*1.38,side.wire.jammed?TEXT("JAMMED"):TEXT("RELAY"),side.wire.jammed?Foe:Ally,1,false,.71f);
     if(side.ping.duration>0.)
         Destination(side.ping.pos,news.Marker>0?TEXT("CONTACT"):TEXT("MARK"),news.Marker>0?Foe:Ivory,1,true,sight);
-    if(state.refresh<=0.)
+    if(!G.Owner.Site->House && state.refresh<=0.)
     {
         if(state.carrier<0)Destination(state.bag+Volga::Up*.935,TEXT("SATCHEL"),Brass,0,true,sight);
         else if(escort)
@@ -268,6 +269,27 @@ void FPrint::Combat()
         Type(hint,CX,bottom-111,20,Ivory,Bold,.5,span-25);
     }
 }
+void FPrint::Casualty()
+{
+    const auto& state=G.Picture->display;
+    const auto& side=state.teams[Team(G.Slot)];
+    const auto& me=state.men[G.Slot];
+    const auto& news=G.Stage->News;
+    const double remaining=me.knocked;
+    const bool out=remaining<=ReturnTime;
+    if(out)Rect(0,0,W,H,Ink,FMath::Clamp(float((ReturnTime-remaining)*1.68),0.f,.941f));
+    FadeRect(0,H-324,W,324,Ink,0,.956f,true);
+    const bool relay=!me.preferHome && side.wire.Exists() && !side.wire.jammed;
+    Type(news.Downed.IsEmpty()?TEXT("CASUALTY"):news.Downed,CX,H-235,18,Foe,Label,.5,688,1,true);
+    Type(FString::Printf(TEXT("%s%d"),out?TEXT("Reinforcing in "):TEXT("Killed in action   /   "),FMath::CeilToInt32(remaining-(out?0.:ReturnTime))),
+        CX,H-198,38,Ivory,Bold,.5f,742,1,true);
+    Rect(CX-186,H-134,372,4,Bar);
+    Rect(CX-186,H-134,372*(1.-(remaining-(out?0.:ReturnTime))/(out?ReturnTime:DownTime)),4,out?Ally:Brass);
+    Type(relay?TEXT("FIELD RELAY"):TEXT("HOME GUARD"),CX,H-103,20,relay?Ally:Ivory,Label,.5f,500,1,true);
+    const TCHAR* detail=me.preferHome?TEXT("[SPACE]   Prefer a safe relay"):!side.wire.Exists()?TEXT("No relay deployed    /    [SPACE]   Always use home"):side.wire.jammed?TEXT("Relay jammed    /    Automatic fallback"):TEXT("[SPACE]   Switch to home guard");
+    Type(detail,CX,H-68,19,Silver,Regular,.5f,707);
+}
+
 void FPrint::MatchHud()
 {
     const auto& state=G.Picture->display;
@@ -285,9 +307,11 @@ void FPrint::MatchHud()
         FadeRect(0,0,W*.234f,H,ink,stress,0);FadeRect(W*.766f,0,W*.234f,H,ink,0,stress);
         FadeRect(0,0,W,H*.256f,ink,stress,0,true);FadeRect(0,H*.744f,W,H*.256f,ink,0,stress,true);
     }
+    if(G.Owner.Site->House && G.Owner.Site->House->Area){StrikeMap();return;}
     if(G.Clean)return;
     if(G.Guide){Instructions(true);return;}
     if(G.Roster){Roster(false);return;}
+    if(G.Owner.Site->House){House();return;}
     if(G.MapOpen){Map();return;}
     const bool wait=state.phase==Muster;
     const float left=X+46;
@@ -326,23 +350,7 @@ void FPrint::MatchHud()
         Type(hit.How,x-123,y+5,16,hit.Head?Brass:Silver,Mono,.5f,99,opacity,true);
         Type(hit.Whom,x,y+5,16,hit.Victim==team?Ally:Foe,Mono,1,70,opacity,true);
     }
-    if(!me.Alive())
-    {
-        const double remaining=me.knocked;
-        const bool out=remaining<=ReturnTime;
-        if(out)Rect(0,0,W,H,Ink,FMath::Clamp(float((ReturnTime-remaining)*1.68),0.f,.941f));
-        FadeRect(0,H-324,W,324,Ink,0,.956f,true);
-        const bool relay=!me.preferHome && side.wire.Exists() && !side.wire.jammed;
-        Type(news.Downed.IsEmpty()?TEXT("CASUALTY"):news.Downed,CX,H-235,18,Foe,Label,.5,688,1,true);
-        Type(FString::Printf(TEXT("%s%d"),out?TEXT("Reinforcing in "):TEXT("Killed in action   /   "),FMath::CeilToInt32(remaining-(out?0.:ReturnTime))),
-            CX,H-198,38,Ivory,Bold,.5f,742,1,true);
-        Rect(CX-186,H-134,372,4,Bar);
-        Rect(CX-186,H-134,372*(1.-(remaining-(out?0.:ReturnTime))/(out?ReturnTime:DownTime)),4,out?Ally:Brass);
-        Type(relay?TEXT("FIELD RELAY"):TEXT("HOME GUARD"),CX,H-103,20,relay?Ally:Ivory,Label,.5f,500,1,true);
-        const TCHAR* detail=me.preferHome?TEXT("[SPACE]   Prefer a safe relay"):!side.wire.Exists()?TEXT("No relay deployed    /    [SPACE]   Always use home"):side.wire.jammed?TEXT("Relay jammed    /    Automatic fallback"):TEXT("[SPACE]   Switch to home guard");
-        Type(detail,CX,H-68,19,Silver,Regular,.5f,707);
-        return;
-    }
+    if(!me.Alive()){Casualty();return;}
     Tracker();
     if(!wait){Reticle();Combat();}
     if(wait || news.Banner>0.)

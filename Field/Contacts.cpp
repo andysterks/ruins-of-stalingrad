@@ -145,6 +145,79 @@ Exchange PlayerLane(const Arena& map,int bot,double distance)
     return result;
 }
 
+// Keep the same open lane, sightline and seeds. Real MP 40 rounds either
+// pass beside the bot or hit its lower body during an opening engagement.
+// Count actual gunfire and hit regions, including trades in the same tick.
+enum class Pressure { Clear, Passing, Wounded };
+struct ReturnFire
+{
+    int ready=0,bursts=0,hurt=0,heads=0,fired=0,fast=0,early=0,earlyHits=0,fastHeads=0;
+    std::array<int,Trials> first{};
+};
+ReturnFire Duel(const Arena& map,int bot,double distance,Pressure mode)
+{
+    ReturnFire out;
+    Match m(map);
+    for(int seed=0;seed<Trials;++seed)
+    {
+        m.Begin(uint32_t(seed+1)*75931u,63^(1<<bot),0.);
+        auto& state=m.state;
+        for(int seat=1;seat<Players;++seat)if(seat!=bot)
+        {
+            state.men[seat].hp=0;
+            state.men[seat].knocked=10.;
+        }
+        auto& soldier=state.men[0];
+        auto& target=state.men[bot];
+        target.pos={-42.,0.,0.};target.yaw=0.;
+        soldier.pos=target.pos+Vec{distance,0.,0.};
+        soldier.yaw=Pi;
+        soldier.protection=target.protection=0.;
+        state.bag={6.,0.,0.};
+        int count=0,lastHit=-100,first=Timeout;
+        bool quick=false,earlyHit=false,head=false;
+        for(int t=1;t<=3*TickRate && soldier.Alive() && target.Alive();++t)
+        {
+            Orders input{};
+            auto& action=input[0];
+            const auto aim=mode==Pressure::Passing?target.Eye()+Vec{0.,.66,0.}:
+                target.pos+Up*(target.height*.32);
+            const Vec delta=aim-soldier.Eye();
+            const auto sight=Sight(soldier,0,state.tick);
+            action.yaw=Wrap(delta.Heading()+Wrap(soldier.yaw-sight.yaw));
+            action.pitch=delta.Elevation()+soldier.pitch-sight.pitch;
+            action.held=AimIn;
+            if(t==20)out.ready+=m.Thinking(bot).visible;
+            if(mode!=Pressure::Clear && t>=20 && t<40)action.held|=HoldTrigger;
+            m.Advance(input);
+            for(const auto& e:m.events)
+            {
+                if(e.what==Kind::Hit && e.from==0 && e.to==bot){++count;lastHit=t;}
+                if(e.what==Kind::Fired && e.from==bot)
+                {
+                    first=std::min(first,t);
+                    if(t>lastHit && t-lastHit<=12)quick=true;
+                }
+                if(e.what==Kind::Hit && e.to==0 && e.from==bot)
+                {
+                    head|=e.detail==Helmet;
+                    earlyHit|=t<=TickRate;
+                    out.fastHeads+=e.detail==Helmet && t<=TickRate;
+                }
+            }
+        }
+        out.bursts+=count>=3;out.fast+=quick;
+        out.fired+=first<Timeout;out.early+=first<=TickRate;
+        out.hurt+=soldier.hp<100;out.heads+=head;out.earlyHits+=earlyHit;
+        out.first[seed]=first;
+    }
+    std::sort(out.first.begin(),out.first.end());
+    std::cout<<"Duel bot "<<bot<<" "<<distance<<"m "<<(mode==Pressure::Passing?"near":mode==Pressure::Wounded?"hurt":"calm")
+        <<" tracking "<<out.ready<<" 3+ hits "<<out.bursts<<" shot ms "<<Millis(out.first[Trials/2])
+        <<" fired1 "<<out.early<<" hit1 "<<out.earlyHits<<" head1 "<<out.fastHeads<<" traded240 "<<out.fast
+        <<" fired3 "<<out.fired<<" hit3 "<<out.hurt<<" head3 "<<out.heads<<" of "<<Trials<<"\n";
+    return out;
+}
 void BrokenSightlines(const Arena& map)
 {
     Lane side(map,267,20.);
@@ -236,6 +309,21 @@ int Contacts()
     Check(side.Median()>middle.Median(),"peripheral contact needs more time");
     Check(peek.Shot()>=7 && peek.Shot()<middle.Shot(),"watch a known doorway without instant fire");
     BrokenSightlines(map);
+    for(int bot:{1,3,5})for(double range:{7.,16.})
+    {
+        const auto calm=Duel(map,bot,range,Pressure::Clear);
+        const auto nearMiss=Duel(map,bot,range,Pressure::Passing);
+        const auto wounded=Duel(map,bot,range,Pressure::Wounded);
+        Check(wounded.bursts>Trials/5,"MP 40 burst really struck three or more times");
+        Check(!wounded.fast,"a fresh hit must interrupt the bot's trigger");
+        for(const auto* hit:{&nearMiss,&wounded})
+        {
+            Check(hit->first[Trials/2]>calm.first[Trials/2]+8,"pressure delays effective return fire");
+            Check(hit->earlyHits<calm.earlyHits && hit->fastHeads<Trials/16,"no snap headshots through suppression");
+            Check(hit->fired>Trials*3/4 && hit->hurt>Trials/2,"the bot can recover and punish a stationary attacker");
+        }
+        Check(calm.heads<Trials/3 && wounded.heads<Trials/3,"sustained bursts settle on the torso");
+    }
     for(int bot:{Kar98,Mosin})
     {
         const auto close=PlayerLane(map,bot,6.);

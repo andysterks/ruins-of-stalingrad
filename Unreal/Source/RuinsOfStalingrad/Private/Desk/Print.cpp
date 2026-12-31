@@ -151,7 +151,7 @@ void FPrint::Emblem(float x,float y,int role,uint32 ink)
 }
 void FPrint::Render()
 {
-    if(G.Owner.Site->House)
+    if(G.Owner.Site->House && !G.Online)
     {
         if(G.Stage && G.Picture && G.Picture->started)
         {

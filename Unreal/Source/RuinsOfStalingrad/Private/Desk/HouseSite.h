@@ -8,14 +8,16 @@ class UProceduralMeshComponent;
 class AWorksSite;
 class APlayerController;
 
+namespace Volga::Play::Wire { struct HouseFrame; }
+
 namespace Dispatch
 {
 class FGame;
 struct FHouseLoad;
 struct FHouseWorld;
 
-// A single instance belongs to a single local experiment. The released
-// Dispatch path never allocates the building, materials or recorder.
+// Per-round presentation and collision. Only the local sandbox and bot
+// modes run match rules here. Private rooms receive authoritative frames.
 struct FHouseSite
 {
     using Surface=UProceduralMeshComponent*;
@@ -71,6 +73,11 @@ struct FHouseSite
     void Film(FGame& Game,double Dt,FVector& Eye,FRotator& Look);
 
     void Reset(FGame& Game,uint32 Seed,bool Combat);
+    void LoadSounds(FGame& Game);
+    void Receive(FGame& Game,const Volga::Play::Wire::HouseFrame& FrameData,const Volga::Play::Round& State);
+    void RestoreStreet(const Volga::Breakage::Houses& Homes,const Volga::Breakage::Craters& Holes);
+    void ReadControls(FGame& Game,APlayerController& PC,double Dt,bool Enabled=true);
+    double SincePacket=0.;
     void Play(FGame& Game,APlayerController& PC,double Dt);
     bool Call(FGame& Game,const Volga::Breakage::Target& Mark);
     void Advance(FGame& Game);

@@ -1,8 +1,9 @@
 #include "Play/Wire.h"
+#include "Play/HouseWire.h"
 
 namespace Volga::Play::Wire
 {
-void Encode(Writer& out,const Input& cmd)
+void Encode(Writer& out,const Input& cmd,bool houses)
 {
     out.U8(Move);
     out.U32(cmd.serial);out.U32(cmd.seen);
@@ -10,17 +11,28 @@ void Encode(Writer& out,const Input& cmd)
     out.U8(int(std::lround(Clamp(cmd.forward,-1.,1.)*127.)));
     out.U8(int(std::lround(Clamp(cmd.strafe,-1.,1.)*127.)));
     out.U16(cmd.held);out.U16(cmd.tap);
+    if(houses){out.U8(int(cmd.air));out.Coord(cmd.mark.x);out.Coord(cmd.mark.y);}
 }
-bool Decode(std::span<const uint8_t> bytes,Input& cmd)
+bool Decode(std::span<const uint8_t> bytes,Input& cmd,bool houses)
 {
     Reader in{bytes};
-    if(bytes.size()!=InputSize || in.U8()!=Move)return false;
+    if(bytes.size()!=(houses?HouseInputSize:InputSize) || in.U8()!=Move)return false;
     cmd.serial=in.U32();cmd.seen=in.U32();
     cmd.yaw=Wrap(in.Coord(10000.));cmd.pitch=Clamp(in.Coord(10000.),-1.492,1.492);
     cmd.forward=Clamp(int8_t(in.U8())/127.,-1.,1.);
     cmd.strafe=Clamp(int8_t(in.U8())/127.,-1.,1.);
-    cmd.held=uint16_t(in.U16()&255);
+    cmd.held=uint16_t(in.U16()&(houses?511:255));
     cmd.tap=uint16_t(in.U16());
+    cmd.air=AirRequest::None;cmd.mark={};
+    if(houses)
+    {
+        const int request=in.U8();
+        if(request>int(AirRequest::MapArtillery))return false;
+        cmd.air=AirRequest(request);
+        cmd.mark={in.Coord(),in.Coord(),0.};
+        const auto& area=Block(Tenements,true);
+        if(cmd.mark.x<area.west || cmd.mark.x>area.east || std::abs(cmd.mark.y)>area.depth)return false;
+    }
     return in.End();
 }
 namespace
@@ -73,10 +85,10 @@ void ReadMan(Reader& in,Man& p)
     if(p.stance>Prone || p.kit>=EquipmentCount || p.hp>100 || p.height<.402 || p.height>2.)in.ok=false;
 }
 }
-void Encode(Writer& out,const Round& state,const std::array<uint32_t,Players>& acks,const Events& events)
+void Encode(Writer& out,const Round& state,const std::array<uint32_t,Players>& acks,const Events& events,const HouseTrial* houses)
 {
     out.data.reserve(896);
-    out.U8(Frame);out.U8(Version);out.U8(state.phase);out.U8(state.map);
+    out.U8(Frame);out.U8(houses?HouseVersion:Version);out.U8(state.phase);out.U8(state.map);
     out.U32(state.tick);out.Time(state.clock);out.U8(state.winner+1);
     out.U8(state.parcel);out.U8(state.carrier+1);out.Pos(state.bag);
     out.Time(state.loose);out.Time(state.refresh);out.Time(state.pulse);
@@ -99,12 +111,12 @@ void Encode(Writer& out,const Round& state,const std::array<uint32_t,Players>& a
     }
     for(const auto& g:state.charges)
     {
-        out.Time(g.time);
+        out.Time(g.time>0.?std::max(.01,g.time):0.);
         if(g.time>.0){out.Pos(g.pos);out.Pos(g.velocity,1000.);out.U8(g.owner);out.U8(g.rest);}
     }
     for(const auto& f:state.clouds)
     {
-        out.Time(f.time);
+        out.Time(f.time>0.?std::max(.01,f.time):0.);
         if(f.time>.0)out.Pos(f.pos);
     }
     out.U8(int(std::min<size_t>(events.size(),192)));
@@ -114,12 +126,17 @@ void Encode(Writer& out,const Round& state,const std::array<uint32_t,Players>& a
         out.U8(int(e.what));out.U8(e.from+1);out.U8(e.to+1);out.U8(e.detail+1);
         out.U32(uint32_t(e.extra));out.Pos(e.spot);out.Pos(e.direction,1000.);out.Time(e.strength);
     }
+    if(houses)WriteHouses(out,*houses,state);
 }
 bool Decode(std::span<const uint8_t> bytes,Message& sample)
 {
     Reader in{bytes};
-    if(bytes.size()>MaxFrame || in.U8()!=Frame || in.U8()!=Version)return false;
+    if(bytes.size()>MaxFrame || in.U8()!=Frame)return false;
+    const int version=in.U8();
+    if(version!=Version && version!=HouseVersion)return false;
+    sample.house.reset();
     auto& state=sample.round;
+    state.tramStarts=version==HouseVersion;
     state.phase=in.U8();state.map=in.U8();
     state.tick=in.U32();state.clock=in.Time();state.winner=in.U8()-1;
     state.parcel=in.U8();state.carrier=in.U8()-1;state.bag=in.Pos();
@@ -131,6 +148,7 @@ bool Decode(std::span<const uint8_t> bytes,Message& sample)
         sample.ack[i]=in.U32();
         stats.kills=in.U16();stats.deaths=in.U16();stats.delivered=in.U8();stats.assists=in.U16();
         ReadMan(in,state.men[i]);
+        state.men[i].fastening=0;state.men[i].fixture={};state.men[i].support={};
     }
     for(auto& team:state.teams)
     {
@@ -168,6 +186,12 @@ bool Decode(std::span<const uint8_t> bytes,Message& sample)
         if(e.what==Kind::Fired && (e.detail<0 || e.detail>=Frag))return false;
         if((e.what==Kind::Hit || e.what==Kind::Knockout) && (e.to<0 || e.to>=Players || e.detail>=PieceCount))return false;
         sample.effects.push_back(e);
+    }
+    if(state.tramStarts)
+    {
+        if(state.map!=Tenements || !in.ok || state.carrier!=-1)return false;
+        sample.house=std::make_shared<HouseFrame>();
+        if(!ReadHouses(in,*sample.house,state))return false;
     }
     return in.End();
 }

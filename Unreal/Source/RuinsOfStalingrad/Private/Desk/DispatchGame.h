@@ -12,7 +12,7 @@ enum class EPage { Front, Solo, Host, Join, Wait, Room, Playing, Options, Orders
 enum class EAction
 {
     None, Solo, Private, Join, Range, Houses, Options, Orders, Quit, Yes, Back, Confirm, Paste, Copy,
-    Map, Seat, Start, Return, Continue, Rematch, Mute, Volume, VoiceLevel, Sensitivity, Zoom,
+    Mode, Map, Seat, Start, Return, Continue, Rematch, Mute, Volume, VoiceLevel, Sensitivity, Zoom,
     Effects, Window, Stats, Sync, Captions, CodeClear, MapPrev, MapNext, Quality, Cap, Defaults, Name, SaveName, ClearName
 };
 struct FSelection
@@ -51,6 +51,8 @@ public:
     double Lifetime=0.,Elapsed=0.,Notice=0.,PageTime=0.,LastFrame=0.,ElapsedMatch=0.;
     int Map=0,Slot=1,Choice=0;
     float FOV=82.f;
+    bool HoldMode=false;
+    int DispatchMap=0;
     bool Guide=false,MapOpen=false,Roster=false,Clean=false,FocusOK=false;
     Volga::Play::Angles Aim{0.,0.};
     Volga::Play::Input Controls;

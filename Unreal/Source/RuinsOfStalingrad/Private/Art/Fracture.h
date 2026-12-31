@@ -23,13 +23,14 @@ struct Structure
     Mesh Water(std::span<const Crater> holes) const;
     Fabric Pavement(std::span<const Crater> holes) const;
     // Extract parts directly from the district's authored geometry. The
-    // caller retains the exterior stairways, props and other buildings.
+    // exterior stair flights belong to the parts that carry their landings.
     void Split(Works& district);
     void Assemble(Works& dst,const Houses& walls,const Houses& ground,
         std::span<const Crater> holes={},Mesh* surface=nullptr) const;
     std::vector<Shard> Fragments(const Failure& hit) const;
 };
 Fabric Debris(House h,State damage);
+void FallenMasonry(Fabric& out,House h,const State& damage);
 Mesh DiveBomber();
 constexpr double RackPosition(int i){return (i-(Drops-1)*.5)*1.55;}
 Mesh TwinEngine(bool soviet=false);

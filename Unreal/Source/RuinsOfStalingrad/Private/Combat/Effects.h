@@ -27,7 +27,9 @@ struct FEffectBatch
 class FEffects
 {
     FEffectBatch Batches[int(EDebris::Count)];
-    const FSurface* Surface=nullptr;
+    // Collapses and late joins replace the current collision mesh.
+    // Keep only its site, which owns the effects for this district.
+    const AWorksSite* Terrain=nullptr;
     UPointLightComponent* Flare=nullptr;
     Volga::Random Rng{73142};
     double LightTime=0.,LightDuration=1.;

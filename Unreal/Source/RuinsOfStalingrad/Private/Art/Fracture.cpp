@@ -79,7 +79,7 @@ void Process(const Works& w,Mesh& sheet,Mesh Fabric::*layer,size_t Works::Span::
         return i>=range[0].*key && i<range[1].*key;
     };
     // Reuse indices for the rest of the city, split only the two houses.
-    size_t prop=0;
+    size_t prop=0,fixture=0;
     fixed.vertices=sheet.vertices;
     fixed.indices.reserve(sheet.indices.size());
     for(size_t i=0;i<sheet.indices.size();i+=3)
@@ -107,9 +107,28 @@ void Process(const Works& w,Mesh& sheet,Mesh Fabric::*layer,size_t Works::Span::
             fixed.Face(sheet.indices[i],sheet.indices[i+1],sheet.indices[i+2]);
             continue;
         }
+        // A pendant crosses the geometric slice between the storeys.
+        // Its cable, shade, emissive bulb and light share one ceiling.
+        while(fixture<w.pendants.size() && i>=w.pendants[fixture].geometry[1].*key)++fixture;
+        if(fixture<w.pendants.size() && inside(i,w.pendants[fixture].geometry))
+        {
+            const auto support=w.lights[w.pendants[fixture].light].support;
+            if(support>=0)
+            {
+                FaceOf(sheet,i).Write(shell.part[support].*layer);
+                continue;
+            }
+        }
         if(inside(i,w.flats[h].stairs[0]) || inside(i,w.flats[h].stairs[1]))
         {
-            fixed.Face(sheet.indices[i],sheet.indices[i+1],sheet.indices[i+2]);
+            // The landing and its flight are borne by the rear end bay.
+            // The authored left/right axis is reversed in house space.
+            const int n=inside(i,w.flats[h].stairs[0])?RadiusInBays:-RadiusInBays;
+            const int id=Id(n,Deck,Rear);
+            auto& section=shell.part[Piece(h,id)].*layer;
+            const size_t first=section.indices.size();
+            FaceOf(sheet,i).Write(section);
+            section.Attach(first,id);
             continue;
         }
         auto polygon=FaceOf(sheet,i);
@@ -147,6 +166,14 @@ void Process(const Works& w,Mesh& sheet,Mesh Fabric::*layer,size_t Works::Span::
 }
 void Structure::Split(Works& w)
 {
+    for(const auto& hanger:w.pendants)
+    {
+        auto& lamp=w.lights[hanger.light];
+        const auto h=SideOf(lamp.at);
+        if(!OnBuilding(h,lamp.at))continue;
+        const auto p=Orient(h,lamp.at);
+        lamp.support=Piece(h,Id(Nearest(p.x),p.z<Height?Deck:Roof,RowAt(p.y)));
+    }
     props.resize(w.roadside.size());
     Process(w,w.main,&Fabric::main,&Works::Span::main,*this);
     Process(w,w.solid,&Fabric::solid,&Works::Span::solid,*this);

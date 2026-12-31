@@ -93,7 +93,8 @@ void FGame::Deploy()
     const bool same=Hall && Hall->Identity==FObjectKey(Owner.Site.Get()) && Owner.Site->DistrictId==Map;
     if(same)Hall->Dismiss();
     Hall.Reset();
-    if(!same || !Owner.Site->EnterDistrict()) Owner.ChangeSite(Map,true,true);
+    if(Online && HoldMode)Owner.ChangeSite(Tenements,true,true,true);
+    else if(!same || !Owner.Site->EnterDistrict()) Owner.ChangeSite(Map,true,true);
 }
 void FGame::Surround()
 {

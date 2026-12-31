@@ -30,6 +30,12 @@ int FHouseSite::Duration() const
     case 25:return 17;
     case 26:return 37;
     case 27:return 23;
+    case 28:return 20;
+    case 32:return 25;
+    case 33:return 16;
+    case 29:return 16;
+    case 30:return 14;
+    case 31:return 23;
     default:return 12;
     }
 }
@@ -45,15 +51,26 @@ void FHouseSite::TestField(FGame& game)
     };
     if(Frame==-36)
     {
-        Reset(game,14u,bot||report||Take==25||Take==26||Take==27);
+        const bool battery=Take==28 || Take==32 || Take==33;
+        const bool playing=Take==25 || Take==26 || Take==27 || battery;
+        Reset(game,(Take==32 || Take==33)?464u:14u,bot || report || playing);
         game.Clean=false;
         auto& match=*game.Local;
         auto& lead=match.state.men[0];
         if(Take==18 || Take==26)lead.pos={6.45,-2.63,0.};
-        if(Take==25 || Take==26 || Take==27)
+        if(playing)
         {
             match.Attendance(63);
             lead.protection=0.;
+            if(battery)
+            {
+                lead.pos={-18.8,-3.26,0.};lead.yaw=.042;lead.pitch=.077;game.Aim={lead.yaw,lead.pitch};
+                if(Take!=33)
+                {
+                    Trial.flights[0]=1;
+                    Trial.airWait[0]=HouseTrial::AirCooldown;
+                }
+            }
             if(Take==27){lead.pos={-.44,17.91,0.};lead.yaw=0.;lead.pitch=.023;game.Aim={lead.yaw,lead.pitch};}
             if(Take==25)
             {
@@ -62,6 +79,35 @@ void FHouseSite::TestField(FGame& game)
                 actor.pos={-10.24,-3.32,0.};
                 actor.protection=0.;
             }
+        }
+        if(Take==29)
+        {
+            // Recreate a previous detonation using the normal damage rule.
+            // The player then targets the surviving beam with the crosshair.
+            const Vec ceiling={-.48,-14.36,3.13};
+            auto& wall=Trial.structures[West17];
+            wall=Resolve(wall,{Source::Charge,ceiling,-Up,ceiling,West17}).end;
+            RestoreStreet(Trial.structures,{});
+            lead.pos={-.48,Spine+.021,0.};
+            match.state.men[1].pos={-1.07,Spine-.24,0.};
+        }
+        if(Take==30)
+        {
+            lead.pos={4.81,1.12,0.};
+            match.state.men[1].pos=Orient(East16,{.4,-14.66,Height});
+        }
+        if(Take==31)
+        {
+            auto& wall=Trial.structures[West17];
+            for(auto row:{Street,Rear})for(int n=-4;n<=4;++n)
+            {
+                if(row==Street && !n)continue;
+                const Vec at{Width*n,Center(row)-Outward(row),6.62};
+                const Target mark{Source::Dive,at,Up,at,West17};
+                for(int j=0;j<2;++j)wall=Resolve(wall,mark).end;
+            }
+            RestoreStreet(Trial.structures,{});
+            for(int i=1;i<Players;++i)Trial.Deploy(match,i);
         }
         if(Take==20)lead.pos={1.44,-24.61,0.};
         if(Take==21)lead.pos={-.54,-17.92,0.};
@@ -107,7 +153,7 @@ void FHouseSite::TestField(FGame& game)
     };
     // The crossing and roster tests use player-controller input. A render
     // frame can fall between match ticks. Only Simulate consumes key taps.
-    if(Take!=18 && Take!=23 && Take!=26 && Take!=27)game.Controls={};
+    if(Take!=18 && Take!=23 && Take!=26 && Take!=27 && Take!=28 && Take!=31 && Take!=32)game.Controls={};
     if(Take==25)game.Clean=t>=2.22 && t<14.11;
     if(Take==18)
     {
@@ -166,6 +212,63 @@ void FHouseSite::TestField(FGame& game)
         {
             Reset(game,14u,false);
             test(!PavingNow && !WaterNow && !Intact && Trial.craters.empty(),TEXT("Reset replaces street and water"));
+        }
+    }
+    else if(Take==29)
+    {
+        game.Aim={Pi*.5,1.548-1.237*Smooth(6.13,8.47,t)};
+        if(Frame==Rate)Holding=true;
+        if(Frame==Rate*7)test(Trial.busy && Trial.failure.New(0,Deck,Hall),TEXT("Second charge planted on exposed joist"));
+        if(t>6.18 && t<8.73 && me.pos.y>-21.71)game.Controls.forward=-1.;
+        if(Frame==Rate*14)
+        {
+            Impact over{9.2};
+            test(me.Alive() && !Site->Land->scene.Ray({-.48,Spine+.021,1.62},Up,over),
+                TEXT("Operator survives. Beam and its hit surface removed"));
+            test(game.Stage->Soldiers.Men[1].Broken!=0 && !game.Local->state.men[1].Alive(),
+                TEXT("Point-blank satchel triggers explosive reaction"));
+        }
+    }
+    else if(Take==30 || Take==31)
+    {
+        const bool east=Take==30;
+        const auto point=east?Orient(East16,{.4,-14.66,0.}):Vec{0.,-13.44,0.};
+        game.Aim={(point-me.pos).Heading(),.21};
+        if(Frame==Rate)
+        {
+            Target m;
+            test(Plot(*Site->Land,Trial.structures,Source::Dive,point,m) && Call(game,m),
+                TEXT("Stuka placed at the marked room"));
+        }
+        if(Frame==12*Rate && east)
+        {
+            test(!game.Local->state.men[1].Alive() && game.Stage->Soldiers.Men[1].Broken!=0,
+                TEXT("Exposed soldier below direct Stuka hit reacts to the blast"));
+            test(game.Local->state.stats[1].deaths==1,TEXT("No second kill from falling debris"));
+        }
+        if(!east)
+        {
+            game.Clean=t>2.25 && t<14.2;
+            const bool walk=(t>=12.14 && t<16.38 && me.pos.y> -12.81) ||
+                (t>=18.98 && t<22.56 && me.pos.y> -20.72);
+            auto* pc=CastChecked<APlayerController>(game.Owner.GetController());
+            if(walk!=pc->IsInputKeyDown(EKeys::W))key(EKeys::W,walk);
+            if(Frame==Rate*17 || Frame==Rate*18+Rate/2)key(EKeys::Z,true);
+            if(Frame==Rate*17+2 || Frame==Rate*18+Rate/2+2)key(EKeys::Z,false);
+            if(t>=12.)
+                game.Aim={-Pi*.5-.39*Smooth(15.6,16.98,t)+.39*Smooth(18.56,19.8,t)-.85*Smooth(20.31,22.64,t),
+                    -.075-.256*Smooth(14.,16.31,t)+.37*Smooth(16.81,17.56,t)-.328*Smooth(18.54,19.73,t)+.213*Smooth(21.38,22.56,t)};
+            if(Frame==Rate*18)test(me.Alive() && me.grounded && me.Down() && me.pos.z>.33,
+                TEXT("Player lies prone on the new rubble crest"));
+            if(Frame==Rate*22)test(me.grounded && !me.Down() && me.pos.y< -18.7,
+                TEXT("Player crosses the ruins without jumping"));
+        }
+        if(Frame==12*Rate && !east)
+        {
+            const auto& home=Trial.structures[West17];
+            bool clear=true;
+            for(int n=-4;n<=4;++n)for(auto row:Rows)clear&=home.Gone(n,Deck,row) && home.Gone(n,Roof,row);
+            test(clear,TEXT("Final strike clears hanging floors and roof joists"));
         }
     }
     else if(Take==20 || Take==21)
@@ -305,6 +408,78 @@ void FHouseSite::TestField(FGame& game)
         press(35,EKeys::Seven);
         if(Frame==Rate*36)test(!Area && Trial.orders==3 && Trial.AirLeft(1)==3,
             TEXT("No fourth mission or charge to the enemy"));
+    }
+    else if(Take==33)
+    {
+        // Audio reference for take 32. Same seed, observer, camera and
+        // pavement, replacing only the first gun round with a dive bomb.
+        if(Frame==FMath::RoundToInt(4.02*Rate))
+        {
+            Target shells,bomb;
+            const auto& field=*Site->Land;
+            test(Plot(field,Trial.structures,Source::Artillery,{-2.12,-7.67,0.},shells) &&
+                Plot(field,Trial.structures,Source::Dive,shells.At(0),bomb) &&
+                (bomb.point-shells.At(0)).Sq()<.001 && Call(game,bomb),
+                TEXT("Reference bomb lands on the first shell mark"));
+        }
+        if(Frame==Rate*13)test(Trial.craters.size()==1 && Trial.structures[West17].lost.none(),
+            TEXT("Single isolated bomb at street level"));
+        game.Clean=t>=8.31;
+    }
+    else if(Take==28 || Take==32)
+    {
+        const bool heavy=Take==32;
+        const auto type=heavy?Source::Artillery:Source::Mortars;
+        const auto press=[&](double sec,const FKey& k){
+            const int f=FMath::RoundToInt(sec*Rate);
+            if(Frame==f)key(k,true);
+            if(Frame==f+2)key(k,false);
+        };
+        const auto stamp=[&](double sec){return Frame==FMath::RoundToInt(sec*Rate);};
+        if(Frame==0)TestAmmo=me.ammo[Primary];
+        const auto mark=heavy?Vec{-2.12,-7.67,0.}:Vec{.12,-3.,0.};
+        Pointer=FStrikeChart::At(Vec{-9.,-13.,0.}+(mark-Vec{-9.,-13.,0.})*Smooth(1.3,3.15,t));
+        press(.36,EKeys::M);
+        if(stamp(.66))test(Area && !Trial.AirReady(0),TEXT("Chart opens while planes rearm"));
+        if(t>=.62 && t<=1.12)Pointer={FStrikeChart::Left+72.,FStrikeChart::Top+(heavy?3.:2.)*FStrikeChart::Step+26.};
+        press(.84,EKeys::LeftMouseButton);
+        if(stamp(1.18))test(Area && MapAircraft==type && !Trial.orders,TEXT("Barrage selector"));
+        press(1.28,EKeys::Escape);
+        press(1.59,heavy?EKeys::Nine:EKeys::Eight);
+        if(stamp(3.35))test(Area && Valid && MapAircraft==type && Trial.BarrageReady(0),
+            TEXT("Barrage shortcut opens the matching chart"));
+        press(4.02,EKeys::LeftMouseButton);
+        if(stamp(4.53))
+        {
+            test(!Area && !game.Owner.bMenu && Trial.busy && Trial.orders==1 && Trial.target.source==type &&
+                (Trial.target.order-mark).FlatSq()<1.e-9 && me.ammo[Primary]==TestAmmo && !Trial.BarrageReady(0) &&
+                Trial.BarrageReady(1) && Trial.AirLeft(0)==2 && Trial.WaitSeconds(0)<90,TEXT("One call, no air or weapon use"));
+            bool bounded=Trial.target.Count()==(heavy?HeavyShells:Shells);
+            for(int i=0;i<Trial.target.Count();++i)
+                bounded&=(Trial.target.At(i)-mark).FlatSq()<=Square(ScatterRadius(type));
+            test(bounded,TEXT("Shells land inside the requested circle"));
+        }
+        game.Clean=heavy?(t>=8.31 && t<22.):(t>=7.16 && t<17.46);
+        if(heavy)
+        {
+            if(stamp(9.69))test(Trial.elapsed<0 && Trial.craters.empty(),TEXT("Warning before gun impacts"));
+            if(stamp(16.21))test(Trial.busy && Trial.elapsed<Trial.target.LastImpact(),TEXT("Battery stays active"));
+            if(stamp(22.22))test(!Trial.busy && !Pending && Trial.craters.size()==3 &&
+                Trial.structures[West17].Gone(1,Roof) && Trial.structures[East16].lost.none(),
+                TEXT("Three artillery craters and a single actual roof contact"));
+            press(22.43,EKeys::Eight);
+            if(stamp(22.84))test(!Area && Trial.orders==1 && Trial.barrageUsed[0],TEXT("Mortars share the spent battery"));
+            press(23.04,EKeys::M);
+            if(stamp(24.1))test(Area && !Trial.BarrageReady(0),TEXT("Artillery and mortars spent on map"));
+            return;
+        }
+        if(stamp(15.32))test(Trial.busy && Trial.elapsed<Trial.target.LastImpact(),TEXT("No early end to barrage"));
+        if(stamp(17.95))test(!Trial.busy && !Pending && Trial.structures[West17].lost.none() &&
+            Trial.structures[East16].lost.none(),TEXT("Barrage settled, intact structures protected"));
+        press(18.2,EKeys::Eight);
+        if(stamp(18.71))test(!Area && Trial.orders==1 && Trial.barrageUsed[0],TEXT("Second request blocked"));
+        press(18.98,EKeys::M);
+        if(stamp(19.4))test(Area && !Trial.BarrageReady(0),TEXT("Spent barrage on squad map"));
     }
     else if(Take==27)
     {
@@ -488,6 +663,23 @@ void FHouseSite::FieldCamera(FGame& game)
             const FVector focus=soldier+FVector(1.08*(1.-Smooth(9.8,12.1,t)),0.,0.);
             view(focus+FVector(1.61-2.8*u,-4.35,1.28+1.18*u),focus,52.);
         }
+    }
+    if(Take==29 && t>8.93)
+        view({-.08,-19.77,1.61},{-.52,-16.6,2.13+1.68*Smooth(11.31,14.,t)},81.);
+    if(Take==30 && t>1.4)
+        view({4.13-3.28*Smooth(2.,13.,t),3.86,7.-3.11*Smooth(6.9,12.,t)},{-.41,14.03,5.52-3.9*Smooth(7.,12.,t)},63.);
+    if(Take==31 && t>=0. && t<14.2)
+        view({-7.+14.*Smooth(0.,14.,t),-4.23,2.72+5.61*Smooth(7.,14.,t)},{0.,-17.,3.35-2.56*Smooth(7.,13.,t)},96.);
+    if((Take==32 || Take==33) && t>=8.31 && t<22.)
+    {
+        const double u=Smooth(8.31,20.,t),v=Smooth(17.75,22.,t);
+        view({-14.76+10.33*u,10.86-2.37*u-3.92*v,13.34+2.77*u-6.41*v},
+            {-.7-2.03*u,-6.68+.96*u+2.7*v,1.7-.95*u-.64*v},71.);
+    }
+    if(Take==28 && t>=7.16 && t<17.46)
+    {
+        const double u=Smooth(7.16,17.46,t);
+        view({-15.84+5.2*u,9.72-2.66*u,12.72+3.14*u},{-.31,-3.54,1.45},75.);
     }
     if(Take==27 && t>=7.7 && t<17.5)
     {

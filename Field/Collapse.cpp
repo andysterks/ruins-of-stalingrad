@@ -359,7 +359,9 @@ int Collapse()
         Check(homes[h].Gone(1,Deck) && homes[h].Gone(1,Lower),"test window has an open ground floor");
         const auto front=after(homes,false);
         const auto& ground=front.floor;
-        const auto lane=spot(-7.83),room=spot(-15.75);
+        auto lane=spot(-7.83),room=spot(-15.75);
+        Check(ground.CanStand(lane,FullHeight,2.24) && ground.CanStand(room,FullHeight,2.24),
+            "both ends of the opening support a standing player");
         Check(ground.Path(lane,room) && ground.Path(room,lane),"clear the jagged edge in both directions");
         // Stop on the slope, lie prone, stand, then finish the crossing.
         Man player;

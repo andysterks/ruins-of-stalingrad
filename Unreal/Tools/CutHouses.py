@@ -7,7 +7,7 @@ import subprocess
 
 here = Path(__file__).resolve().parent
 args = ArgumentParser(description=__doc__)
-args.add_argument("edit", choices=["tuning", "east", "eastpass", "compare", "breach", "light", "street", "dive", "scatter", "player", "reel", "all", "craters", "charges", "shelter", "radio", "map"])
+args.add_argument("edit", choices=["tuning", "east", "eastpass", "compare", "breach", "light", "street", "dive", "scatter", "player", "reel", "all", "craters", "charges", "shelter", "radio", "map", "battery", "listen", "piles", "mortars"])
 args.add_argument("--ffmpeg", default="ffmpeg")
 args.add_argument("--folder", type=Path, default=here.parent / "Saved" / "HouseLab")
 args.add_argument("--out", type=Path, default=here.parents[1] / "scratch" / "Reviews" / "TwinHouses")
@@ -146,14 +146,17 @@ def field_test(name, clips):
                        "-ss", f"{start/30:.6f}", "-t", f"{frames/30:.6f}", "-i", str(wave)])
         width = 52 + len(title)*16
         label = plate(title, int(960-width/2), width, .16, min(2.6, frames/30-.5), 833) if title else "null"
+        if args.edit == "listen":
+            label = plate(title, 42, width, .03, frames/30, 42)
         fx.append(f"[{2*i}:v]trim=end_frame={frames},setpts=PTS-STARTPTS,setsar=1,format=yuv420p,"
                   f"{label},fade=in:d=0.11,fade=out:st={(frames-5)/30}:d=0.16[v{i}]")
         fx.append(f"[{2*i+1}:a]aresample=48000,aformat=channel_layouts=stereo,apad,"
                   f"atrim=end_sample={frames*1600},asetpts=PTS-STARTPTS,afade=in:d=0.06,"
                   f"afade=out:st={frames/30-.24}:d=0.23[a{i}]")
         streams.append(f"[v{i}][a{i}]")
-    fx.append("".join(streams)+f"concat=n={len(clips)}:v=1:a=1[v][mix];"
-              "[mix]volume=5dB,alimiter=limit=.85:level=false:latency=1[a]")
+    # Keep exactly the same uncompressed gain on both comparison impacts.
+    gain = "volume=2dB" if args.edit == "listen" else "volume=5dB,alimiter=limit=.85:level=false:latency=1"
+    fx.append("".join(streams)+f"concat=n={len(clips)}:v=1:a=1[v][mix];[mix]{gain}[a]")
     dest = args.out / name
     subprocess.run([args.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", *inputs,
                     "-filter_complex_threads", "3", "-filter_complex", ";".join(fx),
@@ -213,6 +216,17 @@ elif args.edit == "radio":
         (26, 728, 850, "FOUR BOMBS    /    ONE CALL"),
         (26, 990, 1110, "NEXT WINDOW    /    LAST CALL"),
     ])
+elif args.edit == "listen":
+    field_test("Shell-and-Stuka.mp4", [
+        (32, 250, 372, "ARTILLERY"),
+        (33, 250, 453, "STUKA"),
+    ])
+elif args.edit == "battery":
+    field_test("Gun-Battery.mp4", [(32, 50, 659, "")])
+elif args.edit == "piles":
+    field_test("House-17-Rubble.mp4", [(31, 71, 686, "")])
+elif args.edit == "mortars":
+    field_test("Mortar-Craters.mp4", [(28, 50, 523, "")])
 elif args.edit == "craters":
     field_test("Crater-Walk.mp4", [
         (19, 119, 447, "LIGHT BOMBER    /    FOUR MISSES"),

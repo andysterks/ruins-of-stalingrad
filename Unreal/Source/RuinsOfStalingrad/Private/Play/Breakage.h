@@ -25,6 +25,7 @@ constexpr double Center(Row row){return row==Street?Face:row==Rear?Back:(BackSpi
 constexpr double Outward(Row row){return row==Rear?-1.:1.;}
 constexpr Row RowAt(double y){return y<BackSpine?Rear:y<Spine?Hall:Street;}
 constexpr int Amount=(Tiers+8)*Bays;
+static_assert(Amount<=255);
 constexpr int Piece(House h,int id){return int(h)*Amount+id;}
 constexpr int Id(int bay,Tier tier,Row row=Street)
 {
@@ -59,18 +60,30 @@ inline bool LineAttached(const Houses& walls)
 {
     return !walls[West17].Gone(-3,Room) && !walls[East16].Gone(2,Roof);
 }
-enum class Source { Dive, Charge, Pass };
-constexpr int Drops=4,Interval=7;
+enum class Source { Dive, Charge, Pass, Mortars, Artillery };
+constexpr int Drops=4,Interval=7,Shells=6,MortarInterval=75;
+constexpr int HeavyShells=4,HeavyInterval=125;
+constexpr double MortarRadius=12.,ArtilleryRadius=16.,BatterySpread=20.5;
+constexpr bool IsBarrage(Source s){return s==Source::Mortars || s==Source::Artillery;}
+constexpr double ScatterRadius(Source s){return s==Source::Artillery?ArtilleryRadius:MortarRadius;}
 constexpr double MarkRadius=4.5,ChargeReach=2.4;
+constexpr std::array<double,3> ShellPits{.93,1.08,1.23};
+constexpr std::array<double,3> HeavyPits{2.02,2.16,2.30};
+static_assert(HeavyShells<=Shells && HeavyPits.size()==ShellPits.size());
 std::array<Vec,Drops> Pattern(State house,Vec mark);
 struct Target
 {
     Source source=Source::Dive;
     Vec point{},normal{},order{};
     House side=West17;
-    std::array<Vec,Drops-1> tail{};
+    std::array<Vec,Shells-1> tail{};
     Vec dive{};
-    int Count() const {return source==Source::Pass?Drops:1;}
+    // The authority resolves a contact on a cantilever to its bearing.
+    // Snapshots carry the resulting damage, never a client-provided part.
+    int support=-1;
+    int Count() const {return source==Source::Artillery?HeavyShells:source==Source::Mortars?Shells:source==Source::Pass?Drops:1;}
+    int Gap() const {return source==Source::Artillery?HeavyInterval:source==Source::Mortars?MortarInterval:Interval;}
+    int LastImpact() const {return (Count()-1)*Gap();}
     Vec At(int drop) const {return drop?tail[drop-1]:point;}
 };
 struct Crater
@@ -95,6 +108,7 @@ struct Failure
     int last=0;
     Target strike;
     Craters cuts;
+    int FinishTick() const {return std::max(last+188,strike.LastImpact()+55);}
     bool New(int n,Tier l,Row row=Street) const {return InBlock(n) && (l!=Balcony || row==Street) && changed[Id(n,l,row)];}
     Mask At(int tick) const;
     std::vector<StepChange> Timeline() const;

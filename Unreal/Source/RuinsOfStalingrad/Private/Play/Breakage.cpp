@@ -29,8 +29,9 @@ std::vector<StepChange> Failure::Timeline() const
     State walls=end;
     walls.lost&=~changed;
     auto ground=walls;
-    const int first=(strike.Count()-1)*Interval+27;
-    const int final=last>=first?last+27:first;
+    const bool barrage=IsBarrage(strike.source);
+    const int first=barrage?last+27:strike.LastImpact()+27;
+    const int final=std::max(strike.LastImpact(),last>=first?last+27:first);
     for(int tick=0;tick<=final;++tick)
     {
         auto before=walls.lost;
@@ -73,26 +74,34 @@ Failure Resolve(State old,Target hit)
     Failure f;
     f.strike=hit;
     f.end=old;
+    const bool anchored=hit.support>=0 && hit.support<Amount && !old.lost[hit.support] &&
+        (hit.source==Source::Charge || hit.source==Source::Dive);
     // A miss carves the actual pavement on that bomb's impact tick.
     // A hit on a roof, a tram or a spawn pad does not dig through it.
-    if(hit.source!=Source::Charge)for(int i=0;i<hit.Count();++i)
+    if(!anchored && hit.source!=Source::Charge)for(int i=0;i<hit.Count();++i)
     {
         const Vec p=hit.At(i);
         const auto& map=Block(Tenements,true);
         if(p.z>.49 || p.z< -2.6 || OnBuilding(hit.side,p) ||
             std::abs(p.x)>map.east-.24 || std::abs(p.y)>map.depth-.24)continue;
         if((p-map.Home(0)).FlatSq()<Square(5.78) || (p-map.Home(1)).FlatSq()<Square(5.78))continue;
-        f.cuts.push_back({p.Flat(),hit.source==Source::Pass?3.11:4.64,i*Interval});
+        if(IsBarrage(hit.source) && (OnBuilding(West17,p.Flat()) || OnBuilding(East16,p.Flat())))continue;
+        // Light rounds leave a shallow cup in the street. Vary the size
+        // independently of ignition timing and the structural damage roll.
+        const auto size=(old.seed^(0x275045ecu*old.count+uint32_t(i)*0x3c6ef35fu))%ShellPits.size();
+        const double radius=hit.source==Source::Artillery?HeavyPits[size]:
+            hit.source==Source::Mortars?ShellPits[size]:hit.source==Source::Pass?3.11:4.64;
+        f.cuts.push_back({p.Flat(),radius,i*hit.Gap()});
     }
-    if(hit.source!=Source::Pass && !OnBuilding(hit.side,hit.point))
+    if(!anchored && hit.source!=Source::Pass && !IsBarrage(hit.source) && !OnBuilding(hit.side,hit.point))
     {
         ++f.end.count; // A valid blast can leave the entire structure intact.
         return f;
     }
     const Vec point=Orient(hit.side,hit.point);
-    auto row=RowAt(point.y);
-    const int center=Nearest(point.x);
-    const double offset=point.x/Width-center;
+    auto row=anchored?RowOf(hit.support):RowAt(point.y);
+    const int center=anchored?Bay(hit.support):Nearest(point.x);
+    const double offset=Clamp(point.x/Width-center,-.5,.5);
     const bool dive=hit.source==Source::Dive;
     auto lose=[&](int n,Tier l,int tick){
         if(!InBlock(n)||old.Gone(n,l,row)||(l==Balcony&&(row!=Street||!HasPorch(n))))return;
@@ -112,7 +121,50 @@ Failure Resolve(State old,Target hit)
     };
     const auto integrity=[&](int n){return Integrity(old.seed^(0xc863e221u*uint32_t(row)),n);};
     const double support=integrity(center);
-    if(hit.source==Source::Pass)
+    if(hit.source==Source::Mortars)
+    {
+        // An intact roof shields the upper floor. One weakened bay can
+        // fail when a round actually lands there. A street miss cannot
+        // damage a room by proximity or cause a chain reaction.
+        for(int i=0;i<hit.Count();++i)
+        {
+            const Vec impact=hit.At(i);
+            if(!OnBuilding(hit.side,impact))continue;
+            const Vec local=Orient(hit.side,impact);
+            row=RowAt(local.y);
+            const int n=Nearest(local.x);
+            if(old.Gone(n,Deck,row))continue;
+            if(old.Gone(n,Lower,row))room(n,i*hit.Gap(),true,false);
+            else if(old.Gone(n,Roof,row) && !old.Gone(n,Room,row))
+            {
+                lose(n,Room,i*hit.Gap());
+                lose(n,Balcony,i*hit.Gap());
+            }
+            if(f.changed.any())break;
+        }
+    }
+    else if(hit.source==Source::Artillery)
+    {
+        // An actual contact opens the roof. A subsequent shell on a
+        // weakened span can bring it down. Street hits never snap to a bay.
+        for(int i=0;i<hit.Count();++i)
+        {
+            if(!OnBuilding(hit.side,hit.At(i)))continue;
+            const auto p=Orient(hit.side,hit.At(i));
+            row=RowAt(p.y);
+            const int n=Nearest(p.x),tick=i*hit.Gap();
+            const auto gone=[&](Tier tier){return old.Gone(n,tier,row) || f.changed[Id(n,tier,row)];};
+            if(gone(Deck))continue;
+            if(gone(Lower) || gone(Roof))room(n,tick,true,false);
+            else
+            {
+                lose(n,Roof,tick);
+                if(integrity(n)<.46)lose(n,Room,tick);
+                if(f.New(n,Room,row))lose(n,Balcony,tick);
+            }
+        }
+    }
+    else if(hit.source==Source::Pass)
     {
         // Small bombs can strip a roof or an upper room. No progressive
         // failure across bays and no loss of the ground-floor approaches.
@@ -130,7 +182,7 @@ Failure Resolve(State old,Target hit)
     }
     else if(dive)
     {
-        const bool cracked=old.Gone(center,Roof,row)||old.Gone(center,Lower,row);
+        const bool cracked=anchored||old.Gone(center,Roof,row)||old.Gone(center,Lower,row);
         lose(center,Roof,0);
         room(center,2,cracked||support<.81,cracked||support<.48);
         for(int side:{-1,1})
@@ -152,6 +204,20 @@ Failure Resolve(State old,Target hit)
                 if(strain>.275)room(n,t+4,strain>.488,strain>.736);
                 energy-=.37+strength*.25;
             }
+        }
+    }
+    else if(anchored)
+    {
+        // Attaching to the torn end of a beam breaks its remaining
+        // support, even when the hit point is over an already empty bay.
+        switch(Level(hit.support))
+        {
+        case Lower:lose(center,Lower,0);break;
+        case Balcony:lose(center,Balcony,0);break;
+        case Roof:lose(center,Roof,0);break;
+        case Room:room(center,0,false,false);break;
+        case Deck:room(center,0,true,false);break;
+        default:break;
         }
     }
     else
@@ -192,7 +258,7 @@ Failure Resolve(State old,Target hit)
     // lintel may bridge a single opening. Adjacent openings lose at least
     // their weaker span, and a floor with no bearing on either side falls.
     // Evaluate from a snapshot so left-to-right iteration cannot bias it.
-    if(f.changed.any())for(auto scanRow:Rows)
+    if(f.changed.any() && hit.source!=Source::Mortars)for(auto scanRow:Rows)
     {
         row=scanRow;
         if(row==Hall)continue;
@@ -220,7 +286,28 @@ Failure Resolve(State old,Target hit)
             room(n,trigger+delay,true,false);
         }
     }
-    if(f.changed.any() || hit.source==Source::Pass)
+    // A corridor is carried by the rooms on either side. Once both are
+    // gone, there is no free-standing strip of roof, lights or floor.
+    // Do this after the lintel checks, including secondary collapses.
+    if(f.changed.any())
+    {
+        row=Hall;
+        const auto gone=old.lost|f.changed;
+        for(int n=-RadiusInBays;n<=RadiusInBays;++n)
+        {
+            const auto unsupported=[&](Tier level){
+                return gone[Id(n,level,Street)] && gone[Id(n,level,Rear)];
+            };
+            const auto release=[&](Tier level){
+                return 13+std::max(f.detaches[Id(n,level,Street)],f.detaches[Id(n,level,Rear)]);
+            };
+            if(unsupported(Roof))lose(n,Roof,release(Roof));
+            if(unsupported(Room))room(n,release(Room),false,false);
+            if(unsupported(Deck))room(n,release(Deck),true,true);
+            else if(unsupported(Lower) && gone[Id(n,Deck,Hall)])lose(n,Lower,release(Lower));
+        }
+    }
+    if(f.changed.any() || hit.source==Source::Pass || IsBarrage(hit.source))
     {
         ++f.end.count;
         f.end.lost|=f.changed;
@@ -272,6 +359,41 @@ void Scatter(const Play::Arena& map,const Houses& homes,Target& selected)
     }
 }
 
+// Uniform over area. Reject samples outside the battlefield or too close
+// to protected starts. Clipping coordinates would concentrate fire along
+// the edge. Nothing steers a round toward a player or guarantees a hit.
+bool Barrage(const Play::Arena& map,const State& home,Target& mark)
+{
+    Random spread{(home.seed*0x7fab396bu+home.count*0x151fe33du)^0x149f3801u};
+    const bool heavy=mark.source==Source::Artillery;
+    if(heavy)spread=Random{(home.seed*0xa51d2badu+home.count*0x1c8afe4du)^0x47f710efu};
+    spread.Unit();spread.Unit();
+    const auto& bounds=map.Info();
+    int placed=0;
+    for(int tries=0;tries<1024 && placed<mark.Count();++tries)
+    {
+        const double angle=spread.Unit()*2.*Pi;
+        const auto site=mark.order.Flat()+Direction(angle)*(std::sqrt(spread.Unit())*ScatterRadius(mark.source));
+        if(site.x<bounds.west || site.x>bounds.east || std::abs(site.y)>bounds.depth)continue;
+        if((site-bounds.Home(0)).FlatSq()<Square(8.9) || (site-bounds.Home(1)).FlatSq()<Square(8.9))continue;
+        // A battery lands a loose group inside the wider uncertainty
+        // circle. Limit its span without favouring either street frontage.
+        // The group cannot straddle the two opposing buildings.
+        if(heavy)
+        {
+            bool grouped=true;
+            for(int i=0;i<placed;++i)grouped&=(site-mark.At(i)).FlatSq()<=Square(BatterySpread);
+            if(!grouped)continue;
+        }
+        const auto impact=Below(map,site);
+        if(heavy && OnBuilding(SideOf(impact),impact))mark.side=SideOf(impact);
+        if(!placed)mark.point=impact;
+        else mark.tail[placed-1]=impact;
+        ++placed;
+    }
+    return placed==mark.Count();
+}
+
 void Descend(const Play::Arena& map,Target& selected,Vec goal,Vec direction,double reach)
 {
     // The aircraft follows the same approach as its bomb. A roof, vehicle
@@ -282,6 +404,7 @@ void Descend(const Play::Arena& map,Target& selected,Vec goal,Vec direction,doub
     {
         selected.point=release+direction*roof.range;
         selected.normal=roof.normal;
+        selected.support=roof.support;
     }
     selected.side=SideOf(selected.point);
     selected.dive=direction;
@@ -291,14 +414,18 @@ void Descend(const Play::Arena& map,Target& selected,Vec goal,Vec direction,doub
 bool Plot(const Play::Arena& map,const Houses& homes,Source kind,Vec spot,Target& hit)
 {
     const auto& bounds=map.Info();
-    if((kind!=Source::Dive && kind!=Source::Pass) ||
+    if((kind!=Source::Dive && kind!=Source::Pass && !IsBarrage(kind)) ||
         !(spot.x>=bounds.west && spot.x<=bounds.east && std::abs(spot.y)<=bounds.depth))return false;
     // Retain the exact click, even in a courtyard or the middle of the
     // building. Never snap a map mark to the street or a room centre.
     const auto h=SideOf(spot);
     const auto order=Below(map,spot);
     Target selected{kind,order,Up,order,h};
-    if(kind==Source::Pass)Scatter(map,homes,selected);
+    if(IsBarrage(kind))
+    {
+        if(!Barrage(map,homes[h],selected))return false;
+    }
+    else if(kind==Source::Pass)Scatter(map,homes,selected);
     else
     {
         const auto local=Orient(h,spot);
@@ -311,6 +438,7 @@ bool Plot(const Play::Arena& map,const Houses& homes,Source kind,Vec spot,Target
 
 bool Select(const Play::Arena& map,const Houses& homes,Source type,Vec eye,Vec aim,Target& mark)
 {
+    if(IsBarrage(type))return false; // map only
     const bool charge=type==Source::Charge;
     Play::Impact face{charge?ChargeReach:118.};
     if(aim.Sq()<1.e-9)return false;
@@ -328,13 +456,18 @@ bool Select(const Play::Arena& map,const Houses& homes,Source type,Vec eye,Vec a
     const double x=Clamp(local.x,-18.24,18.24);
     const Vec order=house?Vec{x,Center(row)-(row==Hall?0.:outward*1.08),6.62}:local;
     Target selected{type,p,face.normal,charge?p:Orient(h,order),h};
+    if(charge)selected.support=face.support;
     if(type==Source::Pass)Scatter(map,homes,selected);
     else if(type==Source::Dive)
     {
         const Vec direction=house?Orient(h,Unit({-.16,-.39*outward,-1.})):
             Unit((aim.FlatSq()<1.e-6?North:Unit(aim.Flat()))*.41-Up);
-        const Vec goal=house?Orient(h,{x,Center(row)-(row==Hall?0.:outward*.60),6.62}):p;
-        Descend(map,selected,goal,direction,house?23.:14.15);
+        // An exposed joist or stair is a real target in the ruins. Do
+        // not redirect the dive to a roof which is no longer there.
+        const bool structural=face.support>=0 || (house && homes[h].Gone(Nearest(local.x),Roof,row));
+        const Vec goal=house && !structural?Orient(h,{x,Center(row)-(row==Hall?0.:outward*.60),6.62}):p;
+        if(structural){selected.order=p;selected.support=face.support;}
+        Descend(map,selected,goal,direction,house && !structural?23.:14.15);
     }
     mark=selected;
     return true;

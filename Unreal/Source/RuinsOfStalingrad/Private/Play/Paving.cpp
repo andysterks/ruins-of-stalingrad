@@ -65,7 +65,7 @@ struct Rim
     }
 };
 }
-void Paving::Paint(Vec a,Vec b,Vec c)
+void Paving::Paint(Vec a,Vec b,Vec c,bool bank)
 {
     const int low=std::max(0,int(std::floor((std::min({a.y,b.y,c.y})-origin.y)/UnitSize)));
     const int high=std::min(height-1,int(std::floor((std::max({a.y,b.y,c.y})-origin.y)/UnitSize)));
@@ -89,7 +89,7 @@ void Paving::Paint(Vec a,Vec b,Vec c)
         for(int x=x0;x<=x1;++x)
         {
             auto& column=grid[y*width+x];
-            if(flat){column.Add(a.z,a.z);continue;}
+            if(flat){column.Add(bank?std::min(a.z,-.06):a.z,a.z);continue;}
             double startX=origin.x+x*UnitSize;
             temp.Clip(step,startX,0,false);
             bounds.Clip(temp,startX+UnitSize,0,true);
@@ -100,7 +100,7 @@ void Paving::Paint(Vec a,Vec b,Vec c)
                 z0=std::min(z0,bounds.corners[i].z);
                 z1=std::max(z1,bounds.corners[i].z);
             }
-            column.Add(z0,z1);
+            column.Add(bank?std::min(z0,-.06):z0,z1);
         }
     }
 }
@@ -113,7 +113,7 @@ void Paving::Build(const Mesh& solid,const District& site)
     for(size_t i=0;i<solid.indices.size();i+=3)
     {
         const auto pt=[&](size_t j){return solid.vertices[solid.indices[i+j]].Point();};
-        Paint(pt(0),pt(1),pt(2));
+        Paint(pt(0),pt(1),pt(2),solid.vertices[solid.indices[i]].color==FillToGrade);
     }
 }
 Clearance Paving::Room(Vec p,double step,double radius) const
@@ -184,6 +184,19 @@ std::vector<double> Paving::Levels(double x,double y) const
         if(CanStand(u,FullHeight,StairRise,.302)) list.push_back(u.z);
     }
     return list;
+}
+Paving::Patch Paving::Difference(const Paving& base) const
+{
+    Patch result;
+    if(width!=base.width || height!=base.height)return result;
+    for(int i=0;i<width*height;++i)
+        if(grid[i]!=base.grid[i])result.cells.emplace_back(i,grid[i]);
+    return result;
+}
+void Paving::Apply(const Paving& base,const Patch& changes)
+{
+    *this=base;
+    for(const auto& [index,strip]:changes.cells)grid[index]=strip;
 }
 size_t Paving::Cost() const {return grid.capacity()*sizeof(Strip);}
 }

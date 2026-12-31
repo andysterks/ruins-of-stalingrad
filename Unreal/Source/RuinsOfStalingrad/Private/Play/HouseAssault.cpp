@@ -26,7 +26,7 @@ bool CanWork(const Round& state,int i)
         !p.throwing && !p.Climbing() && p.kit<=Secondary && !p.load && !p.change &&
         !p.aid && !p.fireGrace && p.lastHit>.73 && p.lastShot>.38;
 }
-double ClearanceFor(Source type){return type==Source::Pass?9.75:7.15;}
+double ClearanceFor(Source type){return IsBarrage(type)?ScatterRadius(type)+(type==Source::Artillery?4.7:3.4):type==Source::Pass?9.75:7.15;}
 }
 
 Input HouseTrial::Order(Match& match,int i)
@@ -97,7 +97,11 @@ bool HouseTrial::SendPlane(Match& match,int team)
 {
     const auto& state=match.state;
     const int i=team;
-    if(!Computer(match,i) || !AirReady(team) || !CanWork(state,i) || refuge[i].react)return false;
+    // If aircraft are refuelling, cover an assault with the squad's one
+    // barrage. The decision sees only the circle, never impact spots.
+    const bool barrage=!AirReady(team);
+    if(!Computer(match,i) || (barrage && (!BarrageReady(team) || state.clock<12.)) ||
+        !CanWork(state,i) || refuge[i].react)return false;
     const auto& leader=state.men[i];
     const auto& brain=match.crew[i];
     if(brain.visible && (brain.seen-leader.pos).Sq()<Square(16.))return false;
@@ -111,7 +115,7 @@ bool HouseTrial::SendPlane(Match& match,int team)
     Source selected=Source::Dive;
     for(int n=-4;n<=4;++n)
     {
-        if(structure.Gone(n,Room,row))continue;
+        if(!barrage && structure.Gone(n,Room,row))continue;
         const auto at=Orient(h,{Width*n,Center(row),4.89});
         // Keep each faction's opening tactic. Later, spread a pass over
         // intact rooms or finish a weakened bay with a single aimed dive.
@@ -121,7 +125,10 @@ bool HouseTrial::SendPlane(Match& match,int team)
         // Other sightings still help choose a side of the house.
         const bool spotted=sighting && (sight[team]-at).Sq()<Square(Width*.64);
         const bool precision=flights[team]==0 ? !team : weak || spotted || state.clock<35.;
-        const Source type=precision?Source::Dive:Source::Pass;
+        // Heavy rounds can open a solid roof. Against exposed rooms
+        // use the tighter, faster mortar pattern.
+        const auto battery=!weak && state.clock>16.?Source::Artillery:Source::Mortars;
+        const Source type=barrage?battery:precision?Source::Dive:Source::Pass;
         const double clearance=ClearanceFor(type);
         for(double dx:{-1.38,1.38})
         {
@@ -306,15 +313,18 @@ void HouseTrial::Withdraw(Match& match)
     // an incoming aircraft. Never consult which bombs will hit or miss.
     const bool charge=target.source==Source::Charge;
     const auto at=target.order;
-    const double radius=charge?6.45:target.source==Source::Pass?10.7:8.6;
+    const bool barrage=IsBarrage(target.source);
+    const double radius=charge?6.45:barrage?ScatterRadius(target.source)+1.5:target.source==Source::Pass?10.7:8.6;
     for(int i=0;i<Players;++i)
     {
         const auto& p=match.state.men[i];
         if(!Computer(match,i) || !p.Alive() || warned[i]==uint32_t(orders))continue;
         const bool friendly=Team(i)==Team(author);
         const auto d=std::sqrt((p.pos-at).FlatSq());
-        if(!friendly && elapsed<-(charge?200:134))continue;
-        if(elapsed>12 || d>radius+.7)continue;
+        if(!friendly && elapsed<-(charge?200:target.source==Source::Artillery?145:barrage?90:134))continue;
+        if(elapsed>(barrage?target.LastImpact()-12:12) || d>radius+.7)continue;
+        // A roof is safer than crossing the open yard in a barrage.
+        if(barrage && !match.field.scene.Clear(p.Eye(),p.Eye()+Up*15.))continue;
         auto& brain=match.crew[i];
         Vec safe=p.pos;
         double best=-1.e9;
@@ -332,7 +342,7 @@ void HouseTrial::Withdraw(Match& match)
         }
         if(best< -1.e6)continue;
         brain.shelter=safe;
-        brain.dodge=std::max(.21,-Seconds()+1.09);
+        brain.dodge=std::max(.21,-Seconds()+1.09+(barrage?target.LastImpact()*TickTime:0.));
         brain.decision=brain.think=0.;
         warned[i]=orders;
     }

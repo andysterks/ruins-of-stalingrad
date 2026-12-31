@@ -1,4 +1,5 @@
 #include "Desk/FieldScene.h"
+#include "Combat/Surface.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 
@@ -51,6 +52,20 @@ void FFieldScene::Action(const Event& e,const Round& state)
     const FVector ear=Unreal(state.men[Slot].Eye());
     const float d=float(FVector::Dist(spot,ear));
     const auto audio=[&](ECue cue,float level,float rate=1.f){Sound(cue,level,rate,me?nullptr:&spot);};
+    auto blastBody=[&](FSoldier& body,double distance,double power,int exposed){
+        const int previous=body.Broken;
+        body.Explode(spot,distance,power,exposed);
+        if(body.Broken!=previous)
+        {
+            const int added=body.Broken&~previous;
+            ++Severed;
+            for(int side=0;side<2;++side)for(int leg=0;leg<2;++leg)if((added&(1<<(side*2+leg)))!=0)
+            {
+                const int socket=(leg?FSoldier::Hip:FSoldier::Shoulder)+side*FSoldier::Stride;
+                Fx.Spatter(body,j,-1,body.Pins[socket].P,dir,-dir,1.46);
+            }
+        }
+    };
     switch(e.what)
     {
     case Kind::Fired:
@@ -120,18 +135,25 @@ void FFieldScene::Action(const Event& e,const Round& state)
             body.Collapse(dir*(e.detail==Helmet?.73:e.detail<0?.52:1.014),e.detail==Helmet);
             if(e.detail<0)
             {
-                const double distance=FVector::Dist(spot,(body.Pins[FSoldier::WaistL].P+body.Pins[FSoldier::CollarR].P)*.5);
-                body.Explode(spot,distance,e.strength,e.extra);
-                if(body.Broken)
-                {
-                    ++Severed;
-                    for(int side=0;side<2;++side)for(int leg=0;leg<2;++leg)if(body.Loose(side,leg!=0))
-                    {
-                        const int socket=(leg?FSoldier::Hip:FSoldier::Shoulder)+side*FSoldier::Stride;
-                        Fx.Spatter(body,j,-1,body.Pins[socket].P,dir,-dir,1.46);
-                    }
-                }
+                const auto middle=(body.Pins[FSoldier::WaistL].P+body.Pins[FSoldier::CollarR].P)*.5;
+                blastBody(body,FVector::Dist(spot,middle),e.strength,e.extra);
             }
+        }
+        break;
+    case Kind::ImpactBody:
+        if(j>=0 && j<Players && !state.men[j].Alive() && state.men[j].spawn==e.extra && e.strength>0.)
+        {
+            auto& body=Soldiers.Men[j];
+            const auto middle=(body.Pins[FSoldier::WaistL].P+body.Pins[FSoldier::CollarR].P)*.5;
+            const double distance=FVector::Dist(spot,middle);
+            if(body.Alive() || distance>=e.strength || !Site->ShotSurface->Clear(spot,middle,.107))break;
+            int exposed=0;
+            for(int k=0;k<4;++k)
+            {
+                const int pin=(k%2?FSoldier::Knee:FSoldier::Elbow)+(k/2)*FSoldier::Stride;
+                if(Site->ShotSurface->Clear(spot,body.Pins[pin].P,.087))exposed|=1<<k;
+            }
+            blastBody(body,distance,1.12*(1.-Smooth(.72,e.strength,distance)),exposed);
         }
         break;
     case Kind::Thrown:audio(ECue::Launch,.55f,e.detail?.855f:.98f);break;

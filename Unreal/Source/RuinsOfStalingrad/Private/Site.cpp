@@ -345,7 +345,8 @@ void AWorksSite::ConstructSite(int32 district,bool playing)
         bulb->SetAttenuationRadius(lamp.radius*100.f);
         bulb->SetWorldLocation(Axis(lamp.at)*100.);
         bulb->RegisterComponent();
-        if(House && Volga::Breakage::OnBuilding(Volga::Breakage::SideOf(lamp.at),lamp.at))
+        if(House && lamp.support>=0)House->Lamps.Emplace(bulb,lamp.support);
+        else if(House && Volga::Breakage::OnBuilding(Volga::Breakage::SideOf(lamp.at),lamp.at))
         {
             using namespace Volga::Breakage;
             const auto layer=lamp.at.z<2.577?Lower:lamp.at.z<3.338?Deck:lamp.at.z<6.346?Room:Roof;

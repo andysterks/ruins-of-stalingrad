@@ -85,8 +85,15 @@ void FPrint::Instructions(bool playing)
 {
     Rect(0,0,W,H,Ink,.618f);
     const float x=CX-644,y=CY-392;
-    Card(x,y,1288,784,TEXT("How to play Dispatch"));
-    Type(TEXT("FIRST TO THREE     /     7 MINUTES"),x+1250,y+39,18,Brass,Label,1.f);
+    const bool houses=G.HoldMode;
+    Card(x,y,1288,784,houses?TEXT("How to play Twin Houses"):TEXT("How to play Dispatch"));
+    Type(houses?TEXT("HOLD AT THE BELL     /     7 MINUTES"):TEXT("FIRST TO THREE     /     7 MINUTES"),x+1250,y+39,18,Brass,Label,1.f);
+    const TCHAR* holdTitles[]={TEXT("Reach"),TEXT("Capture"),TEXT("Defend")};
+    const TCHAR* holdLines[3][3]={
+        {TEXT("House 16 or 17 is chosen at"),TEXT("the start. Get inside the marked"),TEXT("building, upstairs or down.")},
+        {TEXT("Outnumber the enemy inside for"),TEXT("eight seconds to take control."),TEXT("Even the ruins still count.")},
+        {TEXT("Whoever owns the house at the"),TEXT("final bell wins. If it is neutral,"),TEXT("the next capture wins.")}
+    };
     const TCHAR* titles[]={TEXT("Recover"),TEXT("Deliver"),TEXT("Regroup")};
     const TCHAR* lines[3][3]={
         {TEXT("Find the gold satchel. Move close"),TEXT("to pick it up. If the courier falls,"),TEXT("either side can recover it.")},
@@ -97,8 +104,8 @@ void FPrint::Instructions(bool playing)
     {
         const float a=x+37+i*410;
         Type(FString::Printf(TEXT("0%d"),i+1),a,y+120,24,Brass,Mono);
-        Type(titles[i],a+49,y+111,34,Ivory,Bold);
-        for(int j=0;j<3;++j) Type(lines[i][j],a,y+164+j*27,22,Silver,Regular,0.f,379);
+        Type(houses?holdTitles[i]:titles[i],a+49,y+111,34,Ivory,Bold);
+        for(int j=0;j<3;++j) Type(houses?holdLines[i][j]:lines[i][j],a,y+164+j*27,22,Silver,Regular,0.f,379);
     }
     Rect(x+37,y+265,1214,1,Border);
     const TCHAR* items[][2]={
@@ -112,7 +119,7 @@ void FPrint::Instructions(bool playing)
         {TEXT("Hold LMB"),TEXT("Release to throw grenade")},{TEXT("Hold RMB"),TEXT("Release for a short toss")},
         {TEXT("X"),TEXT("Mark your aim for allies")},{TEXT("M / Tab"),TEXT("Map / hold for scoreboard")},
         {TEXT("V / F10"),TEXT("Squad talk / mute radio")},{TEXT("B"),TEXT("Place or reclaim relay")},
-        {TEXT("4 + LMB"),TEXT("Call smoke for 35 supply")},{TEXT("5 + LMB"),TEXT("Call mortars for 90 supply")},
+        {TEXT("4 + LMB"),TEXT("Call smoke for 35 supply")},{houses?TEXT("5/7/8/9"):TEXT("5 + LMB"),houses?TEXT("Dive / run / mortar / artillery"):TEXT("Call mortars for 90 supply")},
         {TEXT("H / F8"),TEXT("This guide / hide HUD")},{TEXT("Esc"),TEXT("Match menu")}
     };
     for(int i=0;i<24;++i)
@@ -123,8 +130,8 @@ void FPrint::Instructions(bool playing)
     }
     Rect(x+37,y+602,1214,1,Border);
     Type(TEXT("SQUAD LEAD"),x+37,y+632,17,Brass,Label);
-    Type(TEXT("A field relay has three uses. Enemy sightlines jam it. Gunfire and blasts destroy it."),x+37,y+661,21,Silver,Regular,0,935);
-    Type(TEXT("Earn supply by fighting and delivering. Place smoke or one mortar barrage per round in open ground."),x+37,y+691,21,Silver,Regular,0,942);
+    Type(houses?TEXT("M   Support map. Three air calls 90 s apart. Choose one barrage, mortars or artillery."):TEXT("A field relay has three uses. Enemy sightlines jam it. Gunfire and blasts destroy it."),x+37,y+661,21,Silver,Regular,0,935);
+    Type(houses?TEXT("Leaders and riflemen can hold 6 for five seconds to plant a satchel. Move away before it blows."):TEXT("Earn supply by fighting and delivering. Place smoke or one mortar barrage per round in open ground."),x+37,y+691,21,Silver,Regular,0,942);
     if(playing)Type(TEXT("[H]   BACK"),x+1246,y+674,20,Brass,Label,1.f);
     else Button(x+1025,y+654,222,58,TEXT("Back   [Esc]"),EAction::Back,true);
 }

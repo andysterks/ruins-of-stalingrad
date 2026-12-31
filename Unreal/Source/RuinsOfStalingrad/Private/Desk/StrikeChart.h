@@ -13,7 +13,9 @@ inline float ScreenScale(int width,int height)
 struct FStrikeChart
 {
     static constexpr float Meter=11.f,Mid=-191.f;
-    static constexpr float Left=334.f,Width=327.f,Top=-186.f,Step=96.f,Height=84.f;
+    static constexpr float Left=334.f,Width=327.f,Top=-206.f,Step=76.f,Height=69.f;
+    using Source=Volga::Breakage::Source;
+    static constexpr std::array<Source,4> Options{Source::Pass,Source::Dive,Source::Mortars,Source::Artillery};
 
     static FVector2D Cursor(int w,int h,float x,float y)
     {
@@ -31,7 +33,7 @@ struct FStrikeChart
     static int Button(FVector2D cursor)
     {
         if(cursor.X>=Left && cursor.X<Left+Width)
-            for(int i=0;i<2;++i)
+            for(int i=0;i<int(Options.size());++i)
                 if(cursor.Y>=Top+Step*i && cursor.Y<Top+Step*i+Height)return i;
         return -1;
     }

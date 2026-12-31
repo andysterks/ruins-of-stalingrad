@@ -222,7 +222,7 @@ void Match::Advance(const Orders& orders,HouseTrial* trial)
         if(state.clock<=0.)
         {
             state.phase=Active;state.clock=RoundTime;
-            Emit({Kind::NewCase,-1,-1,state.parcel,0,state.bag});
+            if(!trial)Emit({Kind::NewCase,-1,-1,state.parcel,0,state.bag});
         }
         return;
     }

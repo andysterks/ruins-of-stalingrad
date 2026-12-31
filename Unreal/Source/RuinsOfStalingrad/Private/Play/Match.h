@@ -17,6 +17,10 @@ struct Brain
     double scan=0.,reaction=0.,memory=0.,decision=0.,patience=0.,stuck=0.,burst=0.,rest=0.,duck=0.;
     double shotNoise=0.,sweep=0.,think=0.,deploy=0.,dodge=0.,recent=0.,spare=0.,throwTime=0.;
     double errX=0.,errY=0.;
+    // A glimpse, a steady sight picture and a trigger pull are distinct.
+    // Fresh damage interrupts even a soldier who already knows the target.
+    double recovery=0.,brace=0.,pressure=0.,shake=0.,drift=0.,correction=0.;
+    Random handling{1u};
     Vec watch,seen,lead,goal,previous,cover,shelter,noise;
     bool visible=false,ambushed=false;
     int task=0,side=1;
@@ -58,6 +62,7 @@ private:
     void Bullets(int i,const Input& cmd);
     void Throw(int i);
     void Wound(int i,int from,int damage,int part,Vec where,Vec push,double force=0.,int exposed=0);
+    int ExposedLimbs(Vec center,const Skeleton& rig) const;
     void Explode(int i,Vec place,bool shell);
     void HarmRelay(int team,int i,int power,Vec at);
     void Deny(int i,Refusal reason);

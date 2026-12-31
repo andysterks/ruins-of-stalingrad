@@ -200,12 +200,14 @@ void Works::Broken(Vec a,Vec b,double width,double h0,double h1,Color color)
 }
 void Works::Lamp(Vec top,double drop,float power,float radius)
 {
+    const auto start=Mark();
     const Vec cap=top-Up*drop;
-    main.Tube(top,cap,.018,Tar,5);
+    main.Tube(top+Up*(collapseSite?.24:0.),cap,.018,Tar,5);
     main.Tube(cap-Up*.23,cap,.294,0x364547,9,.086);
     main.Tube(cap-Up*.25,cap-Up*.21,.31,Iron,9);
     glow.Tube(cap-Up*.27,cap-Up*.25,.269,0xffd77c,9);
     glow.Ellipsoid(cap-Up*.268,{.083,.083,.121},0xffdf92,7,4);
+    if(collapseSite)pendants.push_back({{start,Mark()},lights.size()});
     lights.push_back({cap-Up*.48,0xffaf56,power,radius});
 }
 void Works::Rubble(Vec p,double r,double height,int count)
@@ -220,6 +222,39 @@ void Works::Rubble(Vec p,double r,double height,int count)
         if(j%3==0) main.Beam(loc+Up*(.035+h*.23),loc+u*(.32+.39*h)+Up*(.04+h*.54),.18+.2*h,.11+.11*h,c);
         else main.Stone(loc,{.12+.55*h,.074+.53*h,.07+h},c,rng,5);
     }
-    if (height>.83) solid.Box(p+Up*height*.29,{r*.92,r*.96,height*.58},0);
+    if(collapseSite && height>=.69 && p.z<.1)
+    {
+        // Static street rubble gets the same walkable slopes as a fresh
+        // breach. The stones decorate a continuous bank, never a vertical
+        // collision box. Keep this stream independent of scenery placement.
+        Random pile{uint32_t((p.x+60.)*127.+(p.y+52.)*8431.)|1u};
+        constexpr int sides=14;
+        std::array<Vec,sides> ring{};
+        const auto facet=[&](Vec a,Vec b,Vec c)
+        {
+            main.Tri(a,b,c,Tint(0x785b4d,pile.Range(.78,1.15)));
+            solid.Tri(a,b,c,0);
+        };
+        ring.fill(p+Up*(height*.71));
+        for(int level=1;level<=4;++level)
+        {
+            std::array<Vec,sides> next{};
+            const double t=level*.25;
+            for(int n=0;n<sides;++n)
+            {
+                const double lift=height*.71*(1.-Smooth(.02,1.,t));
+                const double z=level==4?-.022:lift*pile.Range(.951,1.043);
+                next[n]=p+Direction(n*(2.*Pi/sides))*(r*.89*t*pile.Range(.965,1.035))+Up*z;
+            }
+            for(int n=0;n<sides;++n)
+            {
+                const int j=(n+1)%sides;
+                facet(ring[n],next[n],next[j]);
+                if(level>1)facet(ring[n],next[j],ring[j]);
+            }
+            ring=next;
+        }
+    }
+    else if(height>.83)solid.Box(p+Up*height*.29,{r*.92,r*.96,height*.58},0);
 }
 }

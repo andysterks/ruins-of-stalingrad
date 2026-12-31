@@ -34,6 +34,8 @@ void FGame::Simulate(double dt)
         if(!Online->Inbox.IsEmpty())Waited=FPlatformTime::Seconds();
         for(const auto& packet:Online->Inbox)
         {
+            if(packet.house && Owner.Site->House)
+                Owner.Site->House->Receive(*this,*packet.house,packet.round);
             Picture->Intake(packet.round,packet.ack[Slot]);
             delivered.insert(delivered.end(),packet.effects.begin(),packet.effects.end());
         }
@@ -56,6 +58,8 @@ void FGame::Simulate(double dt)
         input.yaw=Aim.yaw;
         input.pitch=Aim.pitch;
         Controls.tap=0;
+        Controls.air=AirRequest::None;
+        Controls.mark={};
         if(Picture->Command(input))
         {
             const auto& me=Picture->display.men[Slot];
@@ -88,7 +92,14 @@ void FGame::Simulate(double dt)
     Owner.Eye=Stage->Eye;
     Owner.Look=Stage->Angle;
     FOV=Stage->FieldOfView;
-    if(Picture->authority.phase==Victory && !Owner.Site->House)Finish();
+    if(Online && Owner.Site->House)
+    {
+        auto& lab=*Owner.Site->House;
+        lab.UpdateSounds(*this,dt);
+        lab.PlacementView(*this);
+        lab.PlaceView(*this);
+    }
+    if(Picture->authority.phase==Victory && (!Owner.Site->House || Online))Finish();
 }
 void FGame::Frame(APlayerController& pc,float dt)
 {
@@ -97,7 +108,7 @@ void FGame::Frame(APlayerController& pc,float dt)
     Notice=Approach(Notice,0.,dt);
     HoldFire=Approach(HoldFire,0.,dt);
     if(auto* View=pc.GetWorld()->GetGameViewport())FocusOK=View->Viewport&&View->Viewport->HasFocus();
-    if(auto* lab=Owner.Site->House.Get())
+    if(auto* lab=Owner.Site->House.Get();lab && !Online)
     {
         if(Survey)Survey->Advance();
         if((lab->Paused || (Local && Local->state.phase==Victory)) &&
@@ -116,8 +127,10 @@ void FGame::Frame(APlayerController& pc,float dt)
     Click={};
     if(Survey)Survey->Advance();
     else if(pending.Action!=EAction::None)Act(pending.Action,pending.Value);
+    else if(Online && Owner.Site->House && Page==EPage::Playing && Picture && Picture->started)
+        Owner.Site->House->ReadControls(*this,pc,dt);
     else Keys(pc,dt);
-    if(OnRange() || Owner.Site->House)return;
+    if(OnRange() || (Owner.Site->House && !Online))return;
     Cables(pc);
     if(Stage)Simulate(dt);
     else Preview(dt);

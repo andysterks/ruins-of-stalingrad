@@ -58,7 +58,7 @@ void FPrint::Brush(bool wide)
     const float l=X+67,r=W-X-67;
     Rect(l,Y+53,5,20,Brass);
     Type(TEXT("OCTOBER 1942     /     VOLGA FRONT"),l+18,Y+54,17,Ivory,Label);
-    Type(TEXT("FIELD TEST    /    0.4.0"),r,Y+54,17,Ivory,Label,1.f,302,1.f,true);
+    Type(TEXT("FIELD TEST    /    0.5.0"),r,Y+54,17,Ivory,Label,1.f,302,1.f,true);
     if(G.Page==EPage::Front||G.Page==EPage::Join||G.Page==EPage::Host)
     {
         const float left=r-565.f,top=Y+38;
@@ -76,9 +76,9 @@ void FPrint::Front()
     Logotype(x,y,1.12f);
     Type(TEXT("Recover the dispatches or hold a house to the last bell."),x,y+170,24,Silver,Regular,0,650);
     const float first=y+224;
-    const TCHAR* labels[]={TEXT("Dispatch vs bots"),TEXT("Host a private match"),TEXT("Join with code"),TEXT("Firing range"),TEXT("Twin Houses")};
+    const TCHAR* labels[]={TEXT("Dispatch vs bots"),TEXT("Host a private match"),TEXT("Join with code"),TEXT("Firing range"),TEXT("Twin Houses vs bots")};
     const EAction ids[]={EAction::Solo,EAction::Private,EAction::Join,EAction::Range,EAction::Houses};
-    const TCHAR* tips[]={TEXT("OFFLINE"),TEXT("ONLINE"),TEXT("ONLINE"),TEXT("PRACTICE"),TEXT("HOLD   /   BOTS")};
+    const TCHAR* tips[]={TEXT("OFFLINE"),TEXT("BOTH MODES"),TEXT("ONLINE"),TEXT("PRACTICE"),TEXT("OFFLINE")};
     const float w=517.f;
     for(int i=0;i<UE_ARRAY_COUNT(ids);++i)
     {
@@ -121,7 +121,7 @@ void FPrint::Dial()
 {
     if(G.Page==EPage::Tag)
     {
-        Intro(TEXT("Choose a call sign"),TEXT("DISPATCH    /    PRIVATE ROOM"),
+        Intro(TEXT("Choose a call sign"),TEXT("SQUAD COMBAT    /    PRIVATE ROOM"),
             TEXT("This is the name your friends see in your private matches."));
         const float left=X+72,top=Y+315;
         Rect(left,top,529,92,Base);
@@ -137,7 +137,7 @@ void FPrint::Dial()
         return;
     }
     const bool joining=G.Page==EPage::Join;
-    Intro(joining?TEXT("Join a private match"):TEXT("Connecting"),TEXT("DISPATCH    /    PRIVATE ROOM"),
+    Intro(joining?TEXT("Join a private match"):TEXT("Connecting"),TEXT("SQUAD COMBAT    /    PRIVATE ROOM"),
         joining?TEXT("Enter the six-character code your host shares with you."):TEXT("Waiting for the match server."));
     const float x=X+72,y=Y+332;
     if(joining)
@@ -167,18 +167,43 @@ void FPrint::Unit()
     const auto& district=Volga::Block(G.Map);
     const float x=X+72,y=Y+112,w=746;
     Type(online?privateRoom?TEXT("PRIVATE ROOM"):TEXT("HOST A MATCH"):TEXT("PLAY AGAINST BOTS"),x,y+10,18,Brass,Label);
-    Type(TEXT("Dispatch"),x-1,y+37,49,Ivory,Bold);
+    const bool choosing=G.Page==EPage::Host;
+    const bool hold=online&&G.HoldMode;
+    if(choosing)
+    {
+        Type(TEXT("[T]   SWITCH MODE"),x+w,y+10,17,Fade,Mono,1.f);
+        for(int index:{1,0})
+        {
+            const float a=x+(1-index)*378.f;
+            const bool selected=hold==bool(index);
+            const bool over=Press(a,y+39,368,51,EAction::Mode,index);
+            Rect(a,y+39,368,51,selected?Brass:over?Bar:Base);
+            Edge(a,y+39,368,51,selected||over?Brass:Border);
+            Type(index?TEXT("Twin Houses"):TEXT("Dispatch"),a+18,y+49,27,selected?Ink:Ivory,Bold);
+            Type(index?TEXT("HOLD"):TEXT("DELIVER"),a+349,y+57,16,selected?Ink:Silver,Label,1.f);
+        }
+    }
+    else Type(hold?TEXT("Twin Houses"):TEXT("Dispatch"),x-1,y+37,49,Ivory,Bold);
     if(privateRoom)
     {
         Type(TEXT("ROOM CODE"),x+w-188,y+11,16,Fade,Label,1.f);
         Type(G.Online->Room.Code,x+w-188,y+37,42,Brass,Mono,1.f);
         Button(x+w-158,y+16,158,56,TEXT("Copy   [C]"),EAction::Copy);
     }
-    else Type(TEXT("3 V 3     /     FIRST TO THREE"),x+w,y+54,18,Silver,Label,1.f);
+    else if(!choosing)Type(TEXT("3 V 3     /     FIRST TO THREE"),x+w,y+54,18,Silver,Label,1.f);
     Rect(x,y+102,w,1,Border);
-    Type(TEXT("01    DISTRICT"),x,y+127,17,Brass,Label);
+    Type(hold?TEXT("01    CAPTURE AND HOLD"):TEXT("01    DISTRICT"),x,y+127,17,Brass,Label);
+    if(online)Type(hold?TEXT("7 MIN     /     3 V 3"):TEXT("FIRST TO THREE     /     3 V 3"),x+w,y+127,17,Fade,Label,1.f);
     const float by=y+154;
-    for(int i=0;i<Volga::DistrictCount;++i)
+    if(hold)
+    {
+        Rect(x,by,w,43,Wash);
+        Rect(x,by,4,43,Brass);
+        Type(TEXT("House 16 or 17"),x+17,by+8,23,Ivory,Bold);
+        Type(TEXT("RANDOM EACH ROUND"),x+w-17,by+13,16,Brass,Label,1.f);
+        Type(TEXT("Outnumber them inside for 8 seconds. Whoever holds it at the bell wins."),x,by+57,21,Silver,Regular,0.f,w);
+    }
+    else for(int i=0;i<Volga::DistrictCount;++i)
     {
         const float a=x+i*150.f;
         const bool over=host&&Press(a,by,145,43,EAction::Map,i);
@@ -187,9 +212,9 @@ void FPrint::Unit()
         Rect(a,by,145,43,active?Brass:over?Border:Wash);
         Type(title,a+72.5f,by+12,18,active?Ink:Ivory,Bold,.5f,131);
     }
-    Type(UTF8_TO_TCHAR(district.brief),x,by+57,21,Silver,Regular,0.f,w);
+    if(!hold)Type(UTF8_TO_TCHAR(district.brief),x,by+57,21,Silver,Regular,0.f,w);
     Type(TEXT("02    PICK A KIT"),x,y+265,17,Brass,Label);
-    Type(privateRoom?TEXT("Open seats play as bots"):TEXT("Bots take the other five seats"),x+w,y+264,19,Fade,Regular,1.f);
+    Type(online?TEXT("Open seats play as bots"):TEXT("Bots take the other five seats"),x+w,y+264,19,Fade,Regular,1.f);
     for(int t=0;t<2;++t)
     {
         const float a=x+t*380;
@@ -216,8 +241,9 @@ void FPrint::Unit()
         }
     }
     const int role=Volga::Play::Class(G.Slot);
-    const auto text=role==0?TEXT("Wire relay   /   Smoke   /   Mortars"):role==1?TEXT("Bolt action   /   Precision fire"):TEXT("Light machine gun   /   Suppression");
-    Type(text,x,y+546,23,Ivory,Bold);
+    const auto text=role==0?(hold?TEXT("Air   /   Barrage   /   Relay   /   Smoke   /   Satchel"):TEXT("Wire relay   /   Smoke   /   Mortars")):
+        role==1?(hold?TEXT("Bolt action   /   Satchel charge"):TEXT("Bolt action   /   Precision fire")):TEXT("Light machine gun   /   Suppression");
+    Type(text,x,y+546,23,Ivory,Bold,0,414);
     Type(FString::Printf(TEXT("%s    +    %d FRAG    +    1 DRESSING"),G.Slot%2?TEXT("TT-33"):TEXT("P38"),role==2?1:2),x+w,y+549,16,Fade,Mono,1.f,312);
     Rect(x,y+590,w,1,Border);
     Button(x,y+617,156,64,privateRoom?TEXT("Leave room"):TEXT("Back   [Esc]"),EAction::Back);

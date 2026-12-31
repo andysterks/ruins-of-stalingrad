@@ -20,7 +20,7 @@ enum Phase { Forming, Muster, Active, Overtime, Victory };
 enum Flags : uint16_t
 {
     HoldTrigger=1, AimIn=2, Sprint=4, LeanLeft=8, LeanRight=16, HoldDuck=32,
-    Dress=64, ShortLob=128
+    Dress=64, ShortLob=128, FitCharge=256
 };
 enum Actions : uint16_t
 {
@@ -30,11 +30,16 @@ enum Actions : uint16_t
     ReleaseThrow=32768
 };
 constexpr int KitMask=BringPrimary|BringSidearm|BringFrag|BringSmoke|BringBarrage|NextKit|PreviousKit;
+enum class AirRequest : uint8_t { None, QuickDive, MapDive, MapPass, MapMortars, MapArtillery };
 struct Input
 {
     uint32_t serial=0,seen=0;
     double yaw=0.,pitch=0.,forward=0.,strafe=0.;
     uint16_t held=0,tap=0;
+    // Only the Twin Houses protocol carries these. The server supplies
+    // the actor, room, elevation, spread, fuse and structural outcome.
+    AirRequest air=AirRequest::None;
+    Vec mark{};
     bool Down(int k) const {return (held&k)!=0;}
     bool Press(int k) const {return (tap&k)!=0;}
 };
@@ -67,11 +72,11 @@ struct Stats {int kills=0,deaths=0,delivered=0,assists=0;};
 struct Man
 {
     Vec pos,velocity;
-    // Pose target in the local demolition trial. Not sent on the Dispatch wire.
+    // A charge placement is a pose target in a Twin Houses snapshot.
     Vec fixture;
     int fastening=0;
     Vec climbFrom,climbTo;
-    // Optional terrain support for lying on a sloping surface in the local trial.
+    // Optional terrain support for lying on sloping rubble or crater walls.
     struct SupportHeights {double hip=0.,head=0.,knee[2]{},ankle[2]{};} support;
     double yaw=0.,pitch=0.,lean=0.,leanRoom=0.,height=FullHeight,stride=0.,nose=.08;
     double climb=0.,climbLength=0.,aim=0.,breath=1.,pitchKick=0.,yawKick=0.;
@@ -158,7 +163,7 @@ struct Round
     Vec bag;
     double loose=0.,refresh=0.,pulse=0.;
     bool Live() const {return phase==Active||phase==Overtime;}
-    bool tramStarts=false; // Local house trial only. Never part of the Dispatch wire format.
+    bool tramStarts=false; // The Twin Houses mode uses the ends of the tram line.
     bool InHome(int i) const {return (men[i].pos-Block(map,tramStarts).Home(Team(i))).FlatSq()<Square(HomeRadius);}
     const char* Place() const {return Block(map).places[parcel];}
 };

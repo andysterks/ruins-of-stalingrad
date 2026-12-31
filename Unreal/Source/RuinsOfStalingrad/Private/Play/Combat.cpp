@@ -40,6 +40,14 @@ void Match::Use(int i,const Input& cmd)
         if(p.throwing && (cmd.Press(ReleaseThrow) || !cmd.Down(HoldTrigger|ShortLob))) Throw(i);
         return;
     }
+    // Inputs are prepared together, then resolved in rotating order.
+    // Drop a bot's queued trigger if an earlier shot broke its aim this
+    // tick. Never consume a human player's buffered click here.
+    if(!(humans&(1<<i)) && (p.lastHit<TickTime*.5 || crew[i].recovery>0.))
+    {
+        p.fireGrace=0;
+        return;
+    }
     if(PeekShot(p,i,cmd)) Bullets(i,cmd);
     else if(cmd.Press(FirePress) && p.ammo[p.kit]==0 && p.load<=0.)
     {
@@ -158,6 +166,16 @@ void Match::Wound(int victim,int from,int damage,int part,Vec point,Vec push,dou
     p.load=p.aid=0.;
     Emit({Kind::Knockout,from,victim,part,exposed,point,push,force});
 }
+int Match::ExposedLimbs(Vec center,const Skeleton& rig) const
+{
+    int exposed=0;
+    for(int k=0;k<2;++k)
+    {
+        if(field.scene.Clear(center,rig.elbow[k],.087))exposed|=1<<(2*k);
+        if(field.scene.Clear(center,rig.knee[k],.087))exposed|=1<<(2*k+1);
+    }
+    return exposed;
+}
 void Match::Explode(int from,Vec center,bool shell)
 {
     const double radius=shell?7.13:6.72;
@@ -175,12 +193,9 @@ void Match::Explode(int from,Vec center,bool shell)
         const double distance=(center-mid).Length();
         const auto visible=[&](Vec pt){return field.scene.Clear(center,pt,.087);};
         const bool torso=visible(mid),head=visible(rig.head);
-        int cover=0,exposed=0;
-        for(int k=0;k<2;++k)
-        {
-            if(visible(rig.elbow[k])) {exposed|=1<<(2*k);++cover;}
-            if(visible(rig.knee[k])) {exposed|=1<<(2*k+1);++cover;}
-        }
+        const int exposed=ExposedLimbs(center,rig);
+        int cover=0;
+        for(int bits=exposed;bits;bits&=bits-1)++cover;
         if(!exposed && !head && !torso) continue;
         const double protection=(torso?.472:0.)+(head?.184:0.)+cover*.086;
         const double force=(1.-Smooth(.77,radius,distance))*protection*(shell?1.16:1.);

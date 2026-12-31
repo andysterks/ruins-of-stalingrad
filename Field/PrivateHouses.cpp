@@ -1,0 +1,181 @@
+#include "HouseRoom.h"
+#include "Play/HouseWire.h"
+#include <iostream>
+#include <stdexcept>
+
+namespace
+{
+using namespace Volga;
+using namespace Volga::Play;
+using namespace Volga::Breakage;
+
+void Check(bool result,const char* invariant)
+{
+    if(!result)throw std::runtime_error(invariant);
+}
+int samples=0;
+size_t largest=0;
+void Snapshot(const HouseTrial& run,const Match& game)
+{
+    Wire::Writer bytes;
+    Wire::Encode(bytes,game.state,{},game.events,&run);
+    Wire::Message sample;
+    Check(bytes.data.size()<=Wire::MaxFrame,"oversized round");
+    Check(Wire::Decode(bytes.data,sample) && sample.house,"house snapshot rejected");
+    const auto& state=sample.round;
+    Check(state.tramStarts && state.carrier==-1 && state.phase==game.state.phase,"mode");
+    HouseTrial copy;
+    sample.house->Restore(copy,state);
+    Check(copy.orders==run.orders && copy.busy==run.busy && copy.seed==run.seed,"schedule serial");
+    Check(copy.house.goal==run.house.goal && copy.house.taking==run.house.taking &&
+        copy.house.owner==run.house.owner && copy.house.ticks==run.house.ticks,"control");
+    for(int team:{0,1})
+        Check(copy.flights[team]==run.flights[team] && copy.airWait[team]==run.airWait[team] && copy.barrageUsed[team]==run.barrageUsed[team],"air budget");
+    for(int i=0;i<Players;++i)
+        Check(copy.chargeUsed[i]==run.chargeUsed[i] && copy.planting[i].ticks==run.planting[i].ticks,"satchel");
+    for(auto side:Both)
+        Check(copy.structures[side].lost==run.structures[side].lost &&
+            copy.structures[side].count==run.structures[side].count &&
+            copy.structures[side].seed==run.structures[side].seed,"late join building reconstruction");
+    Check(copy.craters.size()==run.craters.size(),"late join craters");
+    for(size_t i=0;i<run.craters.size();++i)
+    {
+        const auto& a=copy.craters[i];
+        const auto& b=run.craters[i];
+        Check((a.spot-b.spot).Sq()==0. && a.radius==b.radius && a.tick==b.tick,"exact hole");
+    }
+    if(run.busy)
+    {
+        Check(copy.elapsed==run.elapsed && copy.author==run.author && copy.target.source==run.target.source &&
+            copy.target.side==run.target.side && copy.failure.end.lost==run.failure.end.lost &&
+            copy.failure.last==run.failure.last && copy.failure.Timeline().size()==run.failure.Timeline().size(),"active failure");
+        for(int i=0;i<Amount;++i)if(run.failure.changed[i])
+            Check(copy.failure.detaches[i]==run.failure.detaches[i],"detachment time");
+    }
+    ++samples;
+    largest=std::max(largest,bytes.data.size());
+    bytes.data.pop_back();
+    Check(!Wire::Decode(bytes.data,sample),"truncated frame accepted");
+}
+void Inputs()
+{
+    Input sample;
+    sample.serial=9;sample.held=FitCharge;sample.air=AirRequest::MapPass;sample.mark={21.84,-28.42,0.};
+    Wire::Writer bytes;
+    Wire::Encode(bytes,sample,true);
+    Input read;
+    Check(bytes.data.size()==Wire::HouseInputSize && Wire::Decode(bytes.data,read,true) &&
+        read.air==sample.air && read.Down(FitCharge) && (read.mark-sample.mark).Sq()<1.e-10,"house inputs");
+    Check(!Wire::Decode(bytes.data,read),"mode mixing");
+    bytes.data[19]=19;
+    Check(!Wire::Decode(bytes.data,read,true),"invalid request type");
+    bytes.data[19]=2;bytes.data[21]=90;
+    Check(!Wire::Decode(bytes.data,read,true),"out of bounds target");
+}
+void MatchTest(Field::StreetWorks& works,uint32_t seed,House expected)
+{
+    Field::HouseRoom room(works);
+    Match game(room.district);
+    room.Begin(game,seed,63);
+    auto& run=room.run;
+    auto& state=game.state;
+    Check(run.house.goal==expected && state.phase==Muster,"opening draw");
+    Orders cmd{};
+    const auto step=[&](){
+        while(!room.Step(game,cmd))std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        Snapshot(run,game);
+    };
+    const auto finish=[&](){
+        for(int i=0;i<TickRate*19 && run.busy;++i)step();
+        Check(!run.busy,"order never settled");
+    };
+    const auto loc=[&](Vec p){return Orient(expected,p);};
+    cmd[0].air=AirRequest::MapPass;
+    while(!state.Live())step();
+    cmd={};
+    cmd[4].held=FitCharge;
+    cmd[2].air=AirRequest::MapPass;
+    cmd[0].tap=BringBarrage;
+    step();
+    Check(!run.orders && !run.planting[4].ticks && state.men[0].kit!=BarrageCall,"role gate");
+    cmd={};
+    auto& sapper=state.men[3];
+    sapper.pos=loc({-.52,-17.93,0.});
+    sapper.grounded=true;sapper.protection=0.;
+    cmd[3].held=FitCharge;cmd[3].pitch=-1.48;
+    for(int i=0;i<36;++i)step();
+    Check(run.planting[3].ticks==36,"interior charge progress");
+    run.TakeSeat(3);
+    Check(!run.planting[3].ticks && !run.chargeUsed[3],"disconnect cancels fitting");
+    for(int i=0;i<Planting::Duration-1;++i)step();
+    Check(!run.busy && run.planting[3].ticks==249,"early planting");
+    sapper.hp-=10;
+    step();step();
+    Check(!run.orders && !run.planting[3].ticks && !run.chargeUsed[3],"wound interrupted");
+    cmd[3].held=0;step();
+    cmd[3].held=FitCharge;
+    for(int i=0;i<Planting::Duration;++i)step();
+    Check(run.busy && run.author==3 && run.chargeUsed[3] && run.elapsed==-HouseTrial::Fuse,"arm exactly at 5s");
+    cmd={};finish();
+    Check(run.structures[expected].lost.any() && !run.structures[House(1-expected)].lost.any(),"localised satchel");
+    auto& lead=state.men[0];
+    lead.pos=loc({-8.36,-17.87,0.});lead.grounded=true;lead.protection=0.;
+    cmd[0].air=AirRequest::MapDive;cmd[0].mark=-loc({0.,-13.58,0.});
+    step();cmd={};
+    Check(run.flights[0]==1 && run.airWait[0]==HouseTrial::AirCooldown-1 && !run.flights[1],"indoor map order");
+    finish();
+    Check(run.structures[House(1-expected)].lost.any(),"opposite house");
+    cmd[0].air=AirRequest::MapPass;
+    step();cmd={};
+    Check(!run.busy && run.flights[0]==1,"cooldown bypass");
+    cmd[1].air=AirRequest::MapPass;cmd[1].mark={-8.,4.,0.};
+    step();cmd={};
+    Check(run.target.Count()==4 && run.flights[1]==1 && run.author==1,"four bomb pass");
+    finish();
+    Check(!run.craters.empty(),"road holes");
+    const auto hole=run.craters.front().spot;
+    Check(game.field.floor.Room(hole,.22).floor<works.Original().floor.Room(hole,.22).floor-.25,"room collision isolation");
+    const int remaining=run.airWait[0];
+    cmd[0].air=AirRequest::MapMortars;cmd[0].mark={0.,-14.,0.};
+    step();cmd={};
+    Check(run.barrageUsed[0] && !run.barrageUsed[1] && run.flights[0]==1 && run.airWait[0]==remaining-1,
+        "one mortar call during aircraft cooldown");
+    Check(run.target.Count()==Shells && run.target.LastImpact()==375,"six rounds over 7.5 s");
+    finish();
+    cmd[0].air=AirRequest::MapMortars;step();cmd={};
+    Check(!run.busy && run.orders==4,"second barrage denied");
+    cmd[0].air=AirRequest::MapArtillery;step();cmd={};
+    Check(!run.busy && run.orders==4,"mortars also consume the artillery slot");
+    cmd[1].air=AirRequest::MapArtillery;cmd[1].mark={-4.,-3.,0.};step();cmd={};
+    Check(run.busy && run.target.source==Source::Artillery && run.elapsed==1-HouseTrial::ArtilleryWarning &&
+        run.target.Count()==HeavyShells && run.flights[1]==1 && run.barrageUsed[1],"other squad can fire artillery");
+    finish();
+    cmd[1].air=AirRequest::MapMortars;step();cmd={};
+    Check(!run.busy && run.orders==5,"artillery also consumes the mortar slot");
+    // At the whistle it is possession, including this last tick, that matters.
+    for(auto& p:state.men)p.pos=Vec{-27.,0.,0.};
+    auto& man=state.men[0];man.pos=loc({-8.36,-17.87,0.});man.grounded=true;man.hp=100;
+    run.house.owner=1;run.house.taking=0;run.house.ticks=Occupation::Hold-1;
+    state.clock=TickTime;
+    step();
+    Check(state.phase==Victory && state.winner==0 && run.house.owner==0,"last tick steal");
+}
+}
+int PrivateHouses()
+{
+    try
+    {
+        Inputs();
+        auto works=std::make_unique<Volga::Field::StreetWorks>();
+        MatchTest(*works,14,West17);
+        MatchTest(*works,8,East16);
+        std::cout<<"Private Twin Houses: both goals, seats, indoor orders, craters, damage, final capture. "
+            <<samples<<" single-frame restores, peak "<<largest<<" B\n";
+        return 0;
+    }
+    catch(const std::exception& error)
+    {
+        std::cerr<<"FAIL private snapshot "<<samples<<": "<<error.what()<<"\n";
+        return 1;
+    }
+}

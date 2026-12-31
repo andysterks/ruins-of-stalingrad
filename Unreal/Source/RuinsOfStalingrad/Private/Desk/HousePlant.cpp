@@ -8,18 +8,17 @@ using namespace Volga::Play;
 
 void FHouseSite::PlacementView(FGame& game)
 {
-    const int worker=Trial.sapper.slot;
-    if(worker>=0 && Trial.planting[worker].ticks>0)
+    for(int worker=0;worker<Players;++worker)
     {
+        if(worker==game.Slot || !Trial.planting[worker].ticks){Kit.Hide(worker);continue;}
         const auto& job=Trial.planting[worker];
-        const auto& actor=game.Local->state.men[worker];
+        const auto& actor=game.Picture->display.men[worker];
         const double t=job.ticks*TickTime;
         const Vec satchel=actor.pos+Direction(actor.yaw)*.36+Up*.66;
         const Vec at=satchel+(job.mark.point-satchel)*Smooth(.07,1.14,t);
         const auto face=Unreal(job.mark.normal).Rotation();
-        Kit.Set(0,FTransform(face,Unreal(at)));
+        Kit.Set(worker,FTransform(face,Unreal(at)));
     }
-    else Kit.Hide(0);
     Kit.Flush();
     if(!Holding || !Trial.planting[game.Slot].ticks)
     {

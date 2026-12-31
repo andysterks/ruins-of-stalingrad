@@ -8,12 +8,15 @@ void SightLines::Build(const Mesh& model)
     nodes.clear();
     faces.reserve(model.indices.size()/3);
     nodes.reserve(model.indices.size()/8);
+    size_t span=0;
     for(size_t i=0;i<model.indices.size();i+=3)
     {
         const auto& v=model.vertices[model.indices[i]];
         Vec a=v.Point(),u=model.vertices[model.indices[i+1]].Point()-a,b=model.vertices[model.indices[i+2]].Point()-a;
         if(Cross(u,b).Sq()<1.e-19) continue;
-        faces.push_back({Point::Pack(a),Point::Pack(u),Point::Pack(b),v.color});
+        while(span<model.anchors.size() && i>=model.anchors[span].end)++span;
+        const int owner=span<model.anchors.size() && i>=model.anchors[span].begin?model.anchors[span].part:-1;
+        faces.push_back({Point::Pack(a),Point::Pack(u),Point::Pack(b),v.color&0xffffffu,uint8_t(owner+1)});
     }
     if(!faces.empty()) Divide(0,int(faces.size()));
 }
@@ -81,7 +84,7 @@ bool SightLines::Visit(int index,Vec o,Vec d,Vec inv,Impact& hit) const
         if(y<-.000001||x+y>1.000001) continue;
         const double t=v.Dot(perp)/det;
         if(t<.0001||t>=hit.range) continue;
-        hit={t,Unit(Cross(u,v))*(det<0.?-1.:1.),face.color};
+        hit={t,Unit(Cross(u,v))*(det<0.?-1.:1.),face.color,int(face.anchor)-1};
         result=true;
     }
     return result;

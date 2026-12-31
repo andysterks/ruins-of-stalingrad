@@ -1,4 +1,5 @@
 #include "Desk/Print.h"
+#include "Desk/HouseSite.h"
 #include "Engine/Texture2D.h"
 
 namespace Dispatch
@@ -208,13 +209,25 @@ void FPrint::Roster(bool end)
     Rect(l,t,w,708,Base,.975f);
     const auto color=!end?Brass:winner<0?Silver:team==winner?Ally:Foe;
     Rect(l,t,w,4,color);
-    Type(Word(Volga::Block(G.Map).name)+TEXT("     /     DISPATCH"),l+43,t+34,17,Brass,Label);
+    const bool houses=G.HoldMode && G.Owner.Site->House!=nullptr;
+    Type(houses?FString(TEXT("TWIN HOUSES     /     CAPTURE AND HOLD")):
+        Word(Volga::Block(G.Map).name)+TEXT("     /     DISPATCH"),l+43,t+34,17,Brass,Label);
     const TCHAR* title=end?(winner<0?TEXT("Stalemate"):winner==team?TEXT("Victory"):TEXT("Defeat")):TEXT("Squad report");
     Type(title,l+43,t+69,52,Ivory,Bold);
-    Type(FString::Printf(TEXT("%d"),us.score),l+w-159,t+54,58,Ally,Bold,.5);
-    Type(TEXT("/"),l+w-111,t+66,39,Border,Bold,.5);
-    Type(FString::Printf(TEXT("%d"),them.score),l+w-63,t+54,58,Foe,Bold,.5);
-    Squads(l,t+157,w,true);
+    if(houses)
+    {
+        const auto& h=G.Owner.Site->House->Trial.house;
+        Type(FString::Printf(TEXT("House %d"),Volga::Breakage::Number(h.goal)),l+w-43,t+48,35,Ivory,Bold,1);
+        Type(h.owner<0?TEXT("NEUTRAL"):h.owner?TEXT("SOVIET CONTROL"):TEXT("GERMAN CONTROL"),
+            l+w-43,t+101,18,h.owner<0?Fade:h.owner==team?Ally:Foe,Label,1);
+    }
+    else
+    {
+        Type(FString::Printf(TEXT("%d"),us.score),l+w-159,t+54,58,Ally,Bold,.5);
+        Type(TEXT("/"),l+w-111,t+66,39,Border,Bold,.5);
+        Type(FString::Printf(TEXT("%d"),them.score),l+w-63,t+54,58,Foe,Bold,.5);
+    }
+    Squads(l,t+157,w,!houses);
     if(end)
     {
         Button(l+41,t+609,221,59,G.Online?TEXT("Leave room"):TEXT("Main menu"),EAction::Return);

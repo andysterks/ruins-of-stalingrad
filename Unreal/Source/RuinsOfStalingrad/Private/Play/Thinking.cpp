@@ -22,7 +22,7 @@ double RecognitionTime(const Man& me,const Man& foe,double distance,double dot,d
     const double movement=1.-.49*Smooth(.25,4.36,std::sqrt(foe.velocity.FlatSq()));
     const double flash=.30+.70*Smooth(.26,.65,foe.lastShot);
     const double read=me.running?1.23:1.-.21*me.aim*Smooth(.84,.99,dot);
-    return base*edge*profile*cover*std::min(movement,flash)*read*(1.+.48*me.suppressed);
+    return base*edge*profile*cover*std::min(movement,flash)*read*(1.+.85*me.suppressed);
 }
 Vec SafeSpot(const Arena& field,Vec me,Vec threat,int bias,bool flee)
 {
@@ -128,6 +128,7 @@ void Brain::Reset(uint32_t seed,int slot)
     *this=Brain{};
     dice.seed=(seed^(uint32_t(slot+18)*2246822519u))|1u;
     vision.seed=(dice.seed^0x34db661au)|1u;
+    handling.seed=(dice.seed^0xec5f1313u)|1u;
     scan=dice.Range(.011,.109);
     deploy=dice.Range(1.2,2.21);
     spare=dice.Range(3.,7.);
@@ -216,8 +217,9 @@ void Brain::Scan(int i,const Round& game,const Arena& field)
         {
             // Recognition permits turning. A fresh sight picture is
             // still required even on a quick return to the same window.
-            reaction=familiar?vision.Range(.132,.227):
-                vision.Range(.245,.410)+.0017*(look-eye).Length()+(me.running?.082:0.);
+            reaction=(familiar?vision.Range(.221,.344):
+                vision.Range(.334,.507)+.0026*(look-eye).Length()+(me.running?.11:0.))
+                +.18*me.suppressed;
             tracking=0.;
             burst=rest=0.;
             if(squad.ping.duration<1.71 && Class(i)==Leader && dice.Unit()<.44) recent=.77;
@@ -230,8 +232,12 @@ void Brain::Scan(int i,const Round& game,const Arena& field)
         if(!burst || dice.Unit()<.19)
         {
             const double distance=(look-eye).Length();
-            const double bias=.133+distance*(Class(i)==Rifle?.0051:.0076);
-            errX=dice.Range(-bias,bias);errY=dice.Range(-bias,bias);
+            // First bursts are less settled. Give deliberate rifles a
+            // long-range advantage once the shooter has tracked the target.
+            const double settle=Smooth(.18,1.26,tracking);
+            const double bias=(.208+distance*(Class(i)==Rifle?.0108:.0156))*(1.-.32*settle);
+            errX=dice.Range(-bias,bias);
+            errY=dice.Range(-.70*bias,.45*bias);
         }
     }
     else if(memory<=0.)quarry=-1;
@@ -249,6 +255,27 @@ Input Brain::Decide(int i,const Round& game,const Arena& field,const Vec* rally)
     tick(scan);tick(memory);tick(shotNoise);tick(reaction);tick(think);
     tick(burst);tick(rest);tick(decision);tick(deploy);tick(duck);tick(dodge);
     tick(spare);tick(recent);tick(patience);tick(orient);
+    tick(recovery);tick(brace);
+    // Read the same impacts and passing rounds that drive the human
+    // suppression effects. A burst can spoil aim repeatedly, but passing
+    // rounds alone cannot keep restarting a hard lock on the trigger.
+    const bool hurt=me.lastHit<TickTime*.5;
+    const bool pinned=me.suppressed>=.39 && me.suppressed>pressure+.05 && brace<=0.;
+    pressure=me.suppressed;
+    shake=Approach(shake,0.,TickTime*.76);
+    if(hurt || pinned)
+    {
+        const double pause=hurt?handling.Range(.34,.5)+.16*pressure:handling.Range(.23,.37);
+        recovery=std::max(recovery,pause);
+        brace=hurt?1.11:1.48;
+        shake=hurt?1.:.72;
+        drift=(handling.Unit()<.5?-1.:1.)*handling.Range(.69,1.13);
+        burst=0.;
+        tracking=0.;
+        // Reconsider cover now instead of finishing a long move first.
+        if(duck<=0.)decision=0.;
+    }
+    correction+=.225*(me.pitchKick-correction);
     Input cmd;
     cmd.yaw=me.yaw;cmd.pitch=me.pitch;
     if(patience>0.) return cmd;
@@ -285,7 +312,7 @@ Input Brain::Decide(int i,const Round& game,const Arena& field,const Vec* rally)
         else if(me.kit==Secondary && me.ammo[0]>0) cmd.tap|=BringPrimary;
     }
     else if(me.kit==Secondary && !visible && me.reserve[0]>0 && !me.load && !me.change) cmd.tap|=BringPrimary;
-    if((me.lastHit<.14 || (visible && (dry||me.load>.51))) && duck<=0. && !carrying && !inBase)
+    if((me.lastHit<.14 || (pinned && !me.Down()) || (visible && (dry||me.load>.51))) && duck<=0. && !carrying && !inBase)
     {
         cover=SafeSpot(field,here,visible?seen:shotNoise?noise:here+Direction(me.yaw)*8.,side,false);
         duck=dice.Range(.947,1.561);
@@ -345,13 +372,23 @@ Input Brain::Decide(int i,const Round& game,const Arena& field,const Vec* rally)
     if(memory>0.) focus=seen;
     if(visible)
     {
-        focus=seen+lead+Direction(me.yaw).Right()*errX+Up*errY;
+        // Keep the same point of aim throughout the flinch, then recover
+        // gradually. Error is in metres plus an angular component so a
+        // pinned shooter at the far window is especially unreliable.
+        const double unsteady=std::max(shake,.88*me.suppressed);
+        const double sway=unsteady*(.34+.026*reach);
+        const double dx=errX+drift*sway;
+        const double dy=errY-.105*shake-.09*unsteady;
+        focus=seen+lead+Direction(me.yaw).Right()*dx+Up*dy;
         if(!urgent && !carrying && !inBase && armed && !dry && !me.load)
         {
-            speed=reach<9.?.42:.067;
-            if(reach<13.) travel=Direction(me.yaw).Right()*side;
-            cmd.held|=AimIn;
-            if(reach>13. && Class(i)==Rifle)cmd.held|=Sprint;
+            // Coming out of a shell hole, keep gaining elevation. Crawling
+            // sideways along the rim can leave only a sliver to shoot at.
+            const bool ascending=rally && here.z<-.15 && !me.Down() && gap>.22;
+            speed=ascending?.49:reach<9.?.42:.067;
+            if(!ascending && reach<13.)travel=Direction(me.yaw).Right()*side;
+            if(recovery<=.19)cmd.held|=AimIn;
+            if(reach>13. && Class(i)==Rifle && !recovery && pressure<.28)cmd.held|=Sprint;
         }
     }
     if(duck>0. && !urgent && !inBase && !carrying) cmd.held|=HoldDuck;
@@ -412,8 +449,11 @@ Input Brain::Decide(int i,const Round& game,const Arena& field,const Vec* rally)
         speed=.117;
     }
     const double angle=Wrap(yaw-me.yaw);
-    if(visible) tracking+=TickTime;
-    const double ease=visible?.24+.76*Smooth(0.,.194,tracking):1.;
+    if(visible && !recovery)tracking+=TickTime*(1.-.51*pressure);
+    // Ease back toward the chest during a burst. The sight's recoil and
+    // weapon scatter are still computed for every shot by the weapon.
+    if(armed && visible)pitch-=.72*correction;
+    const double ease=visible?(.24+.76*Smooth(0.,.231,tracking))*(1.-.32*pressure):1.;
     const double turn=TickTime*(me.aim>.6?2.37:4.38)*ease;
     cmd.yaw=Wrap(me.yaw+Clamp(angle,-turn,turn));
     cmd.pitch=Approach(me.pitch,pitch,TickTime*2.31*ease);
@@ -425,17 +465,17 @@ Input Brain::Decide(int i,const Round& game,const Arena& field,const Vec* rally)
         spare=1.1;
     }
     if(aligned && visible && !inBase && !me.load && armed && !me.change && !dry &&
-        reaction<=0. && rest<=0. && !urgent)
+        reaction<=0. && recovery<=0. && rest<=0. && !urgent)
     {
         if(!burst)
         {
-            burst=weapon.automatic?dice.Range(.262,.631):.071;
+            burst=weapon.automatic?dice.Range(.211,.456)*(1.-.38*pressure):.071;
         }
         cmd.held|=HoldTrigger;
         if(me.cooldown<=0. && !cmd.Down(Dress)) cmd.tap|=FirePress;
         if(burst<=TickTime)
         {
-            rest=dice.Range(.244,.551);
+            rest=dice.Range(.289,.571)+.16*pressure;
             burst=0.;
         }
     }

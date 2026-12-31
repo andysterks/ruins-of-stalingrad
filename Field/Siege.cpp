@@ -28,7 +28,7 @@ int Siege(const std::string& argument)
     game.Attendance(0);
     HouseStage film;
     int attempts[2]{},projects[2]{},starts[2]{},planted[2]{},air[2]{},survived[2]{};
-    bool spent[Players]{};
+    bool spent[Players]{},mortars[2]{};
     int dead=0,flips=0,owner=-1,faults=0,cover[2]{};
     uint32_t lastFlight[2]{};
     const auto check=[&](bool valid,const char* label){
@@ -68,7 +68,7 @@ int Siege(const std::string& argument)
             const auto& mark=run.target;
             const auto& who=game.state.men[slot];
             const bool plantedHere=mark.source==Source::Charge;
-            std::cout<<"  at "<<game.state.tick*TickTime<<" s "<<Names[slot]<<" "<<(plantedHere?"charge":mark.source==Source::Pass?"bomber":team?"dive":"Stuka")
+            std::cout<<"  at "<<game.state.tick*TickTime<<" s "<<Names[slot]<<" "<<(plantedHere?"charge":mark.source==Source::Artillery?"artillery":mark.source==Source::Mortars?"mortars":mark.source==Source::Pass?"bomber":team?"dive":"Stuka")
                 <<" mark ("<<mark.order.x<<","<<mark.order.y<<","<<mark.order.z<<") damage "
                 <<run.failure.changed.count()<<" pits "<<run.failure.cuts.size()<<"\n";
             check(owner==1-team,"only attackers demolish");
@@ -81,6 +81,12 @@ int Siege(const std::string& argument)
                 check(!spent[slot],"one charge per sapper");
                 spent[slot]=true;
                 check((mark.point-who.Eye()).Length()<=ChargeReach,"in reach");
+            }
+            else if(IsBarrage(mark.source))
+            {
+                check(slot==team && !mortars[team] && run.barrageUsed[team],"one barrage per leader");
+                check(run.flights[team]==air[team] && mark.Count()==(mark.source==Source::Artillery?HeavyShells:Shells),"separate barrage stock");
+                mortars[team]=true;
             }
             else
             {

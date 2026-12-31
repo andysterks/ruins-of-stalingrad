@@ -118,7 +118,11 @@ bool HouseTrial::TakeCover(Match& match,int i,Input& input)
     // An inbound grenade or air raid overrides shelter. Release prone
     // explicitly even when the escape direction requires backing up.
     const bool flee=brain.dodge>0.;
-    const bool done=plan.low && tick>=plan.leave && p.aid<=0.;
+    // An active close threat at the lip gets one extra beat. Do not
+    // stand up mid-aim just because the ordinary two-second hold ended.
+    const bool watching=brain.visible && (brain.seen-p.Eye()).Sq()<Square(8.) &&
+        match.field.scene.Clear(p.Eye(),brain.seen);
+    const bool done=plan.low && tick>=plan.leave+(watching?TickRate/2:0) && p.aid<=0.;
     if(flee || p.Climbing() || p.kit>Secondary || done || tick>=plan.limit ||
         (plan.low && p.pos.z>-.25))
     {

@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 
 // The client submits controls. Only the worker can produce game state.
-const protocol = 4, tagLength = 8, districts = 5, capacity = 18, seats = 6;
+const protocol = 4, houses = 5, tenements = 1, tagLength = 8, districts = 5, capacity = 18, seats = 6;
+// Bound simultaneous deformation jobs and resident collision data separately
+// from inexpensive shared Dispatch maps. Reserve space when a host creates a lobby.
+const houseCapacity = 3;
 const fault = { version: 1, missing: 2, full: 3, taken: 4, host: 5, busy: 6, closed: 7, bad: 8, unready: 9 };
 const roomStatus = { lobby: 0, active: 1, ended: 2 };
 const file = path => fileURLToPath(new URL(path, import.meta.url));
@@ -53,7 +56,7 @@ function update(room) {
     const calls = Buffer.alloc(seats * tagLength);
     room.players.forEach((p, i) => { if (p?.tag) calls.write(p.tag, i * tagLength, tagLength, 'ascii'); });
     for (const ws of room.players) {
-        if (ws) send(ws, asBytes(128, protocol, ws.seat, room.host.seat, room.map, bits, room.state, ...Buffer.from(room.code), ...calls));
+        if (ws) send(ws, asBytes(128, room.protocol, ws.seat, room.host.seat, room.map, bits, room.state, ...Buffer.from(room.code), ...calls));
     }
 }
 function exit(ws) {
@@ -72,9 +75,9 @@ function code() {
     do { result = Array.from(randomBytes(6), n => alphabet[n & 31]).join(''); } while (codes.has(result));
     return result;
 }
-function create(ws, district) {
+function create(ws, district, mode) {
     const room = { id: ++counter, host: ws, players: Array(seats).fill(null),
-        map: district, code: code(), state: roomStatus.lobby, lastActivity: performance.now() };
+        protocol: mode, map: district, code: code(), state: roomStatus.lobby, lastActivity: performance.now() };
     rooms.set(room.id, room);
     codes.set(room.code, room);
     return room;
@@ -119,7 +122,8 @@ function handle(ws, msg, isBinary) {
     if (op === 7 && n === 1) return exit(ws);
     if (op === 1 || op === 2) {
         if (room || --ws.attempts < 0 || n < 2) return ws.close(1008);
-        if (msg[1] !== protocol) return refuse(ws, fault.version);
+        // A new client can join both formats. Older clients stay in Dispatch.
+        if (msg[1] !== protocol && msg[1] !== houses) return refuse(ws, fault.version);
         const base = op === 1 ? 4 : 9;
         if (n < base || n > base + tagLength) return ws.close(1008);
         const tag = msg.toString('latin1', base);
@@ -129,17 +133,23 @@ function handle(ws, msg, isBinary) {
         if (op === 1) {
             if (msg[2] >= districts || msg[3] >= seats) return refuse(ws, fault.bad);
             if (rooms.size >= capacity) return refuse(ws, fault.busy);
-            room = create(ws, msg[2]);
+            if (msg[1] === houses) {
+                if (msg[2] !== tenements) return refuse(ws, fault.bad);
+                if ([...rooms.values()].filter(r => r.protocol === houses).length >= houseCapacity)
+                    return refuse(ws, fault.busy);
+            }
+            room = create(ws, msg[2], msg[1]);
             return assign(ws, room, msg[3]);
         }
         room = codes.get(msg.toString('latin1', 3, 9));
         if (!room) return refuse(ws, fault.missing);
+        if (msg[1] < room.protocol) return refuse(ws, fault.version);
         if (room.state === roomStatus.ended) return refuse(ws, fault.closed);
         return assign(ws, room, msg[2]);
     }
     if (!room) return refuse(ws, fault.missing);
     const playing = room.state === roomStatus.active;
-    if (op === 8 && n === 19) {
+    if (op === 8 && n === (room.protocol === houses ? 24 : 19)) {
         if (playing && --ws.moves >= 0) order(4, room.id, asBytes(ws.seat, ...msg));
         return;
     }
@@ -156,11 +166,11 @@ function handle(ws, msg, isBinary) {
     room.lastActivity = now;
     if (op === 3 && n === 2 && msg[1] < seats && room.state === 0) return assign(ws, room, msg[1]);
     if (ws !== room.host) return refuse(ws, fault.host);
-    if (op === 4 && n === 2 && msg[1] < districts && room.state === 0) {
+    if (op === 4 && n === 2 && msg[1] < districts && room.state === 0 && room.protocol === protocol) {
         room.map = msg[1];
     } else if (op === 5 && n === 1 && room.state === 0) {
         room.state = roomStatus.active;
-        order(1, room.id, [room.map, mask(room), ...randomBytes(4)]);
+        order(1, room.id, [room.map, mask(room), ...randomBytes(4), room.protocol]);
     } else if (op === 6 && n === 1 && room.state === roomStatus.ended) {
         order(3, room.id);
         room.state = roomStatus.lobby;
@@ -178,14 +188,14 @@ worker.stdout.on('data', data => {
         const payload = queue.subarray(6, n + 2);
         queue = queue.subarray(n + 2);
         if (id === 0) {
-            if (payload[0] !== protocol || payload[1] !== districts) return shutdown(true);
+            if (payload[0] !== protocol || payload[1] !== districts || payload[2] !== houses) return shutdown(true);
             ready = true;
             console.log('Dispatch worker ready');
             continue;
         }
         const room = rooms.get(id);
         if (!room || room.state !== roomStatus.active) continue;
-        if (payload[0] !== 130 || payload[1] !== protocol) return shutdown(true);
+        if (payload[0] !== 130 || payload[1] !== room.protocol) return shutdown(true);
         for (const ws of room.players) if (ws) send(ws, payload);
         if (payload[2] === 4) {
             room.state = roomStatus.ended;
@@ -240,7 +250,7 @@ const http = createServer({ requestTimeout: 6000, headersTimeout: 5000, maxHeade
     if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
     if (req.url === '/ruins/healthz') {
         res.writeHead(ready && !stopping ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        return res.end(JSON.stringify({ ready: ready && !stopping, protocol, districts }));
+        return res.end(JSON.stringify({ ready: ready && !stopping, protocol, districts, houses }));
     }
     const asset = files.get(req.url.split('?')[0]);
     if (!asset) return res.writeHead(404).end();

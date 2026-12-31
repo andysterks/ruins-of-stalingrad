@@ -60,7 +60,7 @@ function pct(samples, n) {
 }
 try {
     const health = await (await fetch(target.replace(/^ws/, 'http').replace('/play', '/healthz'))).json();
-    assert.deepEqual(health, { ready: true, protocol: 4, districts: 5 });
+    assert.deepEqual(health, { ready: true, protocol: 4, districts: 5, houses: 5 });
     const [host, second, third, fourth, fifth, sixth, spare] = await Promise.all(Array.from({ length: 7 }, client));
     spare.send(1, 3, 1, 1);
     host.send(1, 4, 1, 0, ...Buffer.from('NEVA'));
@@ -81,7 +81,7 @@ try {
     assert.equal(call(second, 4), 'NEVA2');
     assert.equal(call(second, 1), '');
     host.send(4, 3);
-    for (const [i, seat] of [[third, 1], [fourth, 2], [fifth, 3], [sixth, 5]]) i.send(2, 4, seat, ...code);
+    for (const [i, seat] of [[third, 1], [fourth, 2], [fifth, 3], [sixth, 5]]) i.send(2, i === sixth ? 5 : 4, seat, ...code);
     const squad = [host, third, fourth, fifth, second, sixth];
     await check(() => squad.every((p, i) => p.roster[4] === 3 && p.roster[2] === i && p.roster[5] === 63), 'six seats');
     spare.send(2, 4, 255, ...code);

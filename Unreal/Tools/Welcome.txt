@@ -11,7 +11,8 @@ F2 on the main menu sets an optional call sign of up to eight letters
 or numbers. Your friends see it in the lobby, on the map and on the
 squad radio. A blank field keeps your soldier's default name.
 
-One of you chooses Host a private match. Pick the district, team and kit.
+Choose Host a private match. Keep Twin Houses or press T for Dispatch.
+Pick a team and kit. In Dispatch you can choose the district too.
 Create the room and press C to copy its six characters. Give the code
 only to people you want in your match.
 
@@ -24,21 +25,26 @@ in the room, another player takes charge. Everyone should use this build.
 For offline deliveries, choose Dispatch vs bots. To try the weapons or
 inspect the soldier in third person, choose Firing range.
 
-TWIN HOUSES    /    OFFLINE
+TWIN HOUSES    /    PRIVATE ROOMS AND BOTS
 
-Choose Twin Houses on the main menu. Capture the marked house by
+Host Twin Houses or choose Twin Houses vs bots. Capture the house by
 outnumbering the other squad inside for eight seconds. Own it when the
 bell rings. Even if the building collapses, its footprint still counts.
 
-7 or M   Open the air map from anywhere. Left click to send four bombs.
+7 or M   As leader, open the map anywhere. Left click to send four bombs.
 5        On the map, select a Stuka. With the map closed, call it at
          your crosshair immediately. Each flight takes six seconds.
+8        Mortars. Six light shells within 12 m after four seconds.
+9        Artillery. Four heavy shells within 16 m after six seconds.
+         Choose one barrage per squad per round. Click the map to call.
 RMB/Esc  Cancel the map for free. The round continues while it is open.
-Hold 6   Plant a charge for five seconds. Move away before the fuse ends.
-F7       Switch between a fresh round and the demolition sandbox.
-Esc, F1  Pause, then return to the main menu.
+Hold 6   Leaders and riflemen can plant a charge. Hold for five seconds.
+         Get clear during the five-second fuse. Walk over rubble or use
+         Z to go prone behind it.
+F7       Offline only. Switch between a fresh round and the sandbox.
+Esc, F1  Return to the main menu. Online rounds keep running.
 
-Each squad has three calls with 90 seconds between them. Press M to
+Each squad has three air calls with 90 seconds between them. Press M to
 check the map during the wait. The sandbox has unlimited calls.
 
 THE DISPATCH

@@ -1,4 +1,6 @@
 #include "Desk/HouseSite.h"
+#include "Play/HouseWire.h"
+#include "Components/PointLightComponent.h"
 #include "Desk/DispatchGame.h"
 #include "Combat/Surface.h"
 #include "Sound/SoundBase.h"
@@ -185,11 +187,11 @@ void FHouseSite::Advance(FGame& game)
     auto& work=*Pending;
     if(!work.Stages.IsValidIndex(work.Next)){Pending.Reset();return;}
     auto& step=work.Stages[work.Next];
-    if(Trial.elapsed+1<step.Tick)
+    if(Trial.elapsed+(game.Online?0:1)<step.Tick)
     {
         // Limit uploads to one at a time. None of the preview meshes
         // participate in collision, shadows or gameplay before the hit.
-        if(Trial.elapsed<0 && Trial.elapsed%5==0)
+        if(Trial.elapsed%5==0)
             for(int j=work.Next;j<work.Stages.Num();++j)
             {
                 auto& future=work.Stages[j];
@@ -201,7 +203,7 @@ void FHouseSite::Advance(FGame& game)
     }
     const double start=FPlatformTime::Seconds();
     auto ready=step.Job.GetResult();
-    if(!Intact)
+    if(!Intact && !game.Online)
     {
         Intact=MakeShared<FHouseWorld>();
         Intact->Store(*Site);
@@ -219,11 +221,12 @@ void FHouseSite::Advance(FGame& game)
         if(WaterNow)WaterNow->SetHiddenInGame(false);
     }
     ready->Apply(*Site);
-    Trial.Replan(*game.Local);
+    if(game.Local)Trial.Replan(*game.Local);
     UE_LOG(LogTemp,Display,TEXT("HouseLab collision %d at %d, %.2f ms, %d nodes"),work.Next,step.Tick,
         (FPlatformTime::Seconds()-start)*1000.,int(Site->Land->walk.nodes.size()));
     ++work.Next;
     if(work.Next>=work.Stages.Num())Pending.Reset();
+    else if(game.Online && Trial.elapsed>=work.Stages[work.Next].Tick)Advance(game);
 }
 
 bool FHouseSite::Call(FGame& game,const Target& mark)
@@ -246,8 +249,9 @@ void FHouseSite::Present(FGame& game)
     Clock=Trial.Seconds();
     Printed=Clock-.1;
     Ordered=true;
-    if(Area)CloseChart(game);
+    if(Area && (!game.Online || Trial.author==game.Slot))CloseChart(game);
     Hint=0.;Holding=false;
+    if(game.Online && Trial.elapsed>=0)return;
     if(Trial.author==game.Slot)
         game.Stage->Sound(mark.source==Source::Charge?ECue::Case:ECue::Phone,.34f);
     else if(mark.source==Source::Charge)
@@ -257,6 +261,147 @@ void FHouseSite::Present(FGame& game)
     }
     UE_LOG(LogTemp,Display,TEXT("HouseLab order %d at (%.2f,%.2f,%.2f) on seed %u. %d collision stages"),
         int(mark.source),mark.point.x,mark.point.y,mark.point.z,Trial.seed,Pending->Stages.Num());
+}
+
+// Only needed for a late join or an entire missed order. Load the last
+// settled geometry directly instead of replaying historical airstrikes.
+void FHouseSite::RestoreStreet(const Houses& homes,const Craters& holes)
+{
+    if(Pending)Pending->Abandon();
+    Pending.Reset();
+    Clear();
+    Trial.bricks.clear();
+    Ordered=false;
+    if(Laundry)Laundry->SetHiddenInGame(!LineAttached(homes));
+    for(auto side:Both)
+    {
+        const auto& home=homes[side];
+        if(!home.lost.any())continue;
+        for(int part=0;part<Amount;++part)if(home.lost[part])
+        {
+            const int id=Breakage::Piece(side,part);
+            if(Wall[id])Wall[id]->SetHiddenInGame(true);
+            if(Bulbs[id])Bulbs[id]->SetHiddenInGame(true);
+        }
+        Piles[side]=Site->MakeSection(Debris(side,home).main,Damp);
+    }
+    for(const auto& lamp:Lamps)
+        lamp.Key->SetVisibility(!homes[lamp.Value/Amount].lost[lamp.Value%Amount]);
+    Works cut=*Block;
+    Mesh road;
+    Shell->Assemble(cut,homes,homes,holes,holes.empty()?nullptr:&road);
+    if(!holes.empty())
+    {
+        FProcMeshSection paving,water;
+        PreparePaving(road,paving);
+        PreparePaving(Shell->Water(holes),water);
+        PavingNow=StagePaving(*Site,paving,Damp,true);
+        WaterNow=StagePaving(*Site,water,Wet,false);
+        if(PavingNow)
+        {
+            PavingBase->SetHiddenInGame(true);
+            PavingNow->SetHiddenInGame(false);
+        }
+        if(WaterBase)WaterBase->SetHiddenInGame(true);
+        if(WaterNow)WaterNow->SetHiddenInGame(false);
+    }
+    FHouseWorld world;
+    world.District.Build(cut);
+    world.Contacts=MakeShared<Arsenal::FSurface>();
+    world.Contacts->Build(cut.main);
+    // RestoreStreet can be our very first change on a late join. Keep
+    // the real starting street for reset, never the first damaged one.
+    if(!Intact)
+    {
+        Intact=MakeShared<FHouseWorld>();
+        Intact->Store(*Site);
+    }
+    world.Apply(*Site);
+}
+
+void FHouseSite::Receive(FGame& game,const Wire::HouseFrame& packet,const Round& state)
+{
+    const bool fresh=!Trial.live || packet.seed!=Trial.seed;
+    const bool start=packet.busy && (fresh || !Trial.busy || packet.orders!=Trial.orders);
+    const int progress=Trial.planting[game.Slot].ticks;
+    const int prior=start?-1:Trial.elapsed;
+    // The last snapshot may have arrived just before the final damage stage.
+    if(Trial.busy && (!packet.busy || start))
+    {
+        Trial.elapsed=Trial.failure.FinishTick();
+        Advance(game);
+        Trial.bricks.clear();
+    }
+    if(fresh || start || packet.orders!=Trial.orders)
+    {
+        bool reload=packet.holes.size()!=Trial.craters.size() ||
+            (fresh && (!packet.holes.empty() || Trial.structures[West17].lost.any() || Trial.structures[East16].lost.any()));
+        for(auto h:Both)reload|=packet.baseline[h].lost!=Trial.structures[h].lost;
+        if(reload)RestoreStreet(packet.baseline,packet.holes);
+    }
+    packet.Restore(Trial,state);
+    SincePacket=0.;
+    if(start)
+    {
+        // Prepare every collision stage from its own pre-impact baseline,
+        // even if this frame was received halfway through a four-bomb pass.
+        Trial.SeedBricks();
+        const auto current=Trial.structures;
+        auto holes=MoveTemp(Trial.craters);
+        Trial.structures=packet.baseline;
+        Trial.craters=packet.holes;
+        Present(game);
+        Trial.structures=current;
+        Trial.craters=MoveTemp(holes);
+    }
+    if(Trial.busy)
+    {
+        const int reached=Trial.elapsed;
+        for(int step=FMath::Max(0,prior+1);step<=reached;++step)
+        {
+            Trial.elapsed=step;
+            Advance(game);
+            // Damage is exclusively authoritative. Reuse the same seeded
+            // pieces and collision steps here only for the debris visuals.
+            Trial.MoveBricks(*Site->Land,nullptr);
+        }
+        if(reached<0)Advance(game);
+    }
+    if(!state.Live() || !state.men[game.Slot].Alive())
+    {
+        Holding=false;
+        if(Area)CloseChart(game);
+    }
+    if(Holding && (Trial.releaseCharge&(1u<<game.Slot)))
+    {
+        Holding=false;
+        Hint=2.3;
+        Status=progress?TEXT("Planting interrupted  /  Charge kept"):TEXT("Hold 6 on a solid surface within 2.4 m");
+    }
+    if(Holding)
+    {
+        const int count=Trial.planting[game.Slot].ticks;
+        if(!progress && count>0){Hint=0.;game.Stage->Sound(ECue::Case,.26f,.84f);}
+        if(progress<79 && count>=79)game.Stage->Sound(ECue::Clip,.18f,.87f);
+        if(progress<181 && count>=181)game.Stage->Sound(ECue::Pin,.19f,.83f);
+    }
+}
+
+void FHouseSite::LoadSounds(FGame& game)
+{
+    const TCHAR* assets[]={TEXT("S_siren"),TEXT("S_engines"),TEXT("S_rupture"),TEXT("S_masonry"),TEXT("S_cracking"),TEXT("S_artillery"),TEXT("S_shellwind")};
+    static_assert(UE_ARRAY_COUNT(assets)==int(ECue::HouseCount)-int(ECue::Count));
+    for(const TCHAR* name:assets)
+    {
+        const FString path=FString::Printf(TEXT("/Game/Ruins/%s.%s"),name,name);
+        auto* sound=LoadObject<USoundBase>(nullptr,*path);
+        if(!sound)
+        {
+            AssetsReady=false;
+            UE_LOG(LogTemp,Error,TEXT("HouseLab missing sound %s"),name);
+        }
+        game.Owner.RangeAudio.Add(sound);
+    }
 }
 
 void FHouseSite::Reset(FGame& game,uint32 seed,bool combat)
@@ -291,19 +436,7 @@ void FHouseSite::Reset(FGame& game,uint32 seed,bool combat)
     {
         game.Stage=MakeShared<FFieldScene>();
         game.Stage->Init(game.Owner,game.Slot);
-        const TCHAR* assets[]={TEXT("S_siren"),TEXT("S_engines"),TEXT("S_rupture"),TEXT("S_masonry"),TEXT("S_cracking")};
-        static_assert(UE_ARRAY_COUNT(assets)==int(ECue::HouseCount)-int(ECue::Count));
-        for(const TCHAR* name:assets)
-        {
-            const FString path=FString::Printf(TEXT("/Game/Ruins/%s.%s"),name,name);
-            auto* sound=LoadObject<USoundBase>(nullptr,*path);
-            if(!sound)
-            {
-                AssetsReady=false;
-                UE_LOG(LogTemp,Error,TEXT("HouseLab missing sound %s"),name);
-            }
-            game.Owner.RangeAudio.Add(sound);
-        }
+        LoadSounds(game);
     }
     game.Stage->Hands.Stowing=false;
     game.Stage->News={};

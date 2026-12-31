@@ -1,4 +1,5 @@
 #include "Desk/DispatchTest.h"
+#include "Desk/HouseSite.h"
 #include "Engine/Engine.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Guid.h"
@@ -60,7 +61,7 @@ void FDispatchTest::Network()
         CompleteRound=FParse::Param(args,TEXT("FullMatch"));
         CheckMixer=FParse::Param(args,TEXT("CheckMixer"));
         G.Preferences.Tag=FString::Printf(TEXT("DELTA%d"),Peer+1);
-        if(!Peer){G.Act(A::Private);G.Act(A::Seat,0);G.Act(A::Start);phase(Connecting);}
+        if(!Peer){G.Act(A::Private);G.Act(A::Mode,FParse::Param(args,TEXT("HoldHouse"))?1:0);G.Act(A::Seat,0);G.Act(A::Start);phase(Connecting);}
     }
     auto* shared=static_cast<uint8*>(Bench->GetAddress());
     auto& client=G.Online;
@@ -108,6 +109,8 @@ void FDispatchTest::Network()
         else if(room.Map==Index)
         {
             Expect(room.Map==Index,TEXT("All peers see the selected district"));
+            Expect(room.Houses==FParse::Param(FCommandLine::Get(),TEXT("HoldHouse")) && G.HoldMode==room.Houses,
+                TEXT("All peers see the chosen rules"));
             bool tags=G.DisplayName(room.Own)==G.Preferences.Tag;
             for(int slot=0;slot<Players;++slot)
                 if(room.Human(slot)!=room.Names[slot].StartsWith(TEXT("DELTA")))tags=false;
@@ -147,6 +150,7 @@ void FDispatchTest::Network()
     if(Phase<InPlay)
     {
         Expect(round.map==Index&&room.Human(G.Slot)&&!G.Local,TEXT("Online match started on the correct map"));
+        Expect((G.Owner.Site->House!=nullptr)==room.Houses && round.tramStarts==room.Houses,TEXT("Correct starting lines and scenery"));
         phase(InPlay);
     }
     if(Phase==InPlay || Phase==CameBack)
@@ -171,6 +175,7 @@ void FDispatchTest::Network()
                 March();
                 if(Seats==6 && StanceStep<8 && Tick<430)StanceKeys();
             }
+            if(room.Houses)SupportDrill();
         }
         if(round.tick>=255 && round.tick<424 && Seats==6 && now-LastRadio>.04 && Voices<25)
         {
@@ -191,9 +196,10 @@ void FDispatchTest::Network()
             G.Front();
             phase(Gone);return;
         }
-        if(!duo&&!CompleteRound&&round.tick>967)
+        if(!duo&&!CompleteRound&&round.tick>(room.Houses?1630u:967u))
         {
             if(Peer!=0)Proof();
+            if(room.Houses)CheckHouses();
             Expect(Relieved && Transferred && Joined(room.Humans)==Seats,TEXT("Host handed off, bot filled in, peer rejoined"));
             Expect(round.tick>950&&G.Page==EPage::Playing,TEXT("Round continued after reconnect"));
             shared[20+Peer]=1;
@@ -217,6 +223,7 @@ void FDispatchTest::Network()
             }
             Proof();
             Expect(round.phase==Victory,TEXT("Online round ended in the game"));
+            if(room.Houses)CheckHouses();
             if(!Peer)Photo();
             shared[20+Peer]=1;
             phase(Barrier);
@@ -242,7 +249,16 @@ void FDispatchTest::PlayRound()
     auto taps=G.Controls.tap;
     while(G.Lifetime+.000001>=NextOrder)
     {
-        Pilot.last=Pilot.Decide(G.Slot,round,field);
+        auto* lab=G.Owner.Site->House.Get();
+        Vec post{};
+        if(lab)
+        {
+            const double side=Team(G.Slot)?1.:-1.;
+            post={side*(Class(G.Slot)==Volga::Play::Rifle?8.3:Class(G.Slot)==Leader?-8.3:0.),
+                lab->Trial.house.goal==Breakage::West17?-17.81:17.81,0.};
+        }
+        Pilot.last=Pilot.Decide(G.Slot,round,field,lab?&post:nullptr);
+        if(lab)Pilot.last.tap&=~uint16_t(BringBarrage);
         taps|=Pilot.last.tap;
         NextOrder+=TickTime;
     }
@@ -259,7 +275,7 @@ void FDispatchTest::March()
     auto& c=G.Controls;
     if(round.InHome(G.Slot)&&Track.steps.empty()&&Tick<570)
     {
-        Track=arena.walk.Route(arena.floor,player.pos,Block(Index).pickups[0]);
+        Track=arena.walk.Route(arena.floor,player.pos,G.HoldMode?round.bag:Block(Index).pickups[0]);
         Waypoint=0;
     }
     while(Waypoint<int(Track.steps.size()) && (Track.steps[Waypoint]-player.pos).FlatSq()<.1521)++Waypoint;
@@ -275,6 +291,58 @@ void FDispatchTest::March()
     }
     if(!round.InHome(G.Slot) && player.markWait<=0. && Tick<550)c.tap|=MarkPress;
     if(Tick>=790&&Tick<835)c.held|=HoldDuck;
+}
+void FDispatchTest::SupportDrill()
+{
+    const auto* lab=G.Owner.Site->House.Get();
+    if(!lab || Class(G.Slot)!=Leader || Tick<312 || !G.Picture->authority.men[G.Slot].Alive())return;
+    const auto& t=lab->Trial;
+    if(t.busy)return;
+    auto& order=G.Controls;
+    if(G.Slot==0 && !t.flights[0])
+    {
+        order.air=AirRequest::MapDive;
+        order.mark={0.,-14.,0.};
+    }
+    else if(G.Slot==1 && t.flights[0] && !t.barrageUsed[1])
+    {
+        order.air=AirRequest::MapMortars;
+        order.mark={0.,14.,0.};
+    }
+    else if(CompleteRound && G.Slot==1 && t.AirReady(1) && !t.flights[1])
+    {
+        order.air=AirRequest::MapPass;
+        order.mark={-8.,4.,0.};
+    }
+    else if(CompleteRound && G.Slot==0 && Tick>3100 && !t.barrageUsed[0])
+    {
+        order.air=AirRequest::MapArtillery;
+        order.mark={2.,-6.,0.};
+    }
+}
+void FDispatchTest::CheckHouses()
+{
+    auto* lab=G.Owner.Site->House.Get();
+    if(!lab){Expect(false,TEXT("Missing Twin Houses scene"));return;}
+    const auto& t=lab->Trial;
+    uint32 digest=2166136261u;
+    for(auto h:Breakage::Both)
+        for(int k=0;k<Breakage::Amount;++k)
+            digest=(digest^uint32(t.structures[h].lost[k]))*16777619u;
+    for(const auto& hole:t.craters)
+        for(double d:{hole.spot.x,hole.spot.y,hole.radius})digest=(digest^uint32(FMath::RoundToInt(d*1000.)))*16777619u;
+    Record+=FString::Printf(TEXT("House %d / owner %d / orders %d / air %d %d / barrages %d %d / craters %d / geometry %08x\n"),
+        Breakage::Number(t.house.goal),int(t.house.owner),int(t.orders),int(t.flights[0]),int(t.flights[1]),
+        int(t.barrageUsed[0]),int(t.barrageUsed[1]),int(t.craters.size()),digest);
+    Expect(t.live && t.structures[Breakage::West17].lost.any() && t.flights[0]>0,
+        TEXT("House 17 collapse visible even after a late join"));
+    if(Seats>=2)Expect(t.barrageUsed[1] && (CompleteRound || !t.busy),TEXT("Opposing barrage resolved on all clients"));
+    if(CompleteRound)
+    {
+        const auto& state=G.Picture->authority;
+        Expect(t.house.owner==state.winner && state.carrier<0,TEXT("Capture winner agrees with final control"));
+        if(Seats>=2)Expect(t.flights[1] && t.barrageUsed[0],TEXT("Both squads issued mixed support"));
+    }
 }
 void FDispatchTest::ObserveClock(double now)
 {

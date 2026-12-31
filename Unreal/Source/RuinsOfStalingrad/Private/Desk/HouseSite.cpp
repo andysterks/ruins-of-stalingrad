@@ -44,7 +44,7 @@ void FHouseSite::Init(AWorksSite& site,Works& works,UMaterialInterface* material
     Prop.Init(site,Propeller(),site.Paint,2);
     Bomb.Init(site,BombCasing(),site.Paint,Drops);
     Bag.Init(site,ChargeBag(),site.Paint,1,true);
-    Kit.Init(site,ChargeBag(),site.Paint,1,true);
+    Kit.Init(site,ChargeBag(),site.Paint,Play::Players,true);
     if(FApp::IsUnattended() && FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")))
         FParse::Value(FCommandLine::Get(),TEXT("HouseFilm="),Take);
     if(!Cinematic())
@@ -158,7 +158,11 @@ void FHouseSite::Start(const Failure& hit)
     {
         if((frame.ground.lost&hit.changed).none())continue;
         if(!FirstLanding)FirstLanding=frame.tick*.02;
-        if(frame.ground.lost==hit.end.lost)FinalLanding=frame.tick*.02;
+        if(frame.ground.lost==hit.end.lost)
+        {
+            FinalLanding=frame.tick*.02;
+            break;
+        }
         else if(!EarlyPile)
         {
             EarlyPile=Site->MakeSection(Debris(side,frame.ground).main,Damp);
@@ -210,24 +214,26 @@ void FHouseSite::Start(const Failure& hit)
     }
     for(int drop=0;drop<hit.strike.Count();++drop)
     {
-        const double time=drop*Interval*.02;
+        const double time=drop*hit.strike.Gap()*.02;
+        const bool mortar=hit.strike.source==Source::Mortars;
+        const bool heavy=hit.strike.source==Source::Artillery;
         const auto p=Unreal(hit.strike.At(drop));
-        const double effect=hit.strike.source==Source::Dive?1.:hit.strike.source==Source::Pass?.51:.41;
-        cloud(p,time,effect*1.59,53);
-        if(std::any_of(hit.cuts.begin(),hit.cuts.end(),[drop](const Crater& c){return c.tick==drop*Interval;}))
+        const double effect=heavy?.61:mortar?.295:hit.strike.source==Source::Dive?1.:hit.strike.source==Source::Pass?.51:.41;
+        cloud(p,time,effect*1.59,mortar?31:53);
+        if(mortar || std::any_of(hit.cuts.begin(),hit.cuts.end(),[drop,&hit](const Crater& c){return c.tick==drop*hit.strike.Gap();}))
         {
             // Throw soil and pieces of broken pavement up and out of
             // the hole. Reserve the bright streaks for the initial flash.
-            for(int j=0;j<94;++j)
+            for(int j=0;j<(mortar?16:heavy?55:94);++j)
             {
                 const auto dir=Unreal(Direction(dice.Range(0.,2.*Pi),dice.Range(.32,1.28)));
-                const double size=dice.Range(.042,.27);
+                const double size=dice.Range(.042,.27)*(mortar?.55:heavy?.82:1.);
                 const auto start=p+dir*dice.Range(.18,1.31);
                 spawn(j%3?1:0,start,dir*(dice.Range(3.22,11.48)*(.48+.52*effect)),
                     FVector(size,size*1.2,size),time+dice.Unit()*.17,dice.Range(.58,1.52));
             }
         }
-        for(int j=0;j<(hit.strike.source==Source::Pass?106:156);++j)
+        for(int j=0;j<(mortar?55:heavy?99:hit.strike.source==Source::Pass?106:156);++j)
         {
             auto dir=Unreal(Direction(2.*Pi*dice.Unit(),dice.Range(-1.31,1.54)));
             spawn(8,p,dir*effect*dice.Range(6.,28.),FVector(dice.Range(.128,.99)),time+dice.Unit()*.103,dice.Range(.21,.76));
@@ -240,11 +246,11 @@ void FHouseSite::Show(double t)
 {
     Sortie(t);
     const auto side=Fall.strike.side;
-    const auto drop=FMath::Clamp(int(t/(Interval*.02)),0,Fall.strike.Count()-1);
+    const auto drop=FMath::Clamp(int(t/(Fall.strike.Gap()*.02)),0,Fall.strike.Count()-1);
     const auto p=Unreal(Fall.strike.At(drop));
-    const double aTime=t-drop*Interval*.02;
+    const double aTime=t-drop*Fall.strike.Gap()*.02;
     const double shock=Smooth(-.015,.017,aTime)*(1.-Smooth(.024,.323,aTime));
-    const double force=Fall.strike.source==Source::Pass?.4:Fall.strike.source==Source::Dive?1.:.316;
+    const double force=Fall.strike.source==Source::Artillery?.57:Fall.strike.source==Source::Mortars?.23:Fall.strike.source==Source::Pass?.4:Fall.strike.source==Source::Dive?1.:.316;
     Flash->SetWorldLocation((p+Unreal(Fall.strike.normal)*.66+FVector(0.,0.,.42))*100.);
     Flash->SetIntensity(float(23400.*shock*force));
     Shake=FVector(std::sin(66.*t),std::cos(t*49.),std::sin(81.*t))*

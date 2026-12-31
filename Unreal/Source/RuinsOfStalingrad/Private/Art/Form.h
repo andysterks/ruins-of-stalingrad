@@ -6,6 +6,8 @@
 namespace Volga
 {
 using Color = uint32_t;
+// Collision-only triangles that enclose solid ground beneath their surface.
+constexpr Color FillToGrade=1u<<24;
 
 inline Vec Cross(Vec a, Vec b)
 {
@@ -38,6 +40,17 @@ struct Mesh
 {
     std::vector<Vertex> vertices;
     std::vector<int> indices;
+    // Sparse triangle ranges for geometry attached to another section.
+    // Index offsets stay sorted as the district is assembled.
+    struct Anchor {size_t begin,end;int part;};
+    std::vector<Anchor> anchors;
+    void Attach(size_t begin,int part)
+    {
+        if(begin>=indices.size())return;
+        if(!anchors.empty() && anchors.back().part==part && anchors.back().end==begin)
+            anchors.back().end=indices.size();
+        else anchors.push_back({begin,indices.size(),part});
+    }
     int Add(Vec p, Vec normal, Color color, double u, double v);
     int Add(Vec p, Vec normal, Color color);
     void Face(int a, int b, int c) { indices.push_back(a); indices.push_back(b); indices.push_back(c); }

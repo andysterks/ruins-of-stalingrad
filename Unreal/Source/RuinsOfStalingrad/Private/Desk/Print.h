@@ -53,6 +53,7 @@ private:
     void Instructions(bool playing);
     void Pause(bool exit);
     void MatchHud();
+    void Casualty();
     void House();
     void StrikeMap();
     void Combat();

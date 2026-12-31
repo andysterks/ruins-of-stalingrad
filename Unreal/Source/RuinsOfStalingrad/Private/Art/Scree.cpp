@@ -88,9 +88,13 @@ void Tear(Fabric& f,Random& rng,Vec edge,double sign,double high,double scale)
         if(k%3==1)f.solid.Box(p-North*(sign*.05),{std::max(.09,reach-.085),depth,h*3.},0);
     }
 }
-void BrokenEdge(Fabric& f,Random& rng,int bay,double level)
+void BrokenEdge(Fabric& f,Random& rng,int bay,Tier tier,Row row)
 {
-    const Vec p{bay*Width,Spine,level-.113};
+    // Joists at an exposed break are the ends of the remaining floor.
+    // At the rear, reflect around the same plane as the finished wall.
+    const auto begin=f.main.indices.size();
+    const double level=tier==Deck?Height:Height*2.;
+    const Vec p{bay*Width,row==Street?Spine:Back+Face-BackSpine,level-.113};
     f.main.Box(p,{4.163,.207,.24},0x4f413b);
     for(int i=0;i<11;++i)
     {
@@ -104,6 +108,7 @@ void BrokenEdge(Fabric& f,Random& rng,int bay,double level)
             f.main.Tube(end,end+Vec{-.095,.06,-.352},.024,Tar,5);
         }
     }
+    f.main.Attach(begin,Id(bay,tier,Hall));
 }
 }
 
@@ -117,16 +122,19 @@ static Fabric WingDebris(State damage,Row row)
         const bool base=damage.Gone(n,Lower,row),slab=damage.Gone(n,Deck,row);
         const bool upper=damage.Gone(n,Room,row),roof=damage.Gone(n,Roof,row);
         const bool porch=damage.Gone(n,Balcony,row);
-        if(!base && !roof && !porch)continue;
-        if(base||slab||porch||upper)
+        if(!base && !roof && !porch && !upper && !slab)continue;
+        // Full collapses flow into a single continuous surface below.
+        // A shallow breach still needs a sill under its intact lintel.
+        if(!slab && (base||porch||upper))
         {
-            const double size=slab?rng.Range(1.18,1.76):upper?.94:porch?.77:.58;
-            Bank(result,rng,{x,Face+(base?.57:1.25),0.},size,slab?3.27:1.98,slab||upper);
+            const double size=upper?.94:porch?.77:.58;
+            Bank(result,rng,{x,Face+(base?.57:1.25),0.},size,1.98,upper);
         }
         if(upper && !slab)Bank(result,rng,{x,-14.198,Height},.77,1.59,false);
         if(roof && !upper)
         {
             Bank(result,rng,{x,-14.20,Height},.99,1.62,false);
+            const auto begin=result.main.indices.size();
             // A cracked parapet and its last courses above the exposed room.
             for(int k=-4;k<=4;++k)
             {
@@ -135,32 +143,42 @@ static Fabric WingDebris(State damage,Row row)
                 result.main.Box(p,{.455,.47,high},Tint(ClayTone(rng),.84));
                 result.solid.Box(p,{.455,.47,high},0);
             }
+            result.main.Attach(begin,Id(n,Room,row));
         }
-        if(slab)BrokenEdge(result,rng,n,Height);
-        if(roof)BrokenEdge(result,rng,n,Height*2.);
+        if(slab && !damage.Gone(n,Deck,Hall))BrokenEdge(result,rng,n,Deck,row);
+        if(roof && !damage.Gone(n,Roof,Hall))BrokenEdge(result,rng,n,Roof,row);
         if(base && !slab)
         {
+            const auto begin=result.main.indices.size();
             result.main.Box({x,Face,2.611},{Width,.487,.159},0x533f39);
             for(int j=0;j<13;++j)
             {
                 const auto p=Vec{x-1.907+.319*j,Face,2.55};
                 result.main.Box(p,{.322,.476,rng.Range(.06,.315)},Tint(ClayTone(rng),.91));
             }
+            result.main.Attach(begin,Id(n,Deck,row));
         }
         for(int s:{-1,1})
         {
+            if(!InBlock(n+s))continue;
             const auto edge=Vec{x+Width*.5*s,Face,0.};
-            if(base && !damage.Gone(n+s,Lower,row))Tear(result,rng,edge,-s,slab?2.92:2.605,slab?.85:.93);
-            if(upper && !damage.Gone(n+s,Room,row))Tear(result,rng,edge+Up*3.072,-s,3.281,1.3);
+            const auto torn=[&](Tier tier,Vec foot,double rise,double scale){
+                const auto begin=result.main.indices.size();
+                Tear(result,rng,foot,-s,rise,scale);
+                result.main.Attach(begin,Id(n+s,tier,row));
+            };
+            if(base && !damage.Gone(n+s,Lower,row))torn(Lower,edge,slab?2.92:2.605,slab?.85:.93);
+            if(upper && !damage.Gone(n+s,Room,row))torn(Room,edge+Up*3.072,3.281,1.3);
             if(roof && !damage.Gone(n+s,Roof,row))
             {
                 const double top=row==Rear?7.45:n+s==3||n+s==4||n+s==-2?6.931:10.0;
-                Tear(result,rng,edge+Up*6.333,-s,top-6.333,1.77);
+                torn(Roof,edge+Up*6.333,top-6.333,1.77);
             }
             for(int h=1;h<=2;++h)
             {
                 const Tier level=h==1?Deck:Roof;
                 if(!damage.Gone(n,level,row)||damage.Gone(n+s,level,row))continue;
+                const auto begin=result.main.indices.size();
                 const auto a=edge+Up*(Height*h-.137);
                 result.main.Beam(a,a-East*(Face-Spine),.199,.268,0x55433a);
                 for(int j=0;j<9;++j)
@@ -169,6 +187,7 @@ static Fabric WingDebris(State damage,Row row)
                     const auto q=p-North*(s*rng.Range(.148,.91))-Up*rng.Range(.04,.527);
                     result.main.Beam(p,q,.164,.112,j%2?Iron:Wood);
                 }
+                result.main.Attach(begin,Id(n+s,level,row));
             }
         }
     }
@@ -199,21 +218,32 @@ Fabric Debris(House house,State damage)
         if(!top && !deck && !damage.Gone(n,Lower,Hall))continue;
         Random rng{(damage.seed+uint32_t(n+8)*0xd491323bu)|1u};
         // Maintain a shallow traverse across the centre passage on either floor.
-        Bank(result,rng,{Width*n,Center(Hall),top&&!deck?Height:0.},deck?.67:.49,1.11,false);
+        if(!deck)Bank(result,rng,{Width*n,Center(Hall),top?Height:0.},.49,1.11,false);
         for(int j=0;j<2;++j)if(j?top:deck)
         {
             for(int sign:{-1,1})
             {
                 const double z=Height*(j+1)-.14;
                 const double x=Width*(n+sign*.5);
-                if(!damage.Gone(n+sign,j?Roof:Deck,Hall))
+                const Tier level=j?Roof:Deck;
+                if(InBlock(n+sign) && !damage.Gone(n+sign,level,Hall))
+                {
+                    const auto begin=result.main.indices.size();
                     result.main.Beam({x,BackSpine,z},{x,Spine,z},.135,.22,0x594c43);
+                    result.main.Attach(begin,Id(n+sign,level,Hall));
+                }
                 const double y=sign>0?Spine:BackSpine;
-                if(!damage.Gone(n,j?Roof:Deck,sign>0?Street:Rear))
+                const auto wing=sign>0?Street:Rear;
+                if(!damage.Gone(n,level,wing))
+                {
+                    const auto begin=result.main.indices.size();
                     result.main.Beam({Width*n-2.08,y,z},{Width*n+2.08,y,z},.144,.22,0x574a45);
+                    result.main.Attach(begin,Id(n,level,wing));
+                }
             }
         }
     }
+    FallenMasonry(result,house,damage);
     if(house==East16)
     {
         for(auto* sheet:{&result.main,&result.solid,&result.glow})

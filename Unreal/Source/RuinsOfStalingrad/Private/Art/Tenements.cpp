@@ -41,9 +41,9 @@ void Works::BuildHouses()
             outside[0]=Mark();
             Stair(at(edge*16.62,29.32),out,level,6.,2.38,trim);
             Mass(at(edge*16.62,22.943,level-.109),{2.59,.766,.218},0x726459);
+            outside[1]=Mark();
             loose([&](){ Crate(at(edge*14.21,27.76),1.56,1.258,1.47,.21); });
             loose([&](){ Rubble(at(edge*18.56,24.88),2.,.7,26); });
-            outside[1]=Mark();
             Wall(at(edge*18.7,12.49),at(edge*18.7,15.67),.43,6.91,plaster);
             Wall(at(edge*18.7,19.19),at(edge*18.7,23.12),.43,7.53,plaster);
             Broken(at(edge*18.7,15.6,level),at(edge*18.7,19.16,level),.42,.63,1.41,plaster);

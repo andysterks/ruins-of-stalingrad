@@ -4,8 +4,8 @@
 
 namespace Volga::Play
 {
-// A local, opt-in scenario. Network matches never receive a trial or mutate a
-// shared district. The normal Match still owns soldiers, gear, shots and aid.
+// One simulation per destructible street. Match owns soldiers, shots and aid.
+// Private rooms and local play use the same capture, damage and bot rules.
 struct Brick
 {
     Vec pos,velocity;
@@ -34,7 +34,7 @@ struct HouseTrial
     std::array<Planting,Players> planting{};
     Placement Plant(const Match& match,int slot,Vec aim);
     void Cancel(int slot=0){planting[slot]={};}
-    uint32_t seed=1;
+    uint32_t seed=1,beforeCount=0;
     Breakage::Houses structures;
     Breakage::Target target;
     Breakage::Failure failure;
@@ -60,7 +60,16 @@ struct HouseTrial
     int AirLeft(int team) const {return AirLimit-flights[team];}
     int WaitSeconds(int team) const {return (airWait[team]+TickRate-1)/TickRate;}
     bool AirReady(int team) const {return !live || (AirLeft(team)>0 && !airWait[team]);}
-    bool chargeUsed[Players]{};
+    bool chargeUsed[Players]{},barrageUsed[2]{};
+    bool BarrageReady(int team) const {return !live || !barrageUsed[team];}
+    static constexpr int MortarWarning=4*TickRate,ArtilleryWarning=6*TickRate;
+    static constexpr int Warning(Breakage::Source s)
+    {
+        return s==Breakage::Source::Artillery?ArtilleryWarning:MortarWarning;
+    }
+    unsigned releaseCharge=0; // interrupted holds require a release
+    void TakeSeat(int slot);
+    void AdvanceRoom(Match& match,Orders inputs);
     // The human leader keeps their own satchel and controls their squad's
     // aircraft. The rifleman carries a second charge on both teams.
     static bool Carries(int slot){return Class(slot)==Leader || Class(slot)==Rifle;}
@@ -94,7 +103,9 @@ struct HouseTrial
     static constexpr int Lead=6*TickRate;
     static constexpr int Fuse=5*TickRate;
     double Seconds() const {return elapsed*TickTime;}
-    void MoveBricks(Match& match);
+    void SeedBricks();
+    void MoveBricks(const Arena& field,Match* authority);
+    void MoveBricks(Match& match){MoveBricks(match.field,&match);}
 private:
     void Assault(Match& match);
     bool SendPlane(Match& match,int team);
@@ -103,6 +114,6 @@ private:
     void IncomingFire(const Match& match);
     bool TakeCover(Match& match,int slot,Input& input);
     void Blast(Match& match,Vec at,double radius);
-    void Harm(Match& match,int slot,int damage,Vec here,Vec dir);
+    void Harm(Match& match,int slot,int damage,Vec here,Vec dir,double force=0.,int exposed=0);
 };
 }

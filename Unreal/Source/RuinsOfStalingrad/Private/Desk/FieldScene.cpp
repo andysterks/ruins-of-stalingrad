@@ -67,8 +67,11 @@ void FFieldScene::Sound(ECue Cue,float Volume,float Pitch,const FVector* Where)
     if(Where)
     {
         const float d=float((*Where-Eye*.01).Size());
-        float gain=Volume/(1.f+FMath::Max(0.f,d-4.f)*.063f);
-        if(d>1.75f && !Site->ShotSurface->Clear(Eye*.01,*Where,.294))gain*=.56f;
+        // Preserve the direction of the shell crack in the rain. It
+        // carries farther than footsteps or individual bullet strikes.
+        const bool gun=Cue==ECue::Artillery || Cue==ECue::ShellWind;
+        float gain=Volume/(1.f+FMath::Max(0.f,d-4.f)*(gun?.032f:.063f));
+        if(d>1.75f && !Site->ShotSurface->Clear(Eye*.01,*Where,.294))gain*=gun?.74f:.56f;
         if(gain>.005f)
             UGameplayStatics::PlaySoundAtLocation(Owner,wave,*Where*100.,gain,Pitch,0.f,Owner->ImpactAudio);
     }

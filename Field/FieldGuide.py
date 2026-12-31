@@ -115,7 +115,7 @@ rect(32, 546, 548, 1, thin)
 text(32, 577, 'Start a private match', bold, 17.5)
 text(580, 576, 'F2   /   SET CALL SIGN', mono, 10.3, brass, 'right')
 for i, (key, line) in enumerate([
-    ('HOST', 'Choose Host a private match. Pick a map and kit. Create a room. Press C to copy its code.'),
+    ('HOST', 'Host a private match. Choose Twin Houses or Dispatch. Create a room and press C for the code.'),
     ('JOIN', 'Choose Join with code. Paste with Ctrl+V, press Enter and pick a vacant kit.'),
     ('START', 'The host presses Enter. Bots fill open seats. Late arrivals can take over for a bot.'),
     ('SOLO', 'Choose Dispatch vs bots for a full round or Firing range for a practice session.'),
@@ -142,14 +142,14 @@ for x, rise in [(33, 9), (57, 0)]:
     for j in range(2):
         for k in range(2):
             rect(x+3+j*7, 34+rise+k*8, 4, 5, ink)
-text(91, 34, 'RUINS OF STALINGRAD    /    OFFLINE 3 v 3', mono, 11, gold)
+text(91, 34, 'RUINS OF STALINGRAD    /    PRIVATE ROOMS + BOTS', mono, 11, gold)
 text(90, 64, 'Twin Houses', bold, 28.5, paper)
 text(579, 38, 'FIELD GUIDE', bold, 13.5, paper, 'right')
 text(579, 58, 'WINDOWS   /   02', mono, 10.4, gold, 'right')
 
 text(32, 126, 'Own the house at the bell', bold, 17.5)
 for i, s in enumerate([
-    'Choose Twin Houses or press 5 on the main menu. You lead two bots against three opponents.',
+    'Host a private match and leave Twin Houses selected, or choose Twin Houses vs bots to play solo.',
     'Each round marks House 16 or 17. Outnumber the enemy inside for eight seconds to capture it.',
     'Both floors and the rubble count. Whoever owns the site at seven minutes wins. If the house is still',
     'neutral, the first capture in overtime wins.',
@@ -182,25 +182,25 @@ p.circle(230, height-319, 3, fill=1, stroke=0)
 text(318, 228, 'CALL FROM COVER', bold, 11.8, brass)
 rect(318, 235, 262, 1.2, brass)
 for i, s in enumerate([
-    'Here you are inside House 16 (white dot).',
+    'As leader, stand in House 16 (white dot).',
     'Press 7 and click House 17 across the street.',
     'The gold circle marks the area you picked.',
     'All four bombs can miss it.',
     '',
     'You can call from either house or your spawn.',
     'The clock keeps running while the map is open.',
-    'Each squad gets three calls in any mix, with',
+    'Each squad gets three air calls in any mix, with',
     '90 seconds between orders.',
 ]):
     text(318, 256+i*14.5, s, sans, 11, secondary, fits=262)
 
-controls(32, 412, 'Air map', [
+controls(32, 412, 'Fire support', [
     ('7 or M', 'Open the map for a bombing run'),
     ('5 on map', 'Select a single Stuka dive'),
-    ('7 on map', 'Select the four-bomb run'),
+    ('8', 'Mortars, six rounds within 12 m'),
+    ('9', 'Artillery, four shells within 16 m'),
     ('Left mouse', 'Confirm the target on the map'),
     ('R-click / Esc', 'Cancel for free before you call'),
-    ('M', 'Check the map while rearming'),
     ('5 off map', 'Call a Stuka at the crosshair'),
 ])
 controls(318, 412, 'On the ground', [
@@ -208,22 +208,22 @@ controls(318, 412, 'On the ground', [
     ('Z', 'Go prone in cover or stand up'),
     ('B', 'Set or retrieve your relay'),
     ('Tab', 'Hold for scores and air supply'),
-    ('F7', 'Switch modes and reset the street'),
-    ('Esc', 'Pause with the map closed'),
-    ('F1 on pause', 'Return to the main menu'),
+    ('F7 offline', 'Switch modes and reset the street'),
+    ('Esc', 'Menu. Online play continues.'),
+    ('V online', 'Hold for squad radio'),
 ], brass)
 rect(32, 586, 548, 1, thin)
 text(32, 616, 'Try a breach', bold, 17.5)
 for i, s in enumerate([
-    'Press F7 for the sandbox with unlimited orders. Stand within 2.4 m of a wall. Keep your aim fixed',
-    'and hold 6 for five seconds. Once the fuse starts, you have five seconds to get clear. Try a second',
-    'charge next to the first opening and watch what happens to the floor above.',
+    'Pick leader or rifleman. Press F7 in a bot round for unlimited demolition. Aim at a wall or beam',
+    'within 2.4 m and hold 6 for five seconds. When the fuse starts, you have five seconds to get clear.',
+    'Try a second charge beside the opening. Walk onto the rubble and press Z to take cover.',
 ]):
     text(32, 637+i*15, s, sans, 11.25, secondary, fits=548)
 rect(32, 682, 548, 49, '#e6e9df')
 rect(32, 682, 3, 49, sea)
-text(45, 702, 'Playing with friends?', bold, 11.3)
-text(45, 718, 'Private rooms use Dispatch. See page 1 for room codes, movement and weapon controls.', sans, 11, ink, fits=519)
+text(45, 702, 'One barrage per squad, separate from air calls', bold, 11.3)
+text(45, 718, 'Choose mortars for a tighter spread or artillery to open roofs. Click the map to confirm.', sans, 11, ink, fits=519)
 text(32, 760, 'Game and updates', bold, 10.6, secondary)
 text(580, 760, url[8:], mono, 10.9, sea, 'right')
 p.linkURL(url, (370, height-766, 580, height-745), relative=0, thickness=0)

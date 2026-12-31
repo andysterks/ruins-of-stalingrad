@@ -76,7 +76,7 @@ Mesh Shape(E type)
 }
 void FEffects::Init(AWorksSite& site)
 {
-    Surface=site.ShotSurface.Get();
+    Terrain=&site;
     // Fixed pools recycle the oldest mark even during a long test session.
     constexpr int sizes[]={180,288,90,70,72,8,30,18,26,2,14};
     static_assert(UE_ARRAY_COUNT(sizes)==int(E::Count));
@@ -146,7 +146,7 @@ void FEffects::Stamp(E type,FVector p,FVector n,double size)
             for(auto v:{a,-a,b,-b})
             {
                 FContact edge{.044};
-                if(!Surface->Trace(p+v*size+n*.022,-n,edge) || FMath::Abs(edge.Distance-.022)>.013)
+                if(!Terrain->ShotSurface->Trace(p+v*size+n*.022,-n,edge) || FMath::Abs(edge.Distance-.022)>.013)
                     {fits=false;break;}
             }
             if(fits) break;
@@ -188,7 +188,7 @@ void FEffects::Spatter(const FSoldier& target,int32 index,int32 part,FVector p,F
     {
         FVector ray=(dir+Ball()*.39-FVector::UpVector*(j>4?1.9:.05)).GetSafeNormal();
         FContact hit{Rng.Range(.65,2.21)};
-        if(Surface->Trace(p,ray,hit))
+        if(Terrain->ShotSurface->Trace(p,ray,hit))
             Stamp(E::Blood,p+ray*hit.Distance,hit.Normal,Rng.Range(.02,.113)*intensity);
     }
 }
@@ -231,7 +231,7 @@ void FEffects::Burst(FVector p)
 {
     Pulse(p+FVector(0.,0.,.36),535.f,9.f,.214);
     FContact ground{1.32};
-    if(Surface->Trace(p,-FVector::UpVector,ground))
+    if(Terrain->ShotSurface->Trace(p,-FVector::UpVector,ground))
         Stamp(E::Ash,p-FVector::UpVector*ground.Distance,ground.Normal,.59);
     for(int i=0;i<14;++i)
     {
@@ -308,7 +308,7 @@ void FEffects::Animate(E type,FEffectBatch& batch,double dt,const FCompany& comp
             f.Velocity.Z-=9.81*step;
             const FVector dir=delta.GetSafeNormal();
             FContact hit{delta.Size()};
-            if(step>0. && Surface->Trace(f.Position,dir,hit))
+            if(step>0. && Terrain->ShotSurface->Trace(f.Position,dir,hit))
             {
                 f.Position+=dir*hit.Distance;
                 if(type==E::Spray)

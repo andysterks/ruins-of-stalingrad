@@ -1,12 +1,14 @@
 # Ruins of Stalingrad
 
-**Twin Houses and Dispatch · October 1942 · Windows 0.4.0**
+**Twin Houses and Dispatch · October 1942 · Windows 0.5.0**
 
 [Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/dispatch.mp4) · [Field guide](Field/Depot/controls.pdf) · [District maps and routes](Field/Depot/districts.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
 
 ![Volga Landing, captured in the game](Field/Depot/game.jpg)
 
-Play a 3v3 first-person match across five fictional districts of Stalingrad. Choose **Twin Houses** on the main menu for a seven-minute offline fight over a destructible building. Choose **Dispatch vs bots** for offline deliveries. For a private match, choose **Host a private match**, pick a map and kit, and create a room. Share the six-character code with friends. They choose **Join with code**. The host starts when everyone is ready. Bots fill the empty seats.
+Play a 3v3 first-person match with friends or bots. **Twin Houses** is a seven-minute fight for a building that can collapse around you. **Dispatch** is a race to deliver orders across five districts.
+
+**To play with friends**, choose **Host a private match**. Leave **Twin Houses** selected or choose **Dispatch** and pick a district. Choose a team and kit, then press **Enter** to create a room. Press **C** to copy the six-character code. Friends choose **Join with code**, paste with **Ctrl+V** and press **Enter**. The host presses **Enter** to start. Bots fill empty seats.
 
 **[Download the Windows installer](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe)**. Open the EXE, choose **Install** and then **Finish** to play. Setup includes the game and adds it to the Start menu for your Windows account. You can also add a desktop shortcut. Allow 700 MB of free disk space on 64-bit Windows 10 or 11 with .NET Framework 4.8.
 
@@ -14,15 +16,24 @@ Play a 3v3 first-person match across five fictional districts of Stalingrad. Cho
 - Setup and the game are unsigned Windows apps. If Windows blocks them, keep your security features on. The [installer checksum](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe.sha256) checks download integrity. The launcher verifies a separate digital signature before installing updates.
 - For a [portable copy](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/Ruins-of-Stalingrad-Windows.zip), extract the whole folder and open `RuinsOfStalingrad.exe`. Update portable copies manually.
 
-Press **F2** on the main menu to set an optional call sign of up to eight letters or digits. The host can press **C** in the lobby to copy the invitation. Paste it with **Ctrl+V**. Late arrivals can take over for a bot. If the host leaves, another player takes charge. Use the same version on every PC.
+Press **F2** on the main menu to set an optional call sign of up to eight letters or digits. Late arrivals can take over for a bot. If the host leaves, another player takes charge. Use the same version on every PC.
 
 Use **V** to talk through your Windows default microphone in an online room. **F10** mutes both directions. The server relays audio to squadmates and has no voice archive. Keep room codes and personal details out of screenshots and public [issue reports](https://github.com/andysterks/ruins-of-stalingrad/issues). This playtest contains fictional wartime violence, blood and injury effects.
 
-### Local experiment
+## Twin Houses
 
-Choose [Twin Houses](House17.md) or press **5** on the main menu. Capture House 16 or 17 and own its footprint when the bell rings. Both buildings can collapse. Hold **6** at a nearby surface for five seconds to plant a charge, then use the five-second fuse to get clear. **Tab** shows the live K/D report. **Esc**, then **F1** returns to the main menu.
+For a solo round, choose **Twin Houses vs bots** or press **5** on the main menu. Outnumber the enemy in [House 16 or 17](House17.md) for eight seconds, then own the site at the bell. Both floors and the rubble count. Leaders and riflemen can hold **6** at a nearby surface for five seconds to plant a charge. Move clear during the five-second fuse. **Tab** shows the live K/D report.
 
-Press **7** or **M** to open the air map, even inside a building or at spawn. Left-click anywhere on it for a four-bomb run. Select **5** on the map first for a single Stuka. Right-click or press **Esc** to cancel. With the map closed, **5** calls a Stuka immediately at the crosshair. Both aircraft share three calls per squad and a 90-second cooldown. **M** still shows the district between calls. **F7** switches between a fresh bot round and an unlimited demolition sandbox. Private rooms run Dispatch.
+Squad leads can call support from indoors or at spawn. Press **M**, choose a weapon, then click a target. Right-click or press **Esc** to cancel.
+
+| Key | Support | Allowance per squad |
+| --- | --- | --- |
+| **7** | Four-bomb run. All four can miss the circle. | Three air calls in any mix, 90 seconds apart |
+| **5** | Single dive. With the map closed it fires at the crosshair. | Shares the three air calls |
+| **8** | Six mortar shells within 12 m. First impact in four seconds. | One barrage, either mortars or artillery |
+| **9** | Four artillery shells within 16 m. First impact in six seconds. | Shares the barrage |
+
+**M** shows the district even while rearming. **F7** switches between a fresh bot round and unlimited demolition offline. Online play continues while menus are open.
 
 ## Dispatch
 
@@ -154,11 +165,11 @@ The first command exercises game rules, bot spotting, packet validation, simulat
 
 Omit `-FullMatch` for the host handover and rejoin drill. Add `-NoPhotos` to measure session pacing without screenshot capture. Use districts 0 through 4 in the order above. The full test checks every client's result, totals and return to the private lobby.
 
-A build from `main` adds frame timing and camera tests. Use `-Peers 1 -FullMatch` to play against five hosted bots or `-Peers 6 -FullMatch -HeadlessGuests` to test five independent guest clients without drawing five extra views. Add `-HostHeight 1080` for a 1920 × 1080 host.
+For Twin Houses run `./Unreal/Tools/Peers.ps1 -HoldHouse -Peers 6 -FullMatch` against a compatible host. Omit `-HoldHouse` for Dispatch. Use `-Peers 1 -FullMatch` to play against five hosted bots or `-Peers 6 -FullMatch -HeadlessGuests` to test five independent guest clients without drawing five extra views. Add `-HostHeight 1080` for a 1920 × 1080 host.
 
 Run `./Unreal/Tools/FrameTimes.ps1 -Height 1080` to measure complete offline rounds in real time. The test is uncapped unless you add a frame limit such as `-Limit 90`. See the [display limits on the test PC](Field/Playtest.md#display-limits-on-the-test-pc) before trying higher resolutions. Use `./Unreal/Tools/FallViews.ps1 -District 1 -Height 1440` to repeat eight controlled falls and respawns at a fixed simulation step. Add `-Photos` to the latter for pictures. Capture stalls affect those timings.
 
-After building the worker, run `npm ci --prefix Field --ignore-scripts` and `node Field/Prove.mjs` for an independent local test. To regenerate the controls guide use `python Field/FieldGuide.py` with ReportLab. For the five district sheets, run `./Field/Check.ps1 -Suite sheets` to export the playable ground and routes from the game. Then run `python Field/DistrictGuide.py` with Pillow and ReportLab. Both guides are written to `output/pdf` and `Field/Depot`.
+After building the worker, run `npm ci --prefix Field --ignore-scripts` then `node Field/Prove.mjs` and `node Field/HouseProof.mjs` for local room tests. Add `--capacity` to the latter to exercise three simultaneous six-seat matches. To regenerate the controls guide use `python Field/FieldGuide.py` with ReportLab. For the five district sheets, run `./Field/Check.ps1 -Suite sheets` to export the playable ground and routes from the game. Then run `python Field/DistrictGuide.py` with Pillow and ReportLab. Both guides are written to `output/pdf` and `Field/Depot`.
 
 ## Layout and rendering
 
@@ -172,4 +183,4 @@ The original range occupies about 68 × 34 m within Machine Works, with the gant
 
 Exterior wind, drizzle, rain on the roof, cellar ambience and the concrete and metal footsteps were made with Sound and edited into loops and step variants. Outdoor footfalls, vault rustle and fallback wind are shared with the original Forest Patrol project.
 
-Additional weapon and equipment sounds combine new Sound effects with material shared with Forest Patrol. Mix scripts are under `Unreal/Tools`. The finished WAV assets are checked in for offline builds.
+The artillery effect combines an original Sound recording with a short pressure wave and brick impacts. Run `python Unreal/Tools/MixBattery.py` to regenerate it. The source recording is in `Unreal/Tools/Takes`. Additional weapon and equipment sounds combine new Sound effects with material shared with Forest Patrol. Mix scripts are under `Unreal/Tools`. The finished WAV assets are checked in for offline builds.

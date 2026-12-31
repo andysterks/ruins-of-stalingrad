@@ -7,6 +7,8 @@ param(
     [ValidateRange(0,4)][int]$District=1,
     [string]$Game=(Join-Path $PSScriptRoot '..\Builds\Walk\Windows\RuinsOfStalingrad.exe'),
     [string]$Output=(Join-Path $PSScriptRoot '..\Saved\Peers'),
+    [ValidateRange(0,65535)][int]$LoopbackPort=0,
+    [switch]$HoldHouse,
     [switch]$WithSound,
     [switch]$FullMatch,
     [switch]$HeadlessGuests,
@@ -14,6 +16,8 @@ param(
 )
 $ErrorActionPreference='Stop'
 if ($Peers -eq 1 -and !$FullMatch) {throw 'Use -FullMatch to measure a single client with five hosted bots.'}
+if($HoldHouse) {$District=1}
+$Houses=@()
 $HostWidth=[int]($HostHeight*16/9)
 $Game=(Get-Item -LiteralPath $Game).FullName
 $Output=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
@@ -39,6 +43,8 @@ try {
         # signal. Only rendered copies check playback through the mixer.
         if ($WithSound -and !$EmptyRhi) {$Flags+=' -DeterministicAudio -CheckMixer'} else {$Flags+=' -nosound'}
         if ($FullMatch) {$Flags+=' -FullMatch'}
+        if ($HoldHouse) {$Flags+=' -HoldHouse'}
+        if ($LoopbackPort) {$Flags+=" -LoopbackPort=$LoopbackPort"}
         if ($Index -eq 0) {$Flags+=" -ResX=$HostWidth -ResY=$HostHeight"} else {$Flags+=' -ResX=640 -ResY=360'}
         if ($Index -ne 0 -or $NoPhotos) {$Flags+=' -NoPhotos'}
         $Proc=Start-Process -FilePath $Game -ArgumentList $Flags -WorkingDirectory (Split-Path -Parent $Game) -WindowStyle Hidden -PassThru
@@ -61,7 +67,8 @@ try {
         }
         $Lines=Get-Content -LiteralPath $Record.FullName
         Write-Output "Peer $($Test.Index)"
-        $Lines | Where-Object {$_ -match '^(Seat|FAIL|End score|Totals|Latency n|Clock |Interval |elapsed|realInterval)'}
+        $Lines | Where-Object {$_ -match '^(Seat|FAIL|House |End score|Totals|Latency n|Clock |Interval |elapsed|realInterval)'}
+        $Houses+=@($Lines | Where-Object {$_ -like 'House *'})
         $Scores+=@($Lines | Where-Object {$_ -like 'End score *'})
         $Totals+=@($Lines | Where-Object {$_ -like 'Totals kills *'})
         if ($Test.Client.ExitCode -or ($Lines -match '^FAIL') -or !($Lines -match 'failures=0$')) {$ErrorsFound++}
@@ -73,6 +80,9 @@ try {
     $Channel.Dispose()
 }
 if ($ErrorsFound) {throw "$ErrorsFound clients reported a failure"}
+if ($HoldHouse -and ($Houses.Count -ne $Peers -or @($Houses | Select-Object -Unique).Count -ne 1)) {
+    throw "Private clients disagree about the house or its damage."
+}
 if ($FullMatch -or $Peers -eq 2) {
     if ($Scores.Count -ne $Peers -or @($Scores|Select-Object -Unique).Count -ne 1 -or
         $Totals.Count -ne $Peers -or @($Totals|Select-Object -Unique).Count -ne 1) {
