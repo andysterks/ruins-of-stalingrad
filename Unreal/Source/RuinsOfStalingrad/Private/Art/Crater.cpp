@@ -107,6 +107,12 @@ struct Earth
 };
 }
 
+double Grade(Vec p,std::span<const Crater> holes)
+{
+    double nearest;
+    return Earth{holes}.Elevation(p,nearest);
+}
+
 Mesh Structure::Water(std::span<const Crater> holes) const
 {
     Mesh result;

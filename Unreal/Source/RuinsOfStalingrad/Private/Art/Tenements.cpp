@@ -1,4 +1,5 @@
 #include "Art/Works.h"
+#include "Play/Tram.h"
 
 namespace Volga
 {
@@ -176,7 +177,8 @@ void Works::BuildHouses()
     rails[0]=Mark();
     Track({-31.76,3.42,0},{31.76,3.42,0});
     rails[1]=Mark();
-    Carriage({5.66,3.42,0},.026,true);
+    if(collapseSite)StreetCar();
+    else Carriage(Tram::Centre,Tram::Angle,true);
     for(double x:{-28.,-11.,10.7,28.})
     {
         Lantern({x,6.67,0},-Pi*.5,x<12.);

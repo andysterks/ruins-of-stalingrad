@@ -42,6 +42,8 @@ Releasing **6**, moving off the spot, losing aim, taking damage, dying or pressi
 
 The sandbox has unlimited calls and satchels, with no 90-second wait. One demolition sequence runs at a time. You can put a charge on a prop to cause a local blast. Structural collapse applies to the two tenements. Exposed beams can be charged directly. Outside stairs fall when their landing goes, and a corridor loses its support when both wings beside it collapse. The whole structure can come down. Its footprint remains capturable.
 
+Tram 17 can come apart in 24 pieces. Hold **6** against a panel below a window to open one side and take its bench with it. A charge on the floor drops that section. A Stuka on the roof can cut a path across both tracks while leaving cover at the ends. Check the map for intact walls, missing roofs and gaps through the wreck. Damage lasts until the round resets.
+
 A bomb that hits open pavement leaves a bowl with a raised rim. A Stuka crater measures about 9.3 m across and 1.6 m deep. Smaller bombs dig roughly 6.2 m across and 1.1 m deep. Adjacent hits can join together, displace loose street cover and cut the tracks. Foundations, lamp posts, spawn pads and the tram limit digging. Walk in, press **Z** to go prone and check what you can see over the lip. The terrain lasts for the round.
 
 On open ground, mortar pits are about 25–32 cm deep. The artillery pits are about 70–79 cm deep. The shell group stays within the selected circle and clear of protected starts. An intact roof shelters players from mortars, while a direct artillery hit can open that roof. Repeated hits on the same room can break the floor. These measurements are playtest settings. Listen for a short falling whistle followed by a sharp artillery impact and a rattle of debris. A Stuka produces a much deeper, longer boom.
@@ -54,7 +56,7 @@ When several rooms come down, their rubble spills across the old walls and corri
 
 ## Private room and demolition checks
 
-Run `./Field/Check.ps1 -Suite private,mortars,ruins,contacts` for state restoration during orders, scatter, the end banks, exposed beam placement, full collapse and suppression. The room test checks both starting objectives, including an arrival during a strike and a capture on the final tick. Use `node Field/HouseProof.mjs` for six local seats and a separate control room. Use `./Unreal/Tools/Peers.ps1 -HoldHouse -Peers 6 -FullMatch` for six packaged clients.
+Run `./Field/Check.ps1 -Suite tram,private,mortars,ruins,contacts` for state restoration during orders, scatter, the end banks, exposed beam placement, full collapse and suppression. The room test checks both starting objectives, including an arrival during a strike and a capture on the final tick. Use `node Field/HouseProof.mjs` for six local seats and a separate control room. Use `./Unreal/Tools/Peers.ps1 -HoldHouse -Peers 6 -FullMatch` for six packaged clients.
 
 ### Windows 0.5.0 test results
 

@@ -1,5 +1,6 @@
 #pragma once
 #include "Art/Works.h"
+#include <memory>
 
 namespace Volga::Play
 {
@@ -17,6 +18,9 @@ class SightLines
 {
 public:
     void Build(const Mesh& model);
+    // A private room can reference immutable street geometry across every
+    // collision snapshot. Leaves contain a single mesh, never other layers.
+    void Include(std::shared_ptr<const SightLines> layer);
     bool Ray(Vec eye,Vec unit,Impact& hit) const;
     bool Clear(Vec a,Vec b,double trim=.02) const
     {
@@ -38,6 +42,7 @@ private:
     struct Triangle {Point a,b,c;uint32_t color:24,anchor:8;};
     static_assert(sizeof(Triangle)==40);
     struct Leaf {Point lo,hi;int first,count;};
+    std::vector<std::shared_ptr<const SightLines>> layers;
     std::vector<Triangle> faces;
     std::vector<Leaf> nodes;
     int Divide(int left,int right);

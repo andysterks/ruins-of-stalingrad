@@ -37,6 +37,7 @@ void Snapshot(const HouseTrial& run,const Match& game)
         Check(copy.structures[side].lost==run.structures[side].lost &&
             copy.structures[side].count==run.structures[side].count &&
             copy.structures[side].seed==run.structures[side].seed,"late join building reconstruction");
+    Check(copy.tram==run.tram,"late join tram panels");
     Check(copy.craters.size()==run.craters.size(),"late join craters");
     for(size_t i=0;i<run.craters.size();++i)
     {
@@ -49,6 +50,9 @@ void Snapshot(const HouseTrial& run,const Match& game)
         Check(copy.elapsed==run.elapsed && copy.author==run.author && copy.target.source==run.target.source &&
             copy.target.side==run.target.side && copy.failure.end.lost==run.failure.end.lost &&
             copy.failure.last==run.failure.last && copy.failure.Timeline().size()==run.failure.Timeline().size(),"active failure");
+        Check(copy.failure.carriage.before==run.failure.carriage.before &&
+            copy.failure.carriage.added==run.failure.carriage.added &&
+            copy.failure.carriage.tick==run.failure.carriage.tick,"tram release schedule");
         for(int i=0;i<Amount;++i)if(run.failure.changed[i])
             Check(copy.failure.detaches[i]==run.failure.detaches[i],"detachment time");
     }
@@ -72,6 +76,58 @@ void Inputs()
     bytes.data[19]=2;bytes.data[21]=90;
     Check(!Wire::Decode(bytes.data,read,true),"out of bounds target");
 }
+void StreetcarTest(Field::StreetWorks& works)
+{
+    Field::HouseRoom room(works);
+    Match game(room.district);
+    room.Begin(game,362,63);
+    auto& run=room.run;
+    auto& state=game.state;
+    Orders cmd{};
+    auto step=[&](){
+        while(!room.Step(game,cmd))std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        Snapshot(run,game);
+    };
+    while(!state.Live())step();
+    auto& sapper=state.men[2];
+    sapper.pos=Tram::At(.33,-2.84,0.);
+    sapper.grounded=true;sapper.protection=0.;
+    cmd[2].held=FitCharge;cmd[2].yaw=Tram::Angle+Pi*.5;cmd[2].pitch=-.094;
+    const auto panel=Tram::Bit(Tram::Part(2,Tram::Left));
+    for(int t=0;t<Planting::Duration;++t)step();
+    Check(run.busy && run.failure.carriage.added==panel && !run.tram,"car wall armed through player inputs");
+    cmd={};
+    sapper.pos=Tram::At(.33,-7.6,0.);
+    const auto road=Tram::At(.33,-3.31,0.),aisle=Tram::At(.33,0.,.89),end=Tram::At(.33,3.31,0.);
+    const auto trace=[&](const Arena& map){
+        return map.scene.Clear(road+Up*1.41,aisle+Up*.52);
+    };
+    while(run.busy)
+    {
+        step();
+        Check(trace(room.district)==(run.elapsed>=0),"panel blocks shots until the fuse expires");
+    }
+    Check(run.tram==panel && !trace(works.Original()),"other rooms still have an intact tram");
+    Check(!room.district.scene.Clear(road+Up*1.44,end+Up*1.44),"unbroken far panel stops bullet");
+    Check(room.district.floor.Path(road,aisle) && room.district.floor.Path(aisle,road),"two-way ramp");
+    cmd[1].air=AirRequest::MapDive;cmd[1].mark=Tram::At(.33,-.38,0.);
+    step();cmd={};
+    Check(run.busy && run.failure.carriage.before==panel && run.author==1,"other leader can hit the same car");
+    auto& passenger=state.men[4];
+    passenger.pos=aisle;passenger.grounded=true;passenger.protection=0.;
+    while(run.busy)step();
+    Check(!passenger.Alive(),"direct strike reaches rider in the destroyed bay");
+    Check(run.tram==run.failure.carriage.At(500) && Tram::Gone(run.tram,Tram::Part(2,Tram::Bed)),"lost central section");
+    Check(room.district.scene.Clear(road+Up*1.44,end+Up*1.44),"shots through broken coach");
+    Check(room.district.floor.Path(road,end),"forward crossing after tram strike");
+    Check(room.district.floor.Path(end,road),"backward crossing after tram strike");
+    Check(!Tram::Gone(run.tram,Tram::Nose(0)) && !Tram::Gone(run.tram,Tram::Nose(4)) &&
+        !run.structures[0].lost.any() && !run.structures[1].lost.any(),"other ends and both houses spared");
+    Check(room.district.walk.Route(room.district.floor,road,end).found,"bot route through the wreck");
+    room.Begin(game,12,63);
+    Check(!run.tram && !trace(room.district),"room reset clears wreckage");
+}
+
 void MatchTest(Field::StreetWorks& works,uint32_t seed,House expected)
 {
     Field::HouseRoom room(works);
@@ -167,6 +223,7 @@ int PrivateHouses()
     {
         Inputs();
         auto works=std::make_unique<Volga::Field::StreetWorks>();
+        StreetcarTest(*works);
         MatchTest(*works,14,West17);
         MatchTest(*works,8,East16);
         std::cout<<"Private Twin Houses: both goals, seats, indoor orders, craters, damage, final capture. "

@@ -25,7 +25,8 @@ std::vector<StepChange> Failure::Timeline() const
     // The first shower lands after half a second. A delayed secondary
     // collapse gets its own pile, with no cover under an intact facade.
     std::vector<StepChange> frames;
-    if(changed.none() && cuts.empty())return frames;
+    if(!Broke() && cuts.empty())return frames;
+    auto tram=carriage.before;
     State walls=end;
     walls.lost&=~changed;
     auto ground=walls;
@@ -39,8 +40,10 @@ std::vector<StepChange> Failure::Timeline() const
         walls.lost|=At(tick);
         if(tick==first || tick==final)ground=walls;
         const bool crater=std::any_of(cuts.begin(),cuts.end(),[tick](const Crater& c){return tick==c.tick;});
-        if(before!=walls.lost || piles!=ground.lost || crater)
-            frames.push_back({tick,walls,ground,crater});
+        const auto next=carriage.At(tick);
+        if(before!=walls.lost || piles!=ground.lost || crater || tram!=next)
+            frames.push_back({tick,walls,ground,crater,next});
+        tram=next;
     }
     return frames;
 }
@@ -69,11 +72,13 @@ double Integrity(uint32_t seed,int n)
     return rng.Unit();
 }
 }
-Failure Resolve(State old,Target hit)
+Failure Resolve(State old,Target hit,Tram::Mask previous)
 {
     Failure f;
     f.strike=hit;
     f.end=old;
+    f.carriage=StrikeCar(previous,hit);
+    for(int t:f.carriage.tick)f.last=std::max(t,f.last);
     const bool anchored=hit.support>=0 && hit.support<Amount && !old.lost[hit.support] &&
         (hit.source==Source::Charge || hit.source==Source::Dive);
     // A miss carves the actual pavement on that bomb's impact tick.
@@ -339,11 +344,27 @@ std::array<Vec,Drops> Pattern(State state,Vec mark)
 
 namespace
 {
+// The tram's overhead contact wire and current collector are only a
+// few centimetres thick. A map mark on the centreline hits the coach.
+bool AirSurface(const Play::Arena& map,Vec from,Vec ray,Play::Impact& hit)
+{
+    const double length=hit.range;
+    if(!map.scene.Ray(from,ray,hit))return false;
+    const auto local=Tram::Local(from+ray*hit.range);
+    if(local.z<=3.793 || local.z>7. || ray.z>=0. || std::abs(local.x)>Tram::Half+.34 ||
+        std::abs(local.y)>Tram::Width+.38)return true;
+    const double skip=(from.z-3.792)/-ray.z;
+    if(skip>=length)return true;
+    Play::Impact below{length-skip};
+    if(!map.scene.Ray(from+ray*skip,ray,below))return true;
+    hit=below;hit.range+=skip;
+    return true;
+}
 Vec Below(const Play::Arena& map,Vec mark)
 {
     const Vec high=mark.Flat()+Up*42.;
     Play::Impact surface{48.};
-    return map.scene.Ray(high,-Up,surface)?high-Up*surface.range:high.Flat();
+    return AirSurface(map,high,-Up,surface)?high-Up*surface.range:high.Flat();
 }
 
 void Scatter(const Play::Arena& map,const Houses& homes,Target& selected)
@@ -400,7 +421,7 @@ void Descend(const Play::Arena& map,Target& selected,Vec goal,Vec direction,doub
     // or other obstacle along the dive can intercept the requested strike.
     const auto release=goal-direction*14.;
     Play::Impact roof{reach};
-    if(map.scene.Ray(release,direction,roof))
+    if(AirSurface(map,release,direction,roof))
     {
         selected.point=release+direction*roof.range;
         selected.normal=roof.normal;

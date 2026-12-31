@@ -24,6 +24,8 @@ Use **V** to talk through your Windows default microphone in an online room. **F
 
 For a solo round, choose **Twin Houses vs bots** or press **5** on the main menu. Outnumber the enemy in [House 16 or 17](House17.md) for eight seconds, then own the site at the bell. Both floors and the rubble count. Leaders and riflemen can hold **6** at a nearby surface for five seconds to plant a charge. Move clear during the five-second fuse. **Tab** shows the live K/D report.
 
+Tram 17 breaks apart in five sections. A charge on the wall below a window opens a way in. A direct dive or a charge on the floor can open a crossing. The map shows what remains.
+
 Squad leads can call support from indoors or at spawn. Press **M**, choose a weapon, then click a target. Right-click or press **Esc** to cancel.
 
 | Key | Support | Allowance per squad |

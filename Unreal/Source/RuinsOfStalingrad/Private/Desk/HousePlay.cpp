@@ -77,6 +77,21 @@ void FHouseSite::UpdateSounds(FGame& game,double dt)
         }
     }
     else if(plays(0.))game.Stage->Sound(ECue::Rupture,(bag?.78f:1.21f)*gain,bag?1.19f:1.f);
+    if(Fall.carriage.added)
+    {
+        for(int drop=0;drop<Fall.strike.Count();++drop)
+        {
+            const int tick=drop*Fall.strike.Gap();
+            for(int i=0;i<Tram::Count;++i)if(Tram::Gone(Fall.carriage.added,i) && Fall.carriage.tick[i]==tick)
+            {
+                const auto at=Unreal(Tram::Pivot(i));
+                if(plays(.02*tick+.12))game.Stage->Sound(ECue::Metal,.66f,.61f,&at);
+                if(plays(.02*tick+.54))game.Stage->Sound(ECue::Metal,.48f,.83f,&at);
+                if(plays(.02*tick+.77))game.Stage->Sound(ECue::Thud,.41f,.71f,&at);
+                break;
+            }
+        }
+    }
     if(barrage && Fall.changed.any())
     {
         if(plays(.02*Fall.last-.18))game.Stage->Sound(ECue::Cracking,.44f*gain,1.16f);

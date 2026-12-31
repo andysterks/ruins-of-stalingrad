@@ -91,10 +91,26 @@ void FPrint::StrikeMap()
         circle(p,size*.66f,0x283233,size*.6f);
         circle(p,size*.95f,0x9b8b73,2.f);
     }
-    const auto tram=at({5.66,3.42,0.});
-    Rect(tram.X-14,tram.Y-57,28,114,Ink);
-    Rect(tram.X-10,tram.Y-51,20,102,0x8b6754);
-    for(int i=-2;i<=2;++i)Rect(tram.X-10,tram.Y+i*20-1,20,2,Ink,.62f);
+    namespace car=Volga::Tram;
+    const auto tram=at(car::Centre);
+    for(int n=0;n<car::Bays;++n)
+    {
+        const auto here=at(car::At(car::Mid(n),0.,0.));
+        const float length=float(car::Length(n)*unit),top=float(here.Y)-length*.5f;
+        const float leftSide=float(here.X)-float(car::Width*unit);
+        const float span=float(2.*car::Width*unit);
+        const auto gone=[&](car::Panel p){return car::Gone(trial.tram,car::Part(n,p));};
+        if(gone(car::Bed))
+        {
+            Rect(leftSide,top,span,length,0x293333,.91f);
+            Stroke(leftSide+2,top+length-2,leftSide+span-2,top+2,Soft,1.6f,.77f);
+            continue;
+        }
+        Rect(leftSide-1,top,span+2,length,Ink);
+        Rect(leftSide+1,top+1,span-2,length-2,0x99644bu,gone(car::Lid)?.39f:1.f);
+        if(!gone(car::Left))Rect(leftSide,top+1,2,length-2,Silver,.82f);
+        if(!gone(car::Right))Rect(leftSide+span-2,top+1,2,length-2,Silver,.82f);
+    }
     Type(TEXT("TRAM"),tram.X-21,tram.Y-10,15,Ivory,Mono,1,0,.92f,true);
 
     for(const auto house:Both)
@@ -281,6 +297,12 @@ void FPrint::StrikeMap()
                 row==Street?TEXT("Front"):row==Hall?TEXT("Hall"):TEXT("Rear"));
         }
         else if(local.y<Back)address=side==West17?TEXT("West yard"):TEXT("East yard");
+        else if(FMath::Abs(car::Local(q).x)<=car::Half && FMath::Abs(car::Local(q).y)<=car::Width)
+        {
+            const int bay=car::Section(car::Local(q).x);
+            address=car::Gone(trial.tram,car::Part(bay,car::Bed))?TEXT("Tram wreck"):
+                car::Cab(bay)?TEXT("Tram 17  /  Cab"):TEXT("Tram 17  /  Seats");
+        }
         else if(FMath::Abs(q.y-3.42)<1.75)address=TEXT("Tram line");
         else address=q.x>19.?TEXT("North approach"):q.x< -19.?TEXT("South approach"):TEXT("Street");
         Type(FString::Printf(TEXT("%.0f m"),(q-me.pos.Flat()).Length()),right,CY+119,19,Silver,Mono,1);

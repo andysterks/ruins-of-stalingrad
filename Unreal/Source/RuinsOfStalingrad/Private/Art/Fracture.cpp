@@ -78,8 +78,8 @@ void Process(const Works& w,Mesh& sheet,Mesh Fabric::*layer,size_t Works::Span::
     auto inside=[&](size_t i,const std::array<Works::Span,2>& range){
         return i>=range[0].*key && i<range[1].*key;
     };
-    // Reuse indices for the rest of the city, split only the two houses.
-    size_t prop=0,fixture=0;
+    // Geometry spans from StreetCar include every small attachment.
+    size_t prop=0,fixture=0,panel=0;
     fixed.vertices=sheet.vertices;
     fixed.indices.reserve(sheet.indices.size());
     for(size_t i=0;i<sheet.indices.size();i+=3)
@@ -89,6 +89,12 @@ void Process(const Works& w,Mesh& sheet,Mesh Fabric::*layer,size_t Works::Span::
         while(prop<w.roadside.size() && i>=w.roadside[prop][1].*key)++prop;
         if(prop<w.roadside.size() && inside(i,w.roadside[prop]))
         {FaceOf(sheet,i).Write(shell.props[prop].*layer);continue;}
+        while(panel<w.carriage.size() && i>=w.carriage[panel].geometry[1].*key)++panel;
+        if(panel<w.carriage.size() && inside(i,w.carriage[panel].geometry))
+        {
+            FaceOf(sheet,i).Write(shell.wagon[w.carriage[panel].id].*layer);
+            continue;
+        }
         if(inside(i,w.pavement)){FaceOf(sheet,i).Write(shell.road.*layer);continue;}
         if(inside(i,w.chips)||inside(i,w.runoff)||inside(i,w.litter[0])||inside(i,w.litter[1])||inside(i,w.litter[2]))
         {FaceOf(sheet,i).Write(shell.grit.*layer);continue;}
@@ -178,6 +184,7 @@ void Structure::Split(Works& w)
     Process(w,w.main,&Fabric::main,&Works::Span::main,*this);
     Process(w,w.solid,&Fabric::solid,&Works::Span::solid,*this);
     Process(w,w.glow,&Fabric::glow,&Works::Span::glow,*this);
+    for(int i=0;i<Tram::Count;++i)wagon[i].main.Attach(0,Amount+i);
 }
 void Fabric::AppendTo(Works& out) const
 {
@@ -186,16 +193,15 @@ void Fabric::AppendTo(Works& out) const
     out.glow.Append(glow,{});
 }
 void Structure::Assemble(Works& w,const Houses& walls,const Houses& ground,
-    std::span<const Crater> holes,Mesh* surface) const
+    std::span<const Crater> holes,Mesh* surface,Tram::Mask tram) const
 {
     auto paving=Pavement(holes);
     paving.AppendTo(w);
     if(surface)*surface=std::move(paving.main);
-    if(LineAttached(walls))line.AppendTo(w);
+    Standing(walls,tram,[&](const Fabric& intact){intact.AppendTo(w);});
+    if(tram)Wreck(tram,holes).AppendTo(w);
     for(auto h:Both)
     {
-        for(int id=0;id<Amount;++id)
-            if(!walls[h].lost[id])part[Piece(h,id)].AppendTo(w);
         if(ground[h].lost.any())Debris(h,ground[h]).AppendTo(w);
     }
 }
@@ -203,16 +209,17 @@ std::vector<Shard> Structure::Fragments(const Failure& f) const
 {
     std::vector<Shard> out;
     Random dice{(f.end.seed*0x9e3779b1u+f.end.count*3728971u)|1u};
-    for(int id=0;id<Amount;++id)
+    for(int id=0;id<Amount+Tram::Count;++id)
     {
-        if(!f.changed[id])continue;
+        const bool metal=id>=Amount;
+        if(metal?!Tram::Gone(f.carriage.added,id-Amount):!f.changed[id])continue;
         const auto h=f.strike.side;
-        const auto& m=part[Piece(h,id)].main;
-        const bool cap=Level(id)==Roof;
-        const bool thin=Level(id)==Deck || Level(id)==Balcony;
+        const auto& m=metal?wagon[id-Amount].main:part[Piece(h,id)].main;
+        const bool cap=!metal && Level(id)==Roof;
+        const bool thin=metal?((id-Amount)%4==Tram::Bed || (id-Amount)%4==Tram::Lid):Level(id)==Deck || Level(id)==Balcony;
         const double height=cap?8.47:thin?3.02:Level(id)==Room?4.95:1.42;
-        const Vec anchor=Orient(h,{Bay(id)*Width,Center(RowOf(id)),height});
-        const Vec axis=Orient(h,{1.,dice.Range(-.21,.21),dice.Range(-.41,.41)});
+        const Vec anchor=metal?Tram::Pivot(id-Amount):Orient(h,{Bay(id)*Width,Center(RowOf(id)),height});
+        const Vec axis=metal?Direction(Tram::Angle+.28,.26):Orient(h,{1.,dice.Range(-.21,.21),dice.Range(-.41,.41)});
         const Vec cross=Orient(h,thin?Vec{.15,1.,-.37}:Vec{dice.Range(-.46,.46),dice.Range(-.26,.26),1.});
         const double limit=cross.Dot(anchor)+(thin?-.61:dice.Range(-.32,.32));
         const double plane=axis.Dot(anchor)+dice.Range(-.36,.36);

@@ -1,5 +1,6 @@
 #pragma once
 #include "Play/Arena.h"
+#include "Play/Tram.h"
 #include <bitset>
 
 namespace Volga::Breakage
@@ -98,6 +99,7 @@ struct StepChange
     int tick;
     State walls,ground;
     bool paving=false;
+    Tram::Mask tram=0;
 };
 struct Failure
 {
@@ -108,6 +110,9 @@ struct Failure
     int last=0;
     Target strike;
     Craters cuts;
+    Tram::Damage carriage;
+    bool Broke() const {return changed.any() || carriage.added;}
+    int Release(int id) const {return id<Amount?detaches[id]:carriage.tick[id-Amount];}
     int FinishTick() const {return std::max(last+188,strike.LastImpact()+55);}
     bool New(int n,Tier l,Row row=Street) const {return InBlock(n) && (l!=Balcony || row==Street) && changed[Id(n,l,row)];}
     Mask At(int tick) const;
@@ -115,7 +120,9 @@ struct Failure
     // A collapse is local. A survivor under an intact floor next door stays safe.
     bool Crushes(Vec feet,int tick) const;
 };
-Failure Resolve(State old,Target hit);
+static_assert(Amount+Tram::Count<=255);
+Tram::Damage StrikeCar(Tram::Mask previous,const Target& hit);
+Failure Resolve(State old,Target hit,Tram::Mask previous=0);
 // A map order uses horizontal metres, independent of the observer. Resolve
 // the actual trajectory only after confirmation, keeping spread private.
 bool Plot(const Play::Arena& map,const Houses& homes,Source kind,Vec spot,Target& hit);

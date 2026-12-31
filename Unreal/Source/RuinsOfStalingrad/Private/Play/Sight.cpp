@@ -4,6 +4,7 @@ namespace Volga::Play
 {
 void SightLines::Build(const Mesh& model)
 {
+    layers.clear();
     faces.clear();
     nodes.clear();
     faces.reserve(model.indices.size()/3);
@@ -89,11 +90,25 @@ bool SightLines::Visit(int index,Vec o,Vec d,Vec inv,Impact& hit) const
     }
     return result;
 }
+void SightLines::Include(std::shared_ptr<const SightLines> layer)
+{
+    if(!layer || layer.get()==this)return;
+    if(!layer->nodes.empty())layers.push_back(layer);
+    layers.insert(layers.end(),layer->layers.begin(),layer->layers.end());
+}
 bool SightLines::Ray(Vec origin,Vec direction,Impact& hit) const
 {
-    if(nodes.empty() || hit.range<=0.) return false;
+    if(hit.range<=0.)return false;
     auto r=[](double x){return std::abs(x)<1.e-15?1.e17:1./x;};
-    return Visit(0,origin,direction,{r(direction.x),r(direction.y),r(direction.z)},hit);
+    const Vec inverse{r(direction.x),r(direction.y),r(direction.z)};
+    bool found=!nodes.empty() && Visit(0,origin,direction,inverse,hit);
+    for(const auto& layer:layers)found=layer->Visit(0,origin,direction,inverse,hit)||found;
+    return found;
 }
-size_t SightLines::Cost() const {return faces.capacity()*sizeof(Triangle)+nodes.capacity()*sizeof(Leaf);}
+size_t SightLines::Cost() const
+{
+    size_t cost=faces.capacity()*sizeof(Triangle)+nodes.capacity()*sizeof(Leaf)+layers.capacity()*sizeof(layers[0]);
+    for(const auto& layer:layers)cost+=layer->faces.capacity()*sizeof(Triangle)+layer->nodes.capacity()*sizeof(Leaf);
+    return cost;
+}
 }

@@ -329,6 +329,7 @@ void FDispatchTest::CheckHouses()
     for(auto h:Breakage::Both)
         for(int k=0;k<Breakage::Amount;++k)
             digest=(digest^uint32(t.structures[h].lost[k]))*16777619u;
+    digest=(digest^t.tram)*16777619u;
     for(const auto& hole:t.craters)
         for(double d:{hole.spot.x,hole.spot.y,hole.radius})digest=(digest^uint32(FMath::RoundToInt(d*1000.)))*16777619u;
     Record+=FString::Printf(TEXT("House %d / owner %d / orders %d / air %d %d / barrages %d %d / craters %d / geometry %08x\n"),

@@ -41,13 +41,16 @@ function details(packet) {
     const orders = packet[i++];
     const lost = [packet.subarray(i + 1, i + 16), packet.subarray(i + 17, i + 32)].map(b => b.some(Boolean));
     i += 32;
+    const tram = packet.readUInt32LE(i);
+    assert(tram < 0x1000000);
+    i += 4;
     const craters = packet[i++];
     i += 17 * craters;
     const source = packet[i++] - 1;
     assert(source >= -1 && source < 6 && craters <= 36, 'size=' + packet.length + ' tick=' + packet.readUInt32LE(4) +
         ' offset=' + i + ' orders=' + orders + ' craters=' + craters + ' prone=' + prone);
     if (source < 0) assert.equal(i, packet.length);
-    return { goal, calls, cooldown, barrages, orders, lost, craters, source, kind: source >= 0 ? packet[i + 2] : -1 };
+    return { goal, calls, cooldown, barrages, orders, lost, tram, craters, source, kind: source >= 0 ? packet[i + 2] : -1 };
 }
 async function client() {
     const socket = new WebSocket(target, { perMessageDeflate: false, handshakeTimeout: 5000 });
@@ -178,6 +181,8 @@ async function prove() {
     await wait(() => squad.every(c => c.latest.source === -1 && c.latest.lost[0]), 'collapse', 16500);
     compare(squad);
     assert(!control.latest.orders && !control.latest.lost.some(Boolean));
+    assert(squad.every(c => c.latest.tram === 0));
+    control.air(2, 6, 3.05);
     spare.air(2, 1, 14);
     await delay(320);
     assert.equal(lead.latest.orders, 1);
@@ -187,7 +192,9 @@ async function prove() {
     await wait(() => squad.every(c => c.latest.source === -1 && c.latest.orders === 2), 'bomber settled', 16500);
     compare(squad);
     assert.deepEqual(lead.latest.calls, [1, 1]);
-    assert(!control.latest.orders && !control.latest.craters);
+    await wait(() => control.latest.source === -1 && (control.latest.tram & 256), 'independent tram destroyed', 5500);
+    assert.equal(control.latest.orders, 1);
+    assert(!control.latest.craters && !control.latest.lost.some(Boolean));
     assert(lead.frames > 480);
     control.socket.terminate();
     const remaining = spare.latest.cooldown;
@@ -215,7 +222,7 @@ async function prove() {
     compare(squad);
     assert.equal(lead.latest.barrages, 3);
     assert.deepEqual(lead.latest.calls, [1, 1]);
-    console.log('PASS Twin Houses, six seats, team radio, host migration in flight, shared damage, independent air and barrage budgets, second room intact, frames',
+    console.log('PASS Twin Houses, six seats, team radio, host migration in flight, shared damage, independent air and barrage budgets, isolated tram damage, frames',
         lead.frames, 'down B/s', Math.round(25 * lead.bytes / lead.frames));
 }
 

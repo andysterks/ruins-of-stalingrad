@@ -16,7 +16,7 @@ void Encode(Writer& out,const Input& cmd,bool houses)
 bool Decode(std::span<const uint8_t> bytes,Input& cmd,bool houses)
 {
     Reader in{bytes};
-    if(bytes.size()!=(houses?HouseInputSize:InputSize) || in.U8()!=Move)return false;
+    if(bytes.size()!=size_t(houses?HouseInputSize:InputSize) || in.U8()!=Move)return false;
     cmd.serial=in.U32();cmd.seen=in.U32();
     cmd.yaw=Wrap(in.Coord(10000.));cmd.pitch=Clamp(in.Coord(10000.),-1.492,1.492);
     cmd.forward=Clamp(int8_t(in.U8())/127.,-1.,1.);

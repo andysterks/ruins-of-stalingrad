@@ -17,6 +17,7 @@ struct Shard
 struct Structure
 {
     std::array<Fabric,Amount*HouseCount> part;
+    std::array<Fabric,Tram::Count> wagon;
     Fabric line,road,grit,track;
     std::vector<Fabric> props;
     Mesh pools;
@@ -25,10 +26,21 @@ struct Structure
     // Extract parts directly from the district's authored geometry. The
     // exterior stair flights belong to the parts that carry their landings.
     void Split(Works& district);
+    // Both the desktop and server enumerate exactly the same retained
+    // sections. Only the latter needs to share their ray trees across rooms.
+    template<class Visit> void Standing(const Houses& walls,Tram::Mask tram,Visit visit) const
+    {
+        if(LineAttached(walls))visit(line);
+        for(int i=0;i<Tram::Count;++i)if(!Tram::Gone(tram,i))visit(wagon[i]);
+        for(auto h:Both)for(int id=0;id<Amount;++id)
+            if(!walls[h].lost[id])visit(part[Piece(h,id)]);
+    }
     void Assemble(Works& dst,const Houses& walls,const Houses& ground,
-        std::span<const Crater> holes={},Mesh* surface=nullptr) const;
+        std::span<const Crater> holes={},Mesh* surface=nullptr,Tram::Mask tram=0) const;
     std::vector<Shard> Fragments(const Failure& hit) const;
 };
+double Grade(Vec p,std::span<const Crater> holes);
+Fabric Wreck(Tram::Mask tram,std::span<const Crater> holes);
 Fabric Debris(House h,State damage);
 void FallenMasonry(Fabric& out,House h,const State& damage);
 Mesh DiveBomber();

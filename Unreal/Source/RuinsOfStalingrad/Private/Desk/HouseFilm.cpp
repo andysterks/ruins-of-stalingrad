@@ -206,7 +206,7 @@ void FHouseSite::Exercise(FGame& game)
     if(Frame==-36)
     {
         Reset(game,14,false);
-        expect(AssetsReady,TEXT("Loaded dust material and five effects"));
+        expect(AssetsReady,TEXT("Loaded dust material and all demolition sounds"));
         expect(!open(),TEXT("Street wall blocks a shot"));
     }
     if(Frame==0)
@@ -219,9 +219,10 @@ void FHouseSite::Exercise(FGame& game)
         expect(open() && Trial.structures[West17].lost.any() && Intact.IsValid() && !Pending,TEXT("Projectile crosses new opening"));
         // Both endpoints must be on the floor. The old wall coordinates
         // are now halfway up the rubble slope, above the street datum.
-        const Vec street{4.98,-7.83,0.},inside{4.98,-15.79,0.};
+        Vec street{4.98,-7.83,0.},inside{4.98,-15.79,0.};
         const auto& floor=Site->Land->floor;
-        expect(floor.Path(street,inside) && floor.Path(inside,street),TEXT("Full-height breach in both directions"));
+        expect(floor.CanStand(street,FullHeight,2.24) && floor.CanStand(inside,FullHeight,2.24) &&
+            floor.Path(street,inside) && floor.Path(inside,street),TEXT("Full-height breach in both directions"));
         expect(Trial.buried>0 && game.Local->state.men[0].Alive(),TEXT("Localized lethal collapse"));
     }
     if(Frame==Rate*12)

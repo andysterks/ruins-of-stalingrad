@@ -45,6 +45,9 @@ struct Works
     std::vector<Pendant> pendants;
     std::vector<std::array<Span,2>> roadside;
     void Loose(Span from){if(collapseSite)roadside.push_back({from,Mark()});}
+    void StreetCar();
+    struct CarSection {std::array<Span,2> geometry;int id;};
+    std::vector<CarSection> carriage;
     bool collapseSite=false;
     double PartitionX(double x,double level) const
     {

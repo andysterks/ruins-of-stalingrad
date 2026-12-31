@@ -1,5 +1,5 @@
 #pragma once
-#include "Art/Fracture.h"
+#include "StreetSkin.h"
 #include "Play/HouseTrial.h"
 #include <condition_variable>
 #include <deque>
@@ -28,8 +28,7 @@ struct StreetJob
 
 class StreetWorks
 {
-    Works street;
-    Breakage::Structure shell;
+    StreetSkin city;
     Arena intact;
     std::mutex gate;
     std::condition_variable pending;
@@ -52,12 +51,7 @@ class StreetWorks
 public:
     StreetWorks()
     {
-        street.collapseSite=true;
-        street.Build(Tenements);
-        shell.Split(street);
-        auto whole=street;
-        shell.Assemble(whole,{},{});
-        intact.Build(whole);
+        city.Build(intact,{},{},{},0);
         builder=std::thread(&StreetWorks::Build,this);
     }
     ~StreetWorks()
@@ -71,17 +65,15 @@ public:
     }
     const Arena& Original()const{return intact;}
     StreetJob Prepare(int tick,Breakage::Houses walls,Breakage::Houses ground,Breakage::Craters scars,
-        std::weak_ptr<bool> room)
+        std::weak_ptr<bool> room,Tram::Mask tram=0)
     {
         // Never read mutable match state from a job. If the room disbands,
         // remaining stages are discarded without delaying the next match.
-        std::packaged_task<std::unique_ptr<StreetStage>()> work([this,room,walls,ground,scars](){
+        std::packaged_task<std::unique_ptr<StreetStage>()> work([this,room,walls,ground,scars,tram](){
             std::unique_ptr<StreetStage> stage;
             if(room.expired())return stage;
-            auto cut=street;
-            shell.Assemble(cut,walls,ground,scars);
             Arena arena;
-            arena.Build(cut);
+            city.Build(arena,walls,ground,scars,tram);
             stage=std::make_unique<StreetStage>();
             stage->floor=arena.floor.Difference(intact.floor);
             stage->walk=std::move(arena.walk);
@@ -103,17 +95,30 @@ class HouseRoom
     StreetWorks& works;
     std::shared_ptr<bool> lifetime=std::make_shared<bool>(true);
     std::deque<StreetJob> jobs;
-    void Queue()
+    std::deque<Breakage::StepChange> later;
+    Breakage::Craters scheduled;
+    void Feed()
     {
-        auto walls=run.structures,ground=walls;
-        auto scars=run.craters;
-        for(const auto& frame:run.failure.Timeline())
+        // A barrage lasts several seconds. Stream it one shell ahead,
+        // retaining short bursts as a unit so 140 ms bomb gaps still work.
+        while(!later.empty() && (jobs.empty() || later.front().tick-jobs.front().tick<TickRate ||
+            later.front().tick-run.elapsed<=2*TickRate))
         {
+            const auto& frame=later.front();
+            auto walls=run.structures,ground=walls;
             walls[run.target.side]=frame.walls;
             ground[run.target.side]=frame.ground;
-            for(const auto& c:run.failure.cuts)if(c.tick==frame.tick)scars.push_back(c);
-            jobs.push_back(works.Prepare(frame.tick,walls,ground,scars,lifetime));
+            for(const auto& c:run.failure.cuts)if(c.tick==frame.tick)scheduled.push_back(c);
+            jobs.push_back(works.Prepare(frame.tick,walls,ground,scheduled,lifetime,frame.tram));
+            later.pop_front();
         }
+    }
+    void Queue()
+    {
+        scheduled=run.craters;
+        const auto frames=run.failure.Timeline();
+        later.assign(frames.begin(),frames.end());
+        Feed();
     }
 public:
     Arena district;
@@ -121,6 +126,12 @@ public:
     explicit HouseRoom(StreetWorks& origin):works(origin),district(origin.Original()){}
     void Begin(Match& match,uint32_t seed,int humans)
     {
+        if(run.orders)
+        {
+            lifetime=std::make_shared<bool>(true);
+            jobs.clear();later.clear();scheduled.clear();
+            district=works.Original();
+        }
         run.Begin(match,seed,true);
         match.Attendance(humans);
         match.state.phase=Muster;
@@ -141,6 +152,7 @@ public:
             district.walk=std::move(stage->walk);
             run.Replan(match);
         }
+        if(!later.empty())Feed();
         const int before=run.orders;
         run.AdvanceRoom(match,inputs);
         if(before!=run.orders)Queue();

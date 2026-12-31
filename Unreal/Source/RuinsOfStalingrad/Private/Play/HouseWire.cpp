@@ -116,6 +116,7 @@ void WriteHouses(Writer& out,const HouseTrial& run,const Round& state)
         out.U8(active?run.beforeCount:home.count);
         Bits(out,active?home.lost&~run.failure.changed:home.lost);
     }
+    out.U32(run.busy?run.failure.carriage.before:run.tram);
     size_t settled=run.craters.size();
     if(run.busy)for(const auto& c:run.failure.cuts)if(run.elapsed>=c.tick)--settled;
     out.U8(int(settled));
@@ -132,6 +133,8 @@ void WriteHouses(Writer& out,const HouseTrial& run,const Round& state)
     out.U8(f.end.count);
     Bits(out,f.changed);
     for(int i=0;i<Amount;++i)if(f.changed[i])out.U16(f.detaches[i]);
+    out.U32(f.carriage.added);
+    for(int i=0;i<Tram::Count;++i)if(Tram::Gone(f.carriage.added,i))out.U16(f.carriage.tick[i]);
     out.U8(int(f.cuts.size()));
     for(const auto& cut:f.cuts)Hole(out,cut);
 }
@@ -176,6 +179,8 @@ bool ReadHouses(Reader& in,HouseFrame& frame,Round& state)
         if(home.count>uint32_t(frame.orders))return false;
         home.lost=Bits(in);
     }
+    frame.tram=in.U32();
+    if((frame.tram&~Tram::All) || (frame.tram && !frame.orders))return false;
     const int count=in.U8();
     if(count>MaxHoles || !in.ok)return false;
     frame.holes.resize(count);
@@ -212,6 +217,16 @@ bool ReadHouses(Reader& in,HouseFrame& frame,Round& state)
         f.detaches[i]=in.U16();
         if(f.detaches[i]>s.LastImpact()+5*TickRate)return false;
         f.last=std::max(f.last,f.detaches[i]);
+    }
+    f.carriage.before=frame.tram;
+    f.carriage.added=in.U32();
+    if(f.carriage.added&(~Tram::All|frame.tram))return false;
+    for(int i=0;i<Tram::Count;++i)if(Tram::Gone(f.carriage.added,i))
+    {
+        const int t=in.U16();
+        if(t>s.LastImpact() || t%s.Gap())return false;
+        f.carriage.tick[i]=t;
+        f.last=std::max(f.last,t);
     }
     const int cuts=in.U8();
     if(cuts>(s.source==Source::Charge?0:s.Count()) || count+cuts>MaxHoles || frame.elapsed>=f.FinishTick() || !in.ok)return false;
@@ -250,6 +265,7 @@ void HouseFrame::Restore(HouseTrial& replica,const Round& state) const
     }
     replica.structures=baseline;
     replica.craters=holes;
+    replica.tram=busy?damage.carriage.At(elapsed):tram;
     if(!busy)return;
     replica.elapsed=elapsed;
     replica.author=author;

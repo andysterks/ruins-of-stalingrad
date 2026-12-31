@@ -33,6 +33,7 @@ int FHouseSite::Duration() const
     case 28:return 20;
     case 32:return 25;
     case 33:return 16;
+    case 34:return 32;
     case 29:return 16;
     case 30:return 14;
     case 31:return 23;
@@ -87,9 +88,17 @@ void FHouseSite::TestField(FGame& game)
             const Vec ceiling={-.48,-14.36,3.13};
             auto& wall=Trial.structures[West17];
             wall=Resolve(wall,{Source::Charge,ceiling,-Up,ceiling,West17}).end;
-            RestoreStreet(Trial.structures,{});
+            RestoreStreet(Trial.structures,{},Trial.tram);
             lead.pos={-.48,Spine+.021,0.};
             match.state.men[1].pos={-1.07,Spine-.24,0.};
+        }
+        if(Take==34)
+        {
+            lead.pos=Tram::At(.33,-2.84,0.);
+            lead.yaw=Pi*.5+Tram::Angle;
+            lead.pitch=-.094;
+            lead.protection=0.;
+            game.Aim={lead.yaw,lead.pitch};
         }
         if(Take==30)
         {
@@ -106,7 +115,7 @@ void FHouseSite::TestField(FGame& game)
                 const Target mark{Source::Dive,at,Up,at,West17};
                 for(int j=0;j<2;++j)wall=Resolve(wall,mark).end;
             }
-            RestoreStreet(Trial.structures,{});
+            RestoreStreet(Trial.structures,{},Trial.tram);
             for(int i=1;i<Players;++i)Trial.Deploy(match,i);
         }
         if(Take==20)lead.pos={1.44,-24.61,0.};
@@ -409,6 +418,46 @@ void FHouseSite::TestField(FGame& game)
         if(Frame==Rate*36)test(!Area && Trial.orders==3 && Trial.AirLeft(1)==3,
             TEXT("No fourth mission or charge to the enemy"));
     }
+    else if(Take==34)
+    {
+        const auto pos=Tram::Local(me.pos);
+        const auto& field=*Site->Land;
+        const auto front=Tram::Bit(Tram::Part(2,Tram::Left));
+        const auto s=Tram::At(.33,-2.81,1.44),inside=Tram::At(.33,0.,1.44),beyond=Tram::At(.33,2.54,1.44);
+        game.Aim={Pi*.5+Tram::Angle,-.094+.28*Smooth(18.,20.,t)-.31*Smooth(25.,27.,t)};
+        game.Clean=(t>7.58 && t<13.3) || (t>18.52 && t<26.34);
+        if(Frame==Rate)
+        {
+            test(!field.scene.Clear(s,inside),TEXT("Intact tram blocks a chest-high shot"));
+            Holding=true;
+        }
+        if(Frame==Rate*7)test(Trial.busy && !Trial.tram && Trial.failure.carriage.added==front,
+            TEXT("Five seconds on the near window selects just one side"));
+        if(t>6.21 && t<10.87 && pos.y>-7.41)game.Controls.forward=-1.;
+        if(Frame==Rate*13)
+        {
+            test(Trial.tram==front && CarMask==front && me.Alive() && !Pending,TEXT("Local blast removes the near window and its bench"));
+            test(field.scene.Clear(s,inside) && !field.scene.Clear(s,beyond),TEXT("Shot enters the saloon but the far side still stops it"));
+        }
+        if(t>13.31 && t<17.07 && pos.y<-.22)game.Controls.forward=1.;
+        if(Frame==Rate*17)test(pos.y>-.61 && pos.z>.76 && me.Alive(),TEXT("Walk into saloon on the fallen panel"));
+        if(t>17.12 && t<23.9 && pos.y>-7.38)game.Controls.forward=-1.;
+        if(Frame==18*Rate)
+        {
+            Target hit;
+            test(Plot(field,Trial.structures,Source::Dive,Tram::At(.33,-.38,0.),hit) && Call(game,hit),
+                TEXT("Air map takes a precise mark on the roof"));
+        }
+        if(Frame==Rate*26)
+        {
+            test(me.Alive() && !Pending && CarMask==Trial.tram && Tram::Gone(CarMask,Tram::Part(2,Tram::Bed)) &&
+                field.scene.Clear(s,beyond),TEXT("Stuka opens a full-height gap in the carriage"));
+            test(!field.scene.Clear(Tram::At(-6.,0.,1.49),Tram::At(-4.,0.,1.49)) &&
+                !field.scene.Clear(Tram::At(6.,0.,1.49),Tram::At(4.,0.,1.49)),TEXT("Both end cars remain solid cover"));
+        }
+        if(t>26.39 && pos.y<3.57)game.Controls.forward=1.;
+        if(Frame==31*Rate)test(pos.y>3.05 && me.Alive(),TEXT("Cross both tracks on foot where the middle used to be"));
+    }
     else if(Take==33)
     {
         // Audio reference for take 32. Same seed, observer, camera and
@@ -662,6 +711,20 @@ void FHouseSite::FieldCamera(FGame& game)
             const double u=Smooth(9.38,14.11,t);
             const FVector focus=soldier+FVector(1.08*(1.-Smooth(9.8,12.1,t)),0.,0.);
             view(focus+FVector(1.61-2.8*u,-4.35,1.28+1.18*u),focus,52.);
+        }
+    }
+    if(Take==34)
+    {
+        if(t>7.58 && t<13.3)
+        {
+            const double u=Smooth(7.58,13.3,t);
+            view(Unreal(Tram::At(-6.32+3.49*u,-8.24,3.47-1.49*u)),Unreal(Tram::At(-.56,-.28,1.8)),64.);
+        }
+        if(t>18.52 && t<26.34)
+        {
+            const double u=Smooth(18.52,26.34,t);
+            view(Unreal(Tram::At(8.37-5.94*u,-10.44,4.71+4.82*u)),
+                Unreal(Tram::At(0.,0.,2.74-1.88*Smooth(23.8,26.34,t))),62.);
         }
     }
     if(Take==29 && t>8.93)

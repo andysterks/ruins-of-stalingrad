@@ -29,6 +29,10 @@ struct FHouseSite
     UMaterialInterface* Damp=nullptr;
     static constexpr int Sections=Volga::Breakage::Amount*Volga::Breakage::HouseCount;
     Surface Wall[Sections]{},Bulbs[Sections]{},Laundry=nullptr;
+    Surface Car[Volga::Tram::Count]{},Scrap=nullptr;
+    Volga::Tram::Mask CarMask=0;
+    size_t CarHoles=0;
+    void SetCar(Volga::Tram::Mask Lost,const Volga::Breakage::Craters& Holes);
     Volga::Breakage::House ViewHouse=Volga::Breakage::West17;
     Surface PavingBase=nullptr,PavingNow=nullptr,WaterBase=nullptr,WaterNow=nullptr;
     UMaterialInterface* Wet=nullptr;
@@ -75,7 +79,7 @@ struct FHouseSite
     void Reset(FGame& Game,uint32 Seed,bool Combat);
     void LoadSounds(FGame& Game);
     void Receive(FGame& Game,const Volga::Play::Wire::HouseFrame& FrameData,const Volga::Play::Round& State);
-    void RestoreStreet(const Volga::Breakage::Houses& Homes,const Volga::Breakage::Craters& Holes);
+    void RestoreStreet(const Volga::Breakage::Houses& Homes,const Volga::Breakage::Craters& Holes,Volga::Tram::Mask Lost);
     void ReadControls(FGame& Game,APlayerController& PC,double Dt,bool Enabled=true);
     double SincePacket=0.;
     void Play(FGame& Game,APlayerController& PC,double Dt);

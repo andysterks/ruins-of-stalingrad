@@ -17,6 +17,7 @@ struct HouseFrame
     std::array<Vec,Players> normals{};
     Breakage::Houses baseline;
     Breakage::Craters holes;
+    Tram::Mask tram=0;
     bool busy=false;
     Breakage::Failure damage;
     void Restore(HouseTrial& replica,const Round& state) const;

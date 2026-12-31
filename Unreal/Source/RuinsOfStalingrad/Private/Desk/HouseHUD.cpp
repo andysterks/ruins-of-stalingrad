@@ -147,7 +147,7 @@ void FPrint::House()
         const bool building=Volga::Breakage::OnBuilding(trial.target.side,trial.target.order);
         const double remains=FMath::Max(0.,-lab.Clock);
         const FString address=building?FString::Printf(TEXT("HOUSE %d"),Volga::Breakage::Number(trial.target.side)):
-            FString(TEXT("STREET"));
+            trial.failure.carriage.added?FString(TEXT("TRAM 17")):FString(TEXT("STREET"));
         const FString source=charge?trial.author==G.Slot?FString(TEXT("FUSE")):
             G.DisplayName(trial.author).ToUpper()+TEXT("   /   FUSE"):dive?FString(squad?TEXT("DIVE"):TEXT("STUKA")):FString(TEXT("BOMBER"));
         if(barrage)
@@ -168,7 +168,7 @@ void FPrint::House()
         else
         {
             ribbon(right-397,line,397,remains>0.?FString::Printf(TEXT("%s   /   %s    %.1f s"),*source,*address,remains):
-                FString::Printf(TEXT("%s   /   %s"),*address,trial.failure.changed.any()?TEXT("DEBRIS FALLING"):TEXT("IMPACT")),
+                FString::Printf(TEXT("%s   /   %s"),*address,trial.failure.Broke()?TEXT("DEBRIS FALLING"):TEXT("IMPACT")),
                 remains<2.?Foe:Brass);
             if(!trial.live)
                 ribbon(right-397,79,397,FString::Printf(TEXT("%d WOUNDED    %d KILLED"),trial.injuries,trial.buried),Silver);

@@ -18,7 +18,11 @@ const executable = process.env.RUINS_FIELD || (process.platform === 'win32'
     ? file('../scratch/Field/Release/ruins-field.exe') : file('./ruins-field'));
 const rooms = new Map(), codes = new Map();
 let counter = 0, ready = false, stopping = false;
-const worker = spawn(executable, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] });
+// Release the worker's large, short-lived geometry buffers promptly on
+// the Linux host. Keep the gateway and Windows allocator settings intact.
+const workerEnv = process.platform === 'linux' ? { ...process.env, MALLOC_ARENA_MAX: '2',
+    MALLOC_MMAP_THRESHOLD_: '262144', MALLOC_TRIM_THRESHOLD_: '262144' } : process.env;
+const worker = spawn(executable, [], { windowsHide: true, env: workerEnv, stdio: ['pipe', 'pipe', 'inherit'] });
 function shutdown(failure) {
     if (stopping) return;
     stopping = true;

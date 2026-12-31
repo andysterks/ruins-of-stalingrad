@@ -236,7 +236,7 @@ bool HouseTrial::Arm(Target aim,int from)
         (hold.mark.point-aim.point).Sq()>.000001 || hold.mark.side!=aim.side))return false;
     const auto& structure=structures[aim.side];
     beforeCount=structure.count;
-    failure=Resolve(structure,aim);
+    failure=Resolve(structure,aim,tram);
     busy=true;
     author=from;
     injuries=buried=0;
@@ -311,6 +311,17 @@ void HouseTrial::Blast(Match& match,Vec p,double reach)
         const auto& man=match.state.men[i];
         const Vec mid=man.pos+Up*(man.height*.53);
         Vec origin=p;
+        // A penetrating roof hit bursts in the struck compartment.
+        // Check this particular drop, never a future hole in a salvo.
+        if(failure.carriage.added && p.z>3.09 && (p-mid).FlatSq()<Square(1.58))
+        {
+            const Vec local=Tram::Local(p),rider=Tram::Local(mid);
+            const int bay=Tram::Section(local.x),roof=Tram::Part(bay,Tram::Lid);
+            if(Tram::Gone(failure.carriage.added,roof) && failure.carriage.tick[roof]==elapsed &&
+                std::abs(rider.y)<Tram::Width && std::abs(rider.x)<Tram::Half && rider.z<3.18 &&
+                Tram::Section(rider.x)==bay)
+                origin=p.Flat()+Up*(mid.z+.52);
+        }
         // A bomb can burst through the roof of the precise bay it
         // penetrates. Intact slabs, the next room and the floor below
         // a surviving deck still protect their occupants. Test the final
@@ -445,7 +456,11 @@ void HouseTrial::Step(Match& match)
         {
             // A delayed support failure or a later bomb changes the building
             // only when the matching section actually leaves its supports.
-            if(elapsed<=failure.last)structures[target.side].lost|=failure.At(elapsed);
+            if(elapsed<=failure.last)
+            {
+                structures[target.side].lost|=failure.At(elapsed);
+                tram=failure.carriage.At(elapsed);
+            }
             for(int i=0;i<Players;++i)
             {
                 const auto& p=state.men[i];

@@ -27,7 +27,7 @@ struct HouseStage
         ground[run.target.side]=frame.ground;
         auto paving=run.craters;
         for(const auto& c:run.failure.cuts)if(c.tick==frame.tick)paving.push_back(c);
-        shell.Assemble(cut,walls,ground,paving);
+        shell.Assemble(cut,walls,ground,paving,nullptr,frame.tram);
         district=Volga::Play::Arena{};
         district.Build(cut);
         run.Replan(game);

@@ -24,6 +24,7 @@ void FHouseSite::Init(AWorksSite& site,Works& works,UMaterialInterface* material
     Block->main=works.main;
     Block->solid=works.solid;
     Laundry=site.MakeSection(Shell->line.main,Damp);
+    for(int i=0;i<Tram::Count;++i)Car[i]=site.MakeSection(Shell->wagon[i].main,Damp);
     for(int i=0;i<Sections;++i)
     {
         Wall[i]=site.MakeSection(Shell->part[i].main,Damp);
@@ -87,8 +88,18 @@ void FHouseSite::Init(AWorksSite& site,Works& works,UMaterialInterface* material
         IFileManager::Get().MakeDirectory(*Folder,true);
     }
 }
+void FHouseSite::SetCar(Tram::Mask lost,const Craters& holes)
+{
+    if(CarMask==lost && (!lost || CarHoles==holes.size()))return;
+    CarHoles=holes.size();
+    CarMask=lost;
+    for(int i=0;i<Tram::Count;++i)if(Car[i])Car[i]->SetHiddenInGame(Tram::Gone(lost,i));
+    if(Scrap)Scrap->DestroyComponent();
+    Scrap=lost?Site->MakeSection(Wreck(lost,holes).main,Damp):nullptr;
+}
 void FHouseSite::Clear()
 {
+    SetCar(0,{});
     for(auto& c:Chunks)c.Model->DestroyComponent();
     Chunks.Reset();
     Motes.Reset();
@@ -140,8 +151,10 @@ void FHouseSite::Start(const Failure& hit)
         const auto at=hit.strike.At(drop);
         const double radius=(p-Unreal(at)).Size();
         const double force=1.-Smooth(0.,9.,radius);
-        const bool ground=Level(part.owner)==Lower;
-        const FVector motion(dice.Range(-1.3,1.3)+force*(p.X-at.x)*.85,outward*Outward(RowOf(part.owner))*(dice.Range(-.46,2.19)+force*3.39),
+        const bool metal=part.owner>=Amount;
+        const bool ground=metal?p.Z<.8:Level(part.owner)==Lower;
+        const FVector motion=metal?FVector(dice.Range(-1.7,1.7)+(p.X-at.x)*1.7,
+            dice.Range(-1.4,1.4)+(p.Y-at.y)*2.4,dice.Range(1.38,3.08)):FVector(dice.Range(-1.3,1.3)+force*(p.X-at.x)*.85,outward*Outward(RowOf(part.owner))*(dice.Range(-.46,2.19)+force*3.39),
             dice.Range(-1.1,.3)+force*2.61);
         const FVector axis(dice.Range(-2.,2.),dice.Range(-1.7,1.6),dice.Range(-1.3,1.35));
         Chunks.Add({component,part.owner,p,motion,axis,ground?.47:FMath::Clamp(.37*std::sqrt(p.Z),.49,1.33)});
@@ -212,6 +225,17 @@ void FHouseSite::Start(const Failure& hit)
                 dir*dice.Range(1.03,9.4),FVector(k==2?r*2.66:r),t+dice.Range(0.,.18),dice.Range(2.2,4.26));
         }
     }
+    for(int i=0;i<Tram::Count;++i)if(Tram::Gone(hit.carriage.added,i))
+    {
+        const auto centre=Unreal(Tram::Pivot(i));
+        const double t=.02*hit.carriage.tick[i];
+        cloud(centre,t,.52,6);
+        for(int j=0;j<12;++j)
+        {
+            const auto dir=Unreal(Direction(dice.Unit()*2.*Pi,dice.Range(.02,1.3)));
+            spawn(8,centre+dir*.33,dir*dice.Range(2.3,9.7),FVector(.145,.62,.59),t+dice.Unit()*.22,.22+dice.Unit()*.34);
+        }
+    }
     for(int drop=0;drop<hit.strike.Count();++drop)
     {
         const double time=drop*hit.strike.Gap()*.02;
@@ -255,7 +279,9 @@ void FHouseSite::Show(double t)
     Flash->SetIntensity(float(23400.*shock*force));
     Shake=FVector(std::sin(66.*t),std::cos(t*49.),std::sin(81.*t))*
         (aTime<0.?0.:.116*std::exp(-3.5*aTime)+.034*std::exp(-.89*aTime))*force;
-    const auto gone=(Fall.end.lost&~Fall.changed)|Fall.At(int(std::floor(t*50.+.00001)));
+    const int frameTick=int(std::floor(t*50.+.00001));
+    SetCar(Fall.carriage.At(frameTick),Trial.craters);
+    const auto gone=(Fall.end.lost&~Fall.changed)|Fall.At(frameTick);
     auto homes=Trial.structures;
     homes[side].lost=gone;
     if(Laundry)Laundry->SetHiddenInGame(!LineAttached(homes));
@@ -272,7 +298,7 @@ void FHouseSite::Show(double t)
     if(LastPile)LastPile->SetHiddenInGame(t>=FirstLanding);
     for(auto& c:Chunks)
     {
-        const double a=t-.02*Fall.detaches[c.Id];
+        const double a=t-.02*Fall.Release(c.Id);
         const bool show=a>=0. && a<c.Life;
         c.Model->SetHiddenInGame(!show);
         if(!show)continue;

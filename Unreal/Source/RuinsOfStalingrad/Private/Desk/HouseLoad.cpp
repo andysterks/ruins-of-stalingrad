@@ -4,7 +4,7 @@
 #include "Desk/DispatchGame.h"
 #include "Combat/Surface.h"
 #include "Sound/SoundBase.h"
-#include "Tasks/Task.h"
+#include "Async/Async.h"
 #include "ProceduralMeshComponent.h"
 #include <atomic>
 
@@ -82,7 +82,7 @@ struct FHouseWorld
 // geometry and value data only. Leaving the playtest cancels queued work.
 struct FHouseLoad
 {
-    using FWorldTask=UE::Tasks::TTask<TSharedPtr<FHouseWorld>>;
+    using FWorldTask=TFuture<TSharedPtr<FHouseWorld>>;
     struct FStage
     {
         int Tick;
@@ -91,7 +91,7 @@ struct FHouseLoad
         UProceduralMeshComponent *Road=nullptr,*Water=nullptr;
         void Stage(FHouseSite& site)
         {
-            auto world=Job.GetResult();
+            auto world=Job.Get();
             Road=StagePaving(*site.Site,world->NextRoad,site.Damp,true);
             Water=StagePaving(*site.Site,world->NextWater,site.Wet,false);
         }
@@ -109,8 +109,9 @@ struct FHouseLoad
     int Next=0;
     TSharedPtr<std::atomic_bool> Cancel=MakeShared<std::atomic_bool>(false);
     ~FHouseLoad(){Cancel->store(true);}
-    FHouseLoad(const FHouseSite& site)
+    FHouseLoad(const FHouseSite& site,bool routes)
     {
+        TArray<TUniqueFunction<void()>> build;
         const auto side=site.Fall.strike.side;
         auto scars=site.Trial.craters;
         for(const auto& frame:site.Fall.Timeline())
@@ -121,20 +122,20 @@ struct FHouseLoad
             walls[side]=frame.walls;
             ground[side]=frame.ground;
             for(const auto& c:site.Fall.cuts)if(c.tick==frame.tick)scars.push_back(c);
-            auto prepare=[base=site.Block,shell=site.Shell,stop=Cancel,frame,walls,ground,scars]() -> TSharedPtr<FHouseWorld>
+            auto prepare=[base=site.Block,shell=site.Shell,stop=Cancel,frame,walls,ground,scars,routes]() -> TSharedPtr<FHouseWorld>
             {
                 if(stop->load())return {};
                 const double start=FPlatformTime::Seconds();
                 Works district=*base;
                 auto ready=MakeShared<FHouseWorld>();
                 Mesh road;
-                shell->Assemble(district,walls,ground,scars,frame.paving?&road:nullptr);
+                shell->Assemble(district,walls,ground,scars,frame.paving?&road:nullptr,frame.tram);
                 if(frame.paving)
                 {
                     PreparePaving(road,ready->NextRoad);
                     PreparePaving(shell->Water(scars),ready->NextWater);
                 }
-                ready->District.Build(district);
+                ready->District.Build(district,routes);
                 if(stop->load())return {};
                 ready->Contacts=MakeShared<Arsenal::FSurface>();
                 ready->Contacts->Build(district.main);
@@ -142,13 +143,18 @@ struct FHouseLoad
                     1000.*(FPlatformTime::Seconds()-start));
                 return ready;
             };
-            // Two chains keep the processor available for movement and audio.
-            const int i=Stages.Num();
-            auto job=i<2 ? UE::Tasks::Launch(UE_SOURCE_LOCATION,MoveTemp(prepare),UE::Tasks::ETaskPriority::BackgroundNormal)
-                : UE::Tasks::Launch(UE_SOURCE_LOCATION,MoveTemp(prepare),UE::Tasks::Prerequisites(Stages[i-2].Job),
-                    UE::Tasks::ETaskPriority::BackgroundNormal);
-            Stages.Add({frame.tick,MoveTemp(job),frame.paving});
+            TPromise<TSharedPtr<FHouseWorld>> result;
+            Stages.Add({frame.tick,result.GetFuture(),frame.paving});
+            build.Add([job=MoveTemp(prepare),answer=MoveTemp(result)]()mutable{
+                answer.SetValue(job());
+            });
         }
+        // Geometry can take seconds on a small CPU. Keeping this work off
+        // the engine's shared task graph lets the mixer refill its voices
+        // immediately, even on a 3-core client hearing the radio call.
+        if(build.Num())Async(EAsyncExecution::Thread,[queue=MoveTemp(build)]()mutable{
+            for(auto& job:queue)job();
+        });
     }
 };
 
@@ -195,14 +201,14 @@ void FHouseSite::Advance(FGame& game)
             for(int j=work.Next;j<work.Stages.Num();++j)
             {
                 auto& future=work.Stages[j];
-                if(!future.Paving || future.Road || !future.Job.IsCompleted())continue;
+                if(!future.Paving || future.Road || !future.Job.IsReady())continue;
                 future.Stage(*this);
                 break;
             }
         return;
     }
     const double start=FPlatformTime::Seconds();
-    auto ready=step.Job.GetResult();
+    auto ready=step.Job.Get();
     if(!Intact && !game.Online)
     {
         Intact=MakeShared<FHouseWorld>();
@@ -244,7 +250,10 @@ void FHouseSite::Present(FGame& game)
 {
     const auto& mark=Trial.target;
     Start(Trial.failure);
-    Pending=MakeShared<FHouseLoad>(*this);
+    // Online bot navigation belongs to the host. The full-match exercise
+    // also drives the local controls with a bot, so it needs routes too.
+    const bool routes=!game.Online || FParse::Param(FCommandLine::Get(),TEXT("FullMatch"));
+    Pending=MakeShared<FHouseLoad>(*this,routes);
     ViewHouse=mark.side;
     Clock=Trial.Seconds();
     Printed=Clock-.1;
@@ -265,7 +274,7 @@ void FHouseSite::Present(FGame& game)
 
 // Only needed for a late join or an entire missed order. Load the last
 // settled geometry directly instead of replaying historical airstrikes.
-void FHouseSite::RestoreStreet(const Houses& homes,const Craters& holes)
+void FHouseSite::RestoreStreet(const Houses& homes,const Craters& holes,Tram::Mask lost)
 {
     if(Pending)Pending->Abandon();
     Pending.Reset();
@@ -289,7 +298,8 @@ void FHouseSite::RestoreStreet(const Houses& homes,const Craters& holes)
         lamp.Key->SetVisibility(!homes[lamp.Value/Amount].lost[lamp.Value%Amount]);
     Works cut=*Block;
     Mesh road;
-    Shell->Assemble(cut,homes,homes,holes,holes.empty()?nullptr:&road);
+    SetCar(lost,holes);
+    Shell->Assemble(cut,homes,homes,holes,holes.empty()?nullptr:&road,lost);
     if(!holes.empty())
     {
         FProcMeshSection paving,water;
@@ -306,7 +316,7 @@ void FHouseSite::RestoreStreet(const Houses& homes,const Craters& holes)
         if(WaterNow)WaterNow->SetHiddenInGame(false);
     }
     FHouseWorld world;
-    world.District.Build(cut);
+    world.District.Build(cut,FParse::Param(FCommandLine::Get(),TEXT("FullMatch")));
     world.Contacts=MakeShared<Arsenal::FSurface>();
     world.Contacts->Build(cut.main);
     // RestoreStreet can be our very first change on a late join. Keep
@@ -334,10 +344,10 @@ void FHouseSite::Receive(FGame& game,const Wire::HouseFrame& packet,const Round&
     }
     if(fresh || start || packet.orders!=Trial.orders)
     {
-        bool reload=packet.holes.size()!=Trial.craters.size() ||
+        bool reload=packet.holes.size()!=Trial.craters.size() || packet.tram!=Trial.tram ||
             (fresh && (!packet.holes.empty() || Trial.structures[West17].lost.any() || Trial.structures[East16].lost.any()));
         for(auto h:Both)reload|=packet.baseline[h].lost!=Trial.structures[h].lost;
-        if(reload)RestoreStreet(packet.baseline,packet.holes);
+        if(reload)RestoreStreet(packet.baseline,packet.holes,packet.tram);
     }
     packet.Restore(Trial,state);
     SincePacket=0.;

@@ -41,6 +41,7 @@ struct HouseTrial
     Occupation house;
     std::vector<Brick> bricks;
     Breakage::Craters craters;
+    Tram::Mask tram=0;
     // Local tactical state only. A bot can enter a hole, hunker below
     // the rim, then release its stance and rejoin the squad.
     struct Refuge
