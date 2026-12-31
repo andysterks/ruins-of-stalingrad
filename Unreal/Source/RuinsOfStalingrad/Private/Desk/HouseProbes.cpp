@@ -565,7 +565,10 @@ void FHouseSite::TestField(FGame& game)
         }
         Pointer=FStrikeChart::At({-4.,2.,0.});
         if(t>=1.48 && t<2.4)Pointer={720.,310.};
-        if(t>=2.4 && t<3.1)Pointer={501.,-56.};
+        // Aim at the centre of the visible second row, even when adding
+        // support options changes the button spacing.
+        if(t>=2.4 && t<3.1)Pointer={FStrikeChart::Left+.5*FStrikeChart::Width,
+            FStrikeChart::Top+FStrikeChart::Step+.5*FStrikeChart::Height};
         if(t>=3.1)Pointer=FStrikeChart::At(Vec{-.51,1.25,0.}+(mark-Vec{-.51,1.25,0.})*Smooth(3.25,4.74,t));
         press(1.,EKeys::Seven);
         if(stamp(1.4))test(Area && Valid && game.Owner.bMenu && MapAircraft==Source::Pass &&

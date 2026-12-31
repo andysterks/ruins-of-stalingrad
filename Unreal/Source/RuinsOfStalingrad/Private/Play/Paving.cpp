@@ -189,14 +189,29 @@ Paving::Patch Paving::Difference(const Paving& base) const
 {
     Patch result;
     if(width!=base.width || height!=base.height)return result;
-    for(int i=0;i<width*height;++i)
-        if(grid[i]!=base.grid[i])result.cells.emplace_back(i,grid[i]);
+    for(int i=0;i<width*height;)
+    {
+        if(grid[i]==base.grid[i]){++i;continue;}
+        const int start=i++;
+        const auto& value=grid[start];
+        while(i<width*height && i-start<65535 && grid[i]==value && grid[i]!=base.grid[i])++i;
+        result.runs.push_back({start,uint16_t(i-start),value.count});
+        result.spans.insert(result.spans.end(),value.spans,value.spans+value.count);
+    }
     return result;
 }
 void Paving::Apply(const Paving& base,const Patch& changes)
 {
     *this=base;
-    for(const auto& [index,strip]:changes.cells)grid[index]=strip;
+    auto next=changes.spans.begin();
+    for(const auto& run:changes.runs)
+    {
+        Strip value{};
+        value.count=run.depth;
+        std::copy_n(next,run.depth,value.spans);
+        next+=run.depth;
+        std::fill_n(grid.begin()+run.first,run.length,value);
+    }
 }
 size_t Paving::Cost() const {return grid.capacity()*sizeof(Strip);}
 }

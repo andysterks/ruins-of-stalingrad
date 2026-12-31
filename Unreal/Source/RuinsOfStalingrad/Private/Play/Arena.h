@@ -72,14 +72,23 @@ private:
         Span spans[8]{};
         int16_t count=0;
         void Add(double bottom,double top);
-        bool operator==(const Strip&) const=default;
+        bool operator==(const Strip& other) const
+        {
+            return count==other.count && std::equal(spans,spans+count,other.spans);
+        }
     };
 public:
-    // Prepared impact stages share a district. Keep just the changed
-    // vertical cells until that stage becomes the playable floor.
+    // Cutting the first crater replaces the flat road slab with a surface.
+    // Most changed columns then form long, identical runs. Keep one copy
+    // of each run while the remaining bombs and falling floors are queued.
     struct Patch
     {
-        std::vector<std::pair<int,Strip>> cells;
+        struct Run {int first;uint16_t length;int16_t depth;};
+        std::vector<Run> runs;
+        // A crater usually has one surface. Keep all playable upper floors
+        // where present, without reserving eight intervals for every slope.
+        std::vector<Span> spans;
+        size_t Cost() const {return runs.capacity()*sizeof(Run)+spans.capacity()*sizeof(Span);}
     };
     Patch Difference(const Paving& base) const;
     void Apply(const Paving& base,const Patch& changes);

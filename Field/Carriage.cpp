@@ -89,7 +89,7 @@ void Coach()
         auto live=spare->Prepare(0,homes,homes,{},ticket,lost).result.get();
         auto floor=spare->Original().floor;
         floor.Apply(spare->Original().floor,live->floor);
-        Check(check.floor.Difference(floor).cells.empty(),"server movement differs from game");
+        Check(check.floor.Difference(floor).runs.empty(),"server movement differs from game");
         for(int k=0;k<64;++k)
         {
             const double x=-5.55+.176*k;
@@ -120,6 +120,33 @@ void Coach()
         }
     }
     Check(lost==Tram::All,"whole coach can be demolished");
+    // Flat pavement, craters and wreckage must all survive the server's
+    // compressed patches. A later patch also has to clear the earlier one.
+    auto rebuilt=spare->Original().floor;
+    Craters holes;
+    auto burst=std::make_shared<Field::StreetSkin::Burst>();
+    bool moved=false;
+    for(int count:{1,24,24,1,1,0})
+    {
+        holes.clear();
+        for(int n=0;n<count;++n)
+            holes.push_back({{-23.+6.*(n%8),-8.+9.*(n/8),0.},3.08,n});
+        const auto mask=count?lost:0;
+        if(count==1)
+        {
+            if(moved)holes.front().spot.y+=6.;
+            moved=!moved;
+        }
+        auto source=fixed;
+        shell->Assemble(source,homes,homes,holes,nullptr,mask);
+        Arena client;
+        client.Build(source,false);
+        auto stage=spare->Prepare(0,homes,homes,holes,ticket,mask,burst).result.get();
+        const auto& patch=stage->floor;
+        Check(patch.Cost()<4u*1024*1024,"floor patch exceeds budget");
+        rebuilt.Apply(spare->Original().floor,patch);
+        Check(client.floor.Difference(rebuilt).runs.empty(),"changed floor patch does not reproduce client collision");
+    }
     std::cout<<"Tram: 24 exact charge anchors, 5 roof marks, mixed pass, batteries, "<<rays
         <<" shared ray checks, 5 two-way crossings after demolition\n";
 }

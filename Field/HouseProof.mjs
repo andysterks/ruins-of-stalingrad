@@ -7,7 +7,8 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { loopback } from './Loopback.mjs';
 
-const capacity = process.argv[2] === '--capacity';
+const extended = process.argv[2] === '--endurance';
+const capacity = extended || process.argv[2] === '--capacity';
 const { target, gateway } = process.argv[2] && !capacity ? { target: process.argv[2] } : await loopback();
 const clients = [];
 const wait = async (check, label, limit = 6000) => {
@@ -126,6 +127,25 @@ async function testCapacity() {
     }
     assert(connected.every(c => c.latest.barrages === 3 && c.latest.calls.join(',') === '1,1' &&
         c.latest.craters >= 4 && c.latest.lost[0]));
+    // Spend both squads' remaining aircraft after real cooldowns. Late
+    // stages have to retain the first craters as well as the new ones.
+    if (extended) {
+        for (const [wave, passes] of [
+            [[3, 9, -1], [3, 1, 0]],
+            [[3, -5, 1], [2, 0, 14]]
+        ].entries()) {
+            await wait(() => connected.every(c => c.tick >= tick + (wave + 1) * 5040), 'rearm', 115000);
+            for (const [seat, [type, x, y]] of passes.entries()) {
+                for (const squad of groups) squad[seat].air(type, x, y);
+                ++orders;
+                await wait(() => connected.every(c => c.latest.orders === orders && c.latest.source === -1),
+                    'late support ' + orders, 25500);
+                groups.forEach(compare);
+            }
+        }
+        assert(connected.every(c => c.latest.calls.join(',') === '3,3' && c.latest.orders === 8));
+        console.log('All support spent, craters per room', groups.map(([host]) => host.latest.craters));
+    }
     const hz = (Math.min(...connected.map(c => c.tick)) - tick) * 1000 / (performance.now() - start);
     const gaps = connected.flatMap(c => c.gaps).sort((a, b) => a - b);
     console.log('18 clients in 3 simultaneous rooms. Slowest Hz', hz.toFixed(1),

@@ -20,7 +20,21 @@ class StreetSkin
         view->Build(mesh);
         return view;
     }
+    struct Surface
+    {
+        Mesh solid;
+        View scene;
+    };
 public:
+    // A single worker processes an ordered burst of frames. Reuse the
+    // current road and rubble only inside that burst. Jobs for a different
+    // match, or the next blast, start with a fresh cache.
+    struct Burst
+    {
+        Surface road,debris[Breakage::HouseCount];
+        Breakage::Craters cuts;
+        Breakage::Houses piles{};
+    };
     StreetSkin()
     {
         Works district;
@@ -42,23 +56,42 @@ public:
     StreetSkin(const StreetSkin&)=delete;
     StreetSkin& operator=(const StreetSkin&)=delete;
     void Build(Play::Arena& level,const Breakage::Houses& walls,const Breakage::Houses& ground,
-        const Breakage::Craters& holes,Tram::Mask tram) const
+        const Breakage::Craters& holes,Tram::Mask tram,Burst* burst=nullptr) const
     {
         level.district=Tenements;
         level.tramStarts=true;
         auto solid=fixed;
         level.scene.Include(street);
-        const auto newLayer=[&](const Breakage::Fabric& surface){
-            solid.Append(surface.solid,{});
-            level.scene.Include(Trace(surface.main));
+        const auto include=[&](Surface* saved,bool dirty,auto make){
+            Surface scratch;
+            auto& layer=saved?*saved:scratch;
+            if(dirty || !layer.scene)
+            {
+                layer={};
+                auto source=make();
+                layer.scene=Trace(source.main);
+                layer.solid=std::move(source.solid);
+            }
+            solid.Append(layer.solid,{});
+            level.scene.Include(layer.scene);
         };
-        newLayer(shell.Pavement(holes));
+        const bool different=burst && !std::equal(holes.begin(),holes.end(),burst->cuts.begin(),burst->cuts.end(),
+            [](const auto& a,const auto& b){return (a.spot-b.spot).Sq()==0. && a.radius==b.radius;});
+        include(burst?&burst->road:nullptr,different,[&]{return shell.Pavement(holes);});
+        if(different)burst->cuts=holes;
         shell.Standing(walls,tram,[&](const Breakage::Fabric& item){
             solid.Append(item.solid,{});
             level.scene.Include(pieces.at(&item));
         });
-        if(tram)newLayer(Breakage::Wreck(tram,holes));
-        for(auto h:Breakage::Both)if(ground[h].lost.any())newLayer(Breakage::Debris(h,ground[h]));
+        if(tram)include(nullptr,true,[&]{return Breakage::Wreck(tram,holes);});
+        for(auto h:Breakage::Both)if(ground[h].lost.any())
+        {
+            const auto& pile=ground[h];
+            const auto* prior=burst?&burst->piles[h]:nullptr;
+            const bool changed=prior && (prior->seed!=pile.seed || prior->lost!=pile.lost || prior->count!=pile.count);
+            include(burst?&burst->debris[h]:nullptr,changed,[&]{return Breakage::Debris(h,pile);});
+            if(burst)burst->piles[h]=pile;
+        }
         level.floor.Build(solid,level.Info());
         level.walk.Build(level.floor,level.Info());
     }

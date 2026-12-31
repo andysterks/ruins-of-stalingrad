@@ -65,15 +65,15 @@ public:
     }
     const Arena& Original()const{return intact;}
     StreetJob Prepare(int tick,Breakage::Houses walls,Breakage::Houses ground,Breakage::Craters scars,
-        std::weak_ptr<bool> room,Tram::Mask tram=0)
+        std::weak_ptr<bool> room,Tram::Mask tram=0,std::shared_ptr<StreetSkin::Burst> burst={})
     {
         // Never read mutable match state from a job. If the room disbands,
         // remaining stages are discarded without delaying the next match.
-        std::packaged_task<std::unique_ptr<StreetStage>()> work([this,room,walls,ground,scars,tram](){
+        std::packaged_task<std::unique_ptr<StreetStage>()> work([this,room,walls,ground,scars,tram,burst](){
             std::unique_ptr<StreetStage> stage;
             if(room.expired())return stage;
             Arena arena;
-            city.Build(arena,walls,ground,scars,tram);
+            city.Build(arena,walls,ground,scars,tram,burst.get());
             stage=std::make_unique<StreetStage>();
             stage->floor=arena.floor.Difference(intact.floor);
             stage->walk=std::move(arena.walk);
@@ -101,6 +101,7 @@ class HouseRoom
     {
         // A barrage lasts several seconds. Stream it one shell ahead,
         // retaining short bursts as a unit so 140 ms bomb gaps still work.
+        std::shared_ptr<StreetSkin::Burst> burst;
         while(!later.empty() && (jobs.empty() || later.front().tick-jobs.front().tick<TickRate ||
             later.front().tick-run.elapsed<=2*TickRate))
         {
@@ -109,7 +110,8 @@ class HouseRoom
             walls[run.target.side]=frame.walls;
             ground[run.target.side]=frame.ground;
             for(const auto& c:run.failure.cuts)if(c.tick==frame.tick)scheduled.push_back(c);
-            jobs.push_back(works.Prepare(frame.tick,walls,ground,scheduled,lifetime,frame.tram));
+            if(!burst && later.size()>1)burst=std::make_shared<StreetSkin::Burst>();
+            jobs.push_back(works.Prepare(frame.tick,walls,ground,scheduled,lifetime,frame.tram,burst));
             later.pop_front();
         }
     }
