@@ -4,7 +4,8 @@ import { loopback } from './Loopback.mjs';
 import { setTimeout as after } from 'node:timers/promises';
 import { once } from 'node:events';
 
-const { target, gateway } = process.argv[2] ? { target: process.argv[2] } : await loopback();
+assert(!process.argv[2], 'The archived Dispatch suite is loopback only. Use HouseProof.mjs for the current service.');
+const { target, gateway } = await loopback({ archive: true });
 const clients = [], stdin = [];
 const packet = (...x) => Buffer.from(x);
 const check = async (assertion, why, wait = 5000) => {

@@ -200,7 +200,15 @@ void ARuinsMode::StartPlay()
         site->House=MakeShared<Dispatch::FHouseSite>();
         site->ConstructSite(Volga::Tenements,true);
     }
-    else if(site) site->ConstructSite();
+    else if(site)
+    {
+        // Only the automated walkthrough starts in the old range.
+        const auto* args=FCommandLine::Get();
+        const bool review=FApp::IsUnattended() && (FParse::Param(args,TEXT("WorksWalk")) ||
+            FParse::Param(args,TEXT("WorksFilm")) || FParse::Param(args,TEXT("WorksViews")) ||
+            FParse::Param(args,TEXT("WorksReview")));
+        site->ConstructSite(review?Volga::WorksBlock:Volga::Tenements);
+    }
     Super::StartPlay();
 }
 

@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { loopback } from './Loopback.mjs';
 
-const { target, gateway } = await loopback();
+const { target, gateway } = await loopback({ archive: true });
 const all = new Set();
 const started = performance.now();
 let fault;

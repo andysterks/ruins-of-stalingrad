@@ -83,7 +83,11 @@ void FHouseSite::Init(AWorksSite& site,Works& works,UMaterialInterface* material
     if(Take)
     {
         const bool reel=FParse::Param(FCommandLine::Get(),TEXT("HouseReel"));
-        const auto dir=reel?TEXT("HouseReel"):TEXT("HouseLab");
+        const auto* dir=reel?TEXT("HouseReel"):TEXT("HouseLab");
+#if WITH_EDITOR
+        if(FParse::Param(FCommandLine::Get(),TEXT("StreetCut")))
+            dir=reel?TEXT("StreetReel"):TEXT("StreetScout");
+#endif
         Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/dir/FString::Printf(TEXT("Take%d"),Take));
         IFileManager::Get().MakeDirectory(*Folder,true);
     }

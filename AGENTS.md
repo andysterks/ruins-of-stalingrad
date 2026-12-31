@@ -5,7 +5,7 @@ This is the shared instruction file for people and agents working anywhere in th
 ## 1. Start with a playable question
 
 - State the player experience to improve and how someone can tell whether it worked. Build the smallest complete version they can actually walk through or play. Compare it with the last working build before expanding it.
-- The current playtest is a three-on-three contest in five districts. A player should be able to finish a round alone with bots or with friends using a private room. The first mode, Dispatch, is a playtest proposal. Record experiments separately from accepted rules.
+- Twin Houses is the only public playtest. A player should be able to finish a seven-minute 3v3 round alone with bots or with friends in a private room. Keep the other districts and Dispatch in source and offline regression fixtures. Leave them out of the game menu, live rooms, site and player guides until the owner asks to bring them back.
 - First person is the primary experience. Third person is a movement inspection tool in this walkthrough. Inspection cameras, jumps to landmarks and test input must stay out of competitive play unless explicitly designed for it.
 
 ## 2. Make decisions readable and fair

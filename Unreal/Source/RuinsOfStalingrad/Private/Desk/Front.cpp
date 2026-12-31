@@ -74,41 +74,39 @@ void FPrint::Front()
 {
     const float x=X+73,y=Y+139;
     Logotype(x,y,1.12f);
-    Type(TEXT("Recover the dispatches or hold a house to the last bell."),x,y+170,24,Silver,Regular,0,650);
+    Type(TEXT("Hold House 16 or 17 when the final bell rings."),x,y+170,24,Silver,Regular,0,650);
     const float first=y+224;
-    const TCHAR* labels[]={TEXT("Dispatch vs bots"),TEXT("Host a private match"),TEXT("Join with code"),TEXT("Firing range"),TEXT("Twin Houses vs bots")};
-    const EAction ids[]={EAction::Solo,EAction::Private,EAction::Join,EAction::Range,EAction::Houses};
-    const TCHAR* tips[]={TEXT("OFFLINE"),TEXT("BOTH MODES"),TEXT("ONLINE"),TEXT("PRACTICE"),TEXT("OFFLINE")};
+    const TCHAR* labels[]={TEXT("Play vs bots"),TEXT("Host a private match"),TEXT("Join with code"),TEXT("Demolition sandbox")};
+    const TCHAR* tips[]={TEXT("OFFLINE"),TEXT("ONLINE"),TEXT("ONLINE"),TEXT("PRACTICE")};
     const float w=517.f;
-    for(int i=0;i<UE_ARRAY_COUNT(ids);++i)
+    for(int i=0;i<UE_ARRAY_COUNT(labels);++i)
     {
-        const float top=first+i*72.f;
-        const bool over=Press(x,top,w,64,ids[i]);
+        const float top=first+i*85.f;
+        const bool over=Press(x,top,w,74,FrontItems[i]);
         const bool active=over||G.Choice==i;
         const auto color=active?Ink:Ivory;
-        Rect(x,top,w,64,active?(over?Ivory:Brass):Base,active?1.f:.928f);
-        if(!active)Rect(x,top+63,w,1,Border);
-        Type(FString::Printf(TEXT("0%d"),i+1),x+19,top+22,20,active?Ink:Soft,Mono);
-        Type(labels[i],x+72,top+16,30,color,Bold);
-        Type(tips[i],x+w-44,top+23,16,active?Ink:Fade,Label,1);
-        for(float s:{-1.f,1.f})Stroke(x+w-26,top+32+s*6,x+w-20,top+32,color,2.5f);
+        Rect(x,top,w,74,active?(over?Ivory:Brass):Base,active?1.f:.928f);
+        if(!active)Rect(x,top+73,w,1,Border);
+        Type(FString::Printf(TEXT("0%d"),i+1),x+19,top+27,20,active?Ink:Soft,Mono);
+        Type(labels[i],x+72,top+21,30,color,Bold,0,308);
+        Type(tips[i],x+w-44,top+28,16,active?Ink:Fade,Label,1);
+        for(float s:{-1.f,1.f})Stroke(x+w-26,top+37+s*6,x+w-20,top+37,color,2.5f);
     }
     const TCHAR* lower[]={TEXT("How to play"),TEXT("Settings"),TEXT("Quit")};
-    const EAction links[]={EAction::Orders,EAction::Options,EAction::Quit};
+    static_assert(UE_ARRAY_COUNT(FrontItems)==UE_ARRAY_COUNT(labels)+UE_ARRAY_COUNT(lower));
     const float positions[]={0,172,312};
     for(int j=0;j<3;++j)
     {
         const float a=x+positions[j];
-        const bool focus=Press(a-7,first+366,j==0?146:110,43,links[j])||G.Choice==j+5;
-        Type(lower[j],a,first+376,24,focus?Brass:Silver,Bold);
-        if(focus)Rect(a,first+408,j==0?119:j==1?89:42,2,Brass);
+        const int index=j+UE_ARRAY_COUNT(labels);
+        const bool focus=Press(a-7,first+349,j==0?146:110,43,FrontItems[index])||G.Choice==index;
+        Type(lower[j],a,first+359,24,focus?Brass:Silver,Bold);
+        if(focus)Rect(a,first+391,j==0?119:j==1?89:42,2,Brass);
     }
-    const auto& id=Volga::Block(G.Map);
     const float bottom=Y+819;
     Rect(x,bottom-19,W-x-X-67,1,Ivory,.242f);
-    Envelope(x+15,bottom+10,13,Brass);
-    Type(TEXT("SQUAD COMBAT     /     3 V 3"),x+49,bottom,19,Brass,Label);
-    Type(FString::Printf(TEXT("%02d    /    %s"),G.Map+1,UTF8_TO_TCHAR(id.name)),W-X-67,bottom,19,Ivory,Label,1.f,495,1.f,true);
+    Type(TEXT("TWIN HOUSES     /     CAPTURE AND HOLD"),x,bottom,19,Brass,Label);
+    Type(TEXT("3 V 3     /     7 MINUTES"),W-X-67,bottom,19,Ivory,Label,1.f);
 }
 void FPrint::Intro(const FString& title,const FString& eyebrow,const FString& sub)
 {
@@ -167,30 +165,15 @@ void FPrint::Unit()
     const auto& district=Volga::Block(G.Map);
     const float x=X+72,y=Y+112,w=746;
     Type(online?privateRoom?TEXT("PRIVATE ROOM"):TEXT("HOST A MATCH"):TEXT("PLAY AGAINST BOTS"),x,y+10,18,Brass,Label);
-    const bool choosing=G.Page==EPage::Host;
-    const bool hold=online&&G.HoldMode;
-    if(choosing)
-    {
-        Type(TEXT("[T]   SWITCH MODE"),x+w,y+10,17,Fade,Mono,1.f);
-        for(int index:{1,0})
-        {
-            const float a=x+(1-index)*378.f;
-            const bool selected=hold==bool(index);
-            const bool over=Press(a,y+39,368,51,EAction::Mode,index);
-            Rect(a,y+39,368,51,selected?Brass:over?Bar:Base);
-            Edge(a,y+39,368,51,selected||over?Brass:Border);
-            Type(index?TEXT("Twin Houses"):TEXT("Dispatch"),a+18,y+49,27,selected?Ink:Ivory,Bold);
-            Type(index?TEXT("HOLD"):TEXT("DELIVER"),a+349,y+57,16,selected?Ink:Silver,Label,1.f);
-        }
-    }
-    else Type(hold?TEXT("Twin Houses"):TEXT("Dispatch"),x-1,y+37,49,Ivory,Bold);
+    const bool hold=G.HoldMode;
+    Type(hold?TEXT("Twin Houses"):TEXT("Dispatch"),x-1,y+37,49,Ivory,Bold);
     if(privateRoom)
     {
         Type(TEXT("ROOM CODE"),x+w-188,y+11,16,Fade,Label,1.f);
         Type(G.Online->Room.Code,x+w-188,y+37,42,Brass,Mono,1.f);
         Button(x+w-158,y+16,158,56,TEXT("Copy   [C]"),EAction::Copy);
     }
-    else if(!choosing)Type(TEXT("3 V 3     /     FIRST TO THREE"),x+w,y+54,18,Silver,Label,1.f);
+    else if(!online)Type(TEXT("3 V 3     /     FIRST TO THREE"),x+w,y+54,18,Silver,Label,1.f);
     Rect(x,y+102,w,1,Border);
     Type(hold?TEXT("01    CAPTURE AND HOLD"):TEXT("01    DISTRICT"),x,y+127,17,Brass,Label);
     if(online)Type(hold?TEXT("7 MIN     /     3 V 3"):TEXT("FIRST TO THREE     /     3 V 3"),x+w,y+127,17,Fade,Label,1.f);

@@ -1,4 +1,6 @@
-# Dispatch 0.3.0 playtest notes
+# Dispatch 0.3.0 playtest archive
+
+The current game is [Twin Houses](../House17.md). These results cover an older ruleset. The paper delivery mode and district selector are hidden in the current release.
 
 **Start with Station Square.** The bot win rate was closest to even there. Run the same district twice and swap sides before changing the teams. Twin Houses is a good second pick for testing upper-floor sightlines and cover across the tram stop.
 

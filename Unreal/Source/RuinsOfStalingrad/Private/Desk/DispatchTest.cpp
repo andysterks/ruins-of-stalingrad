@@ -183,7 +183,7 @@ void FDispatchTest::Review()
     switch(Step)
     {
     case 31:Expect(G.Page==EPage::Front,TEXT("Main menu"));Photo();break;
-    case 36:G.Act(A::Confirm);break;
+    case 36:G.Act(A::Solo);break;
     case 47:Expect(G.Page==EPage::Solo,TEXT("Bot team selector"));Photo();break;
     case 52:G.Act(A::Seat,2);G.Act(A::Map,1);break;
     case 68:Photo();break;

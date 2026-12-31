@@ -1,14 +1,14 @@
 # Ruins of Stalingrad
 
-**Twin Houses and Dispatch · October 1942 · Windows 0.5.1**
+**Twin Houses · October 1942 · Windows 0.5.1**
 
-[Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/dispatch.mp4) · [Field guide](Field/Depot/controls.pdf) · [District maps and routes](Field/Depot/districts.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
+[Windows download](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/twin-houses.mp4) · [Field guide](Field/Depot/controls.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
 
-![Volga Landing, captured in the game](Field/Depot/game.jpg)
+![Twin Houses, captured in the game](Field/Depot/twin-houses.jpg)
 
-Play a 3v3 first-person match with friends or bots. **Twin Houses** is a seven-minute fight for a building that can collapse around you. **Dispatch** is a race to deliver orders across five districts.
+Play a 3v3 first-person match with friends or bots. **Twin Houses** is a seven-minute fight for a building that can collapse around you. Hold the site at the final bell, even if it’s down to rubble.
 
-**To play with friends**, choose **Host a private match**. Leave **Twin Houses** selected or choose **Dispatch** and pick a district. Choose a team and kit, then press **Enter** to create a room. Press **C** to copy the six-character code. Friends choose **Join with code**, paste with **Ctrl+V** and press **Enter**. The host presses **Enter** to start. Bots fill empty seats.
+**To play with friends**, choose **Host a private match**. Choose a team and kit, then press **Enter** to create a room. Press **C** to copy the six-character code. Friends choose **Join with code**, paste with **Ctrl+V** and press **Enter**. The host presses **Enter** to start. Bots fill empty seats.
 
 **[Download the Windows installer](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe)**. Open the EXE, choose **Install** and then **Finish** to play. Setup includes the game and adds it to the Start menu for your Windows account. You can also add a desktop shortcut. Allow 700 MB of free disk space on 64-bit Windows 10 or 11 with .NET Framework 4.8.
 
@@ -22,7 +22,7 @@ Use **V** to talk through your Windows default microphone in an online room. **F
 
 ## Twin Houses
 
-For a solo round, choose **Twin Houses vs bots** or press **5** on the main menu. Outnumber the enemy in [House 16 or 17](House17.md) for eight seconds, then own the site at the bell. Both floors and the rubble count. Leaders and riflemen can hold **6** at a nearby surface for five seconds to plant a charge. Move clear during the five-second fuse. **Tab** shows the live K/D report.
+For a solo round, choose **Play vs bots** or press **1**. Press **4** for the demolition sandbox. Outnumber the enemy in [House 16 or 17](House17.md) for eight seconds, then own the site at the bell. Both floors and the rubble count. Leaders and riflemen can hold **6** at a nearby surface for five seconds to plant a charge. Move clear during the five-second fuse. **Tab** shows the live K/D report.
 
 Tram 17 breaks apart in five sections. A charge on the wall below a window opens a way in. A direct dive or a charge on the floor can open a crossing. The map shows what remains.
 
@@ -39,9 +39,7 @@ Squad leads can call support from indoors or at spawn. Press **M**, choose a wea
 
 **M** shows the district even while rearming. **F7** switches between a fresh bot round and unlimited demolition offline. Online play continues while menus are open.
 
-## Dispatch
-
-Pick up the satchel by walking over it and take it back to your desk. Your location pulses to the other side about every four seconds while carrying it. First to three wins. If time expires after seven minutes, the squad with the most deliveries wins. A tie adds up to 90 seconds of sudden death. After dying you stay with your soldier for ten seconds. Reinforcements arrive three seconds later.
+## Controls
 
 | Keys | Match controls |
 | --- | --- |
@@ -55,11 +53,12 @@ Pick up the satchel by walking over it and take it back to your desk. Your locat
 | X / M / Tab | Mark a location / tactical map / hold for score and K/D, including in the pause menu. Tab + C copies the invite. |
 | V / F10 | Hold to talk to your squad / mute radio |
 | B as leader | Place a three-use relay or pack it up nearby |
-| 4 / 5 as leader | Select smoke or mortars and click on open ground |
+| 4 as leader | Select smoke and click on open ground |
+| 6 as leader or rifleman | Hold for five seconds to plant an explosive satchel |
 | Space while down | Prefer home or a safe relay |
 | H / F8 / F3 / Esc | Controls / hide HUD / performance / menu |
 
-In matches and on the firing range, tap **C** to crouch or **Z** to go prone while running. You can keep holding Shift. Release it and press it again while moving forward to stand and sprint. **Ctrl** crouches only while held. From prone, **C** brings you up to a crouch and **Z** stands you up.
+Tap **C** to crouch or **Z** to go prone while running. You can keep holding Shift. Release it and press it again while moving forward to stand and sprint. **Ctrl** crouches only while held. From prone, **C** brings you up to a crouch and **Z** stands you up.
 
 ### Breaking contact
 
@@ -69,7 +68,7 @@ Once spotted, break sight with a wall or smoke and move to another opening. Bots
 
 ### Choose your kit
 
-Each side has one of each role. All three carry a sidearm and a dressing. The leader and rifleman each get two grenades. Support gets one. A leader can place a wire relay in cover with **B**. It supports three returns. Enemies can jam it by approaching or covering it, and destroy it with gunfire or a blast. Your home shelter remains available. Leaders can spend 35 supply on smoke or 90 on a single mortar barrage per round. Aim at the ground, check the indicator and fire to confirm. Mortars need a clear sky.
+Each side has one of each role. All three carry a sidearm and a dressing. The leader and rifleman each get two grenades. Support gets one. A leader can place a wire relay in cover with **B**. It supports three returns. Enemies can jam it by approaching or covering it, and destroy it with gunfire or a blast. Your home shelter remains available. Leaders can spend 35 supply on smoke. Aim at open ground, check the indicator and fire to confirm. Aircraft and barrages use their own stocks.
 
 | Role | Germany | Soviet Union |
 | --- | --- | --- |
@@ -77,51 +76,6 @@ Each side has one of each role. All three carry a sidearm and a dressing. The le
 | Rifleman | Kar98k | Mosin 91/30 |
 | Support | MG 34 | DP-27 |
 | Sidearm | P38 | TT-33 |
-
-### Districts
-
-| District | Footprint | Routes to try |
-| --- | --- | --- |
-| Machine Works | 64.5 × 68 m | Take the gantry or the steam cellar under the rail yard. |
-| Twin Houses | 64 × 86 m | Two tenements face each other over a stranded tram. Check the upper windows. |
-| Grain Elevator | 70 × 92 m | Cross the conveyor bridge above the yard or thread between the silos. |
-| Volga Landing | 64 × 92 m | The freight sheds cover a flanking path beside the quay. |
-| Station Square | 76 × 90 m | Push through a railway coach or sprint across the fountain square. |
-
-## Firing range
-
-Choose **Firing range** to try weapons on scattered targets or inspect movement. Press **Q** in the range menu to return to the front.
-
-Walk through the breach beneath the yellow crane. Turn left at the workbench, walk past the two soldiers, and take the steel stairs marked **01**. Cross the gantry, descend at **02** and look for the blue tanks in the pump house. Outside, cross the tracks and follow the steps marked **−1**. The cellar connects both ends of the yard. All three elevations are in one scene.
-
-| Input | Action |
-| --- | --- |
-| WASD and mouse | Walk and look. Arrow keys also turn the view. |
-| T | Switch between first person and the third-person movement view |
-| Alt + mouse | Orbit in third person, keeping the soldier's heading. Release Alt to keep the new angle. Alt + arrows also works. |
-| Mouse wheel and middle click | Zoom in or out in third person. Middle-click to reset distance and angle. |
-| Shift + W | Sprint forward, including from crouch or prone |
-| C or Ctrl | Toggle crouch or hold to crouch |
-| Z | Go prone or stand up |
-| Space | Jump or rise from a low stance |
-| Q and E | Lean left and right |
-| Left mouse / R | Shoot / reload |
-| G | Switch between rifle and grenade. Hold left mouse and release to throw. |
-| F5 / F6 | Reset the targets / scatter them again |
-| Right mouse | Hold to shoulder the rifle. First person puts you behind the sights. |
-| V | Lower or raise the rifle |
-| M or Tab | Open the site map. Click a number or location to jump there. |
-| 1, 2, 3, 4 | Rail yard, machine hall, gantry, steam cellar |
-| 5, 6, 7 | Pump house, gatehouse, uniform studies |
-| P | Hide or show both uniform studies |
-| H and F3 | Toggle the overlay and the frame-time display respectively |
-| − and + | Adjust mouse sensitivity |
-| Esc or F1 | Open the controls, resume, or close the map |
-| Esc then Q | Return to the main menu |
-
-Press **7** to show both soldiers with the rifle lowered. Walk out of the display area to restore the previous rifle preference. To check how easily the figures can be distinguished from different angles, try viewing them from the far stairway and from across the factory floor.
-
-For a side view of your stride, start in the rail yard with **1**, tap **T**, then hold **Alt** while turning the camera a quarter turn. Release Alt and hold **W**. Try walking, sprinting, crouching and crawling on the same line. The camera moves closer at walls. If there is no room behind you it uses your eyes until the view clears. This camera is for local movement review.
 
 ## Build and test
 
@@ -149,11 +103,11 @@ See the [Windows setup guide](Unreal/Setup/README.md) for the NSIS build, instal
 - **Test** and **Verify** accept `-TestFPS` from 30 to 240 for fixed simulation time steps. Use F3 during normal play to check actual performance. Tests exercise the character capsule over both staircases, the gantry, the underground passage, the wings and blocked edges. Controller events are injected into the test player inside Unreal.
 - **Districts** captures four views per map. **Survey** saves 43 views and a scene report in `Unreal\Saved\Survey`, including both stair edges and the gantry windows. **Film** records a 36-second first- and third-person walkthrough including game audio. Supply `-FFmpeg` if FFmpeg with libx264 is outside the system path. Film writes 1,080 PNGs to `Unreal\Saved\Tour` before creating `Unreal\Saved\Machine-Works.mp4`.
 
-The [Dispatch recorder](Unreal/Tools/Press/README.md) captures the gameplay trailer from seeded offline matches. It is separate from the older Machine Works tour.
+The [Twin Houses trailer recorder](Unreal/Tools/Press/README.md) captures offline gameplay and staged shots in the Unreal editor. It has no online camera controls.
 
 ### Match tests
 
-The Windows client and Linux worker compile the same C++ in `Private/Play`. Offline matches use it in the client process. Online, the server validates movement, shots, explosives, support calls, relay placement, respawns and scoring. Clients predict their own movement and interpolate the rest. The private service runs a fixed 50 Hz match clock and sends state at 25 Hz. Capacity per match is six seats. See the [playtest results and reproduction steps](Field/Playtest.md) for the five districts, private rooms, frame times and balance.
+The Windows client and Linux worker compile the same C++ in `Private/Play`. Offline matches use it in the client process. Online, the server validates movement, shots, explosives, support calls, relay placement, respawns and scoring. Clients predict their own movement and interpolate the rest. The private service runs a fixed 50 Hz match clock and sends state at 25 Hz. Capacity per match is six seats. See the [Twin Houses test results](House17.md#private-room-and-demolition-checks) for the current support limits, bot rounds and reproduction steps.
 
 ```powershell
 .\Field\Check.ps1 -Suite rules,contacts,wire,delay,routes
@@ -164,18 +118,23 @@ node Field/Results.mjs scratch/Field/validation-rounds.csv scratch/Field/replica
 The first command exercises game rules, bot spotting, packet validation, simulated network conditions and map navigation. The next two run and summarize 1,850 seeded bot rounds. The build uses the Visual Studio 2022 CMake tools. The live check below contacts the room server. It launches six Shipping clients in their own user directories and uses synthetic tones for radio.
 
 ```powershell
-.\Unreal\Tools\Peers.ps1 -Peers 6 -District 0 -WithSound -FullMatch
+.\Unreal\Tools\Peers.ps1 -HoldHouse -Peers 6 -WithSound -FullMatch
 ```
 
-Omit `-FullMatch` for the host handover and rejoin drill. Add `-NoPhotos` to measure session pacing without screenshot capture. Use districts 0 through 4 in the order above. The full test checks every client's result, totals and return to the private lobby.
+Omit `-FullMatch` for the host handover and rejoin drill. Add `-NoPhotos` to measure session pacing without screenshot capture. Use `node Field/HouseProof.mjs` with the built worker and dependencies installed by `npm ci --prefix Field --ignore-scripts`. The `--endurance` option exercises three simultaneous six-seat rooms on loopback. The full-round peer drill checks both squads’ five flights, three barrages and shared geometry.
 
-For Twin Houses run `./Unreal/Tools/Peers.ps1 -HoldHouse -Peers 6 -FullMatch` against a compatible host. Omit `-HoldHouse` for Dispatch. Use `-Peers 1 -FullMatch` to play against five hosted bots or `-Peers 6 -FullMatch -HeadlessGuests` to test five independent guest clients without drawing five extra views. Add `-HostHeight 1080` for a 1920 × 1080 host.
-
-Run `./Unreal/Tools/FrameTimes.ps1 -Height 1080` to measure complete offline rounds in real time. The test is uncapped unless you add a frame limit such as `-Limit 90`. See the [display limits on the test PC](Field/Playtest.md#display-limits-on-the-test-pc) before trying higher resolutions. Use `./Unreal/Tools/FallViews.ps1 -District 1 -Height 1440` to repeat eight controlled falls and respawns at a fixed simulation step. Add `-Photos` to the latter for pictures. Capture stalls affect those timings.
-
-After building the worker, run `npm ci --prefix Field --ignore-scripts` then `node Field/Prove.mjs` and `node Field/HouseProof.mjs` for local room tests. Add `--capacity` to the latter to exercise three simultaneous six-seat matches. To regenerate the controls guide use `python Field/FieldGuide.py` with ReportLab. For the five district sheets, run `./Field/Check.ps1 -Suite sheets` to export the playable ground and routes from the game. Then run `python Field/DistrictGuide.py` with Pillow and ReportLab. Both guides are written to `output/pdf` and `Field/Depot`.
+The archived Dispatch suite uses an isolated worker with `node Field/Prove.mjs`. Only loopback regression fixtures opt in to the archived rules. Offscreen fixtures still exercise the original districts. Generate the public controls guide with `python Field/FieldGuide.py` and ReportLab.
 
 ## Layout and rendering
+
+Twin Houses builds its street and sightlines at the start of play. The empty Entry map in the editor is expected. Start with the following files under `Unreal/Source/RuinsOfStalingrad/Private`.
+
+- `Play/HouseTrial.h` and `.cpp` control occupation, planting, the two independent support budgets and the round clock. `Play/HouseAssault.cpp` handles bot orders.
+- `Play/Breakage.cpp` resolves structural damage. `Play/Tram.cpp` handles individual carriage parts. Keep hit tests, movement surfaces and cover in sync with the result.
+- `Play/HouseWire.cpp` carries the state to joining clients. `Desk/HouseLoad.cpp` restores spent sections, the tram, lights, rubble and craters. Test an arrival during a strike and compare it with the view from an existing seat.
+- `Desk/HouseHUD.cpp` and `Desk/StrikeChart.h` show the objective, support map and available orders. The offline trailer setups in `Desk/HouseTrailer.cpp` require an editor build.
+
+### Archived movement range
 
 The original range occupies about 68 × 34 m within Machine Works, with the gantry at +4.20 m and the cellar at −3.36 m. The districts are generated at startup from C++ geometry in `Unreal/Source/RuinsOfStalingrad/Private/Art`. The editor's empty Entry map is expected until play begins. Coordinates in that directory are metres. `Site.cpp` converts them to Unreal centimetres.
 

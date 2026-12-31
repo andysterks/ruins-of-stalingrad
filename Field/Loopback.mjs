@@ -7,13 +7,15 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
 
-export async function loopback() {
+export async function loopback({ archive = false } = {}) {
     const endpoint = createServer();
     endpoint.listen(0, '127.0.0.1');
     await once(endpoint, 'listening');
     const port = endpoint.address().port;
     await new Promise(resolve => endpoint.close(resolve));
-    const gateway = spawn(process.execPath, [fileURLToPath(new URL('./gateway.mjs', import.meta.url))], {
+    const flags = [fileURLToPath(new URL('./gateway.mjs', import.meta.url))];
+    if (archive) flags.push('--archive-fixture');
+    const gateway = spawn(process.execPath, flags, {
         windowsHide: true,
         env: { ...process.env, RUINS_PORT: String(port) },
         stdio: ['ignore', 'pipe', 'inherit']

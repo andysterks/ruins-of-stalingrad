@@ -1,4 +1,4 @@
-"""Build the Windows pocket guide for Dispatch and Twin Houses with Python and ReportLab."""
+"""Build the Windows pocket guide for Twin Houses with Python and ReportLab."""
 from pathlib import Path
 import shutil
 from reportlab.pdfgen.canvas import Canvas
@@ -11,7 +11,7 @@ OUT = ROOT.parent / 'output' / 'pdf' / 'controls.pdf'
 OUT.parent.mkdir(exist_ok=True, parents=True)
 width, height = letter
 p = Canvas(str(OUT), pagesize=letter, pageCompression=1, invariant=1)
-p.setTitle("Dispatch and Twin Houses | Ruins of Stalingrad")
+p.setTitle("Twin Houses | Ruins of Stalingrad")
 p.setAuthor("Ruins of Stalingrad")
 p.setSubject("Windows controls, private rooms and rules for three against three")
 paper, ink, secondary = '#faf8f0', '#17211f', '#3c4d4f'
@@ -34,30 +34,27 @@ def text(x, baseline, s, face=sans, size=11, color=ink, align='left', fits=None)
     p.drawString(x, height-baseline, s)
 
 
-def stamp(x, y):
-    rect(x, y, 40, 27, gold)
-    rect(x+2, y+2, 36, 23, ink)
-    p.setStrokeColor(HexColor(gold))
-    p.setLineWidth(2)
-    for a, b in ((1, 1), (39, 1)):
-        p.line(x+a, height-y-b, x+20, height-y-15)
-    for a, b in ((1, 26), (39, 26)):
-        p.line(x+a, height-y-b, x+16+(a > 1)*8, height-y-13)
+def houses():
+    for x, rise in [(33, 9), (57, 0)]:
+        rect(x, 29+rise, 17, 32-rise, gold)
+        for j in range(2):
+            for k in range(2):
+                rect(x+3+j*7, 34+rise+k*8, 4, 5, ink)
 
 
 rect(0, 0, width, height, paper)
 rect(0, 0, width, 90, ink)
 rect(0, 90, width, 3, gold)
-stamp(33, 32)
+houses()
 text(91, 34, 'RUINS OF STALINGRAD    /    3 v 3', mono, 11, gold)
-text(90, 64, 'Dispatch', bold, 28.5, paper)
+text(90, 64, 'Twin Houses', bold, 28.5, paper)
 text(579, 38, 'FIELD GUIDE', bold, 13.5, paper, 'right')
 text(579, 58, 'WINDOWS   /   01', mono, 10.4, gold, 'right')
 
 for index, (x, label, paragraph) in enumerate([
-    (32, 'Recover', ('Walk over the satchel.', 'Watch for the gold envelope.')),
-    (224, 'Escort', ('A pulse gives the carrier away', 'every four seconds. Keep moving.')),
-    (419, 'Deliver', ('Reach your squad desk.', 'First to three deliveries wins.')),
+    (32, 'Reach', ('Get to the marked building.', 'House 16 or 17 changes by round.')),
+    (224, 'Capture', ('Outnumber the enemy inside', 'for eight seconds to take it.')),
+    (419, 'Defend', ('Hold the site at the final bell.', 'The rubble still counts.')),
 ]):
     text(x, 124, str(index+1).zfill(2), mono, 11.5, brass)
     text(x+23, 125, label, bold, 15)
@@ -106,8 +103,8 @@ controls(32, 398, 'Squad', [
 controls(318, 398, 'Squad lead', [
     ('B', 'Place or pack up a wire relay'),
     ('4', 'Select a smoke screen'),
-    ('5', 'Select one mortar barrage'),
-    ('Left mouse', 'Confirm support on open ground'),
+    ('5 / 7', 'Stuka / four-bomb run'),
+    ('8 / 9', 'Mortars / artillery'),
 ], brass)
 text(318, 506, 'A relay can bring back three soldiers. Enemy', sans, 10.65, secondary, fits=262)
 text(318, 521, 'sightlines can jam it. Shooting it can destroy it.', sans, 10.65, secondary, fits=262)
@@ -115,10 +112,10 @@ rect(32, 546, 548, 1, thin)
 text(32, 577, 'Start a private match', bold, 17.5)
 text(580, 576, 'F2   /   SET CALL SIGN', mono, 10.3, brass, 'right')
 for i, (key, line) in enumerate([
-    ('HOST', 'Host a private match. Choose Twin Houses or Dispatch. Create a room and press C for the code.'),
+    ('HOST', 'Choose Host a private match. Pick a kit, create the room and press C to copy the code.'),
     ('JOIN', 'Choose Join with code. Paste with Ctrl+V, press Enter and pick a vacant kit.'),
     ('START', 'The host presses Enter. Bots fill open seats. Late arrivals can take over for a bot.'),
-    ('SOLO', 'Choose Dispatch vs bots for a full round or Firing range for a practice session.'),
+    ('SOLO', 'Press 1 to play vs bots or 4 for the demolition sandbox. Both use the same street.'),
 ]):
     text(32, 600+20*i, key, mono, 10.35, sea)
     text(97, 600+20*i, line, sans, 10.65, ink, fits=483)
@@ -137,19 +134,15 @@ p.showPage()
 rect(0, 0, width, height, paper)
 rect(0, 0, width, 90, ink)
 rect(0, 90, width, 3, gold)
-for x, rise in [(33, 9), (57, 0)]:
-    rect(x, 29+rise, 17, 32-rise, gold)
-    for j in range(2):
-        for k in range(2):
-            rect(x+3+j*7, 34+rise+k*8, 4, 5, ink)
+houses()
 text(91, 34, 'RUINS OF STALINGRAD    /    PRIVATE ROOMS + BOTS', mono, 11, gold)
-text(90, 64, 'Twin Houses', bold, 28.5, paper)
+text(90, 64, 'Fire support', bold, 28.5, paper)
 text(579, 38, 'FIELD GUIDE', bold, 13.5, paper, 'right')
 text(579, 58, 'WINDOWS   /   02', mono, 10.4, gold, 'right')
 
 text(32, 126, 'Own the house at the bell', bold, 17.5)
 for i, s in enumerate([
-    'Host a private match and leave Twin Houses selected, or choose Twin Houses vs bots to play solo.',
+    'Take a squad lead seat in a private match, or choose Play vs bots to lead your own squad.',
     'Each round marks House 16 or 17. Outnumber the enemy inside for eight seconds to capture it.',
     'Both floors and the rubble count. Whoever owns the site at seven minutes wins. If the house is still',
     'neutral, the first capture in overtime wins.',
@@ -215,7 +208,7 @@ controls(318, 412, 'On the ground', [
 rect(32, 586, 548, 1, thin)
 text(32, 616, 'Try a breach', bold, 17.5)
 for i, s in enumerate([
-    'Pick leader or rifleman. Press F7 in a bot round for unlimited demolition. Aim at a wall or beam',
+    'Leaders and riflemen carry charges. Try the demolition sandbox first. Aim at a wall or beam',
     'within 2.4 m and hold 6 for five seconds. When the fuse starts, you have five seconds to get clear.',
     'Try a second charge beside the opening. Walk onto the rubble and press Z to take cover.',
 ]):

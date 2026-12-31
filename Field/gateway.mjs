@@ -14,6 +14,9 @@ const fault = { version: 1, missing: 2, full: 3, taken: 4, host: 5, busy: 6, clo
 const roomStatus = { lobby: 0, active: 1, ended: 2 };
 const file = path => fileURLToPath(new URL(path, import.meta.url));
 const port = Number(process.env.RUINS_PORT || 3264);
+// Old rooms are available only to the isolated, ephemeral regression worker.
+// The live service and a normal developer server expose just Twin Houses.
+const archive = process.argv.includes('--archive-fixture') && port !== 3264;
 const executable = process.env.RUINS_FIELD || (process.platform === 'win32'
     ? file('../scratch/Field/Release/ruins-field.exe') : file('./ruins-field'));
 const rooms = new Map(), codes = new Map();
@@ -126,10 +129,8 @@ function handle(ws, msg, isBinary) {
     if (op === 7 && n === 1) return exit(ws);
     if (op === 1 || op === 2) {
         if (room || --ws.attempts < 0 || n < 2) return ws.close(1008);
-        // A 0.5.0 client advertises version 5 when joining either mode.
-        // It still speaks Dispatch 4, but cannot host or enter a version 6 street.
-        const dispatchGuest = op === 2 && msg[1] === 5;
-        if (msg[1] !== protocol && msg[1] !== houses && !dispatchGuest) return refuse(ws, fault.version);
+        const oldClient = archive && (msg[1] === protocol || (op === 2 && msg[1] === 5));
+        if (msg[1] !== houses && !oldClient) return refuse(ws, fault.version);
         const base = op === 1 ? 4 : 9;
         if (n < base || n > base + tagLength) return ws.close(1008);
         const tag = msg.toString('latin1', base);
@@ -244,7 +245,7 @@ setInterval(() => {
     }
 }, 1000);
 const files = new Map();
-for (const name of ['index.html', 'square.jpg', 'works.jpg', 'landing.jpg', 'grain.jpg', 'houses.jpg', 'game.jpg', 'wordmark.svg', 'letter.svg', 'controls.pdf', 'districts.pdf', 'film.js', 'dispatch.vtt']) {
+for (const name of ['index.html', 'twin-houses.jpg', 'house-before.jpg', 'house-after.jpg', 'wordmark.svg', 'letter.svg', 'controls.pdf', 'film.js', 'twin-houses.vtt']) {
     const path = file('./Depot/' + name);
     const mime = { html: 'text/html; charset=utf-8', jpg: 'image/jpeg', svg: 'image/svg+xml', pdf: 'application/pdf', js: 'text/javascript; charset=utf-8', vtt: 'text/vtt; charset=utf-8' };
     if (existsSync(path)) files.set('/ruins/' + (name === 'index.html' ? '' : name), [mime[name.split('.').at(-1)], readFileSync(path)]);
@@ -256,7 +257,8 @@ const http = createServer({ requestTimeout: 6000, headersTimeout: 5000, maxHeade
     if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
     if (req.url === '/ruins/healthz') {
         res.writeHead(ready && !stopping ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        return res.end(JSON.stringify({ ready: ready && !stopping, protocol, districts, houses }));
+        return res.end(JSON.stringify({ ready: ready && !stopping,
+            protocol: archive ? protocol : houses, districts: archive ? districts : 1, houses }));
     }
     const asset = files.get(req.url.split('?')[0]);
     if (!asset) return res.writeHead(404).end();

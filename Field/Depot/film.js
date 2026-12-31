@@ -1,3 +1,24 @@
+const comparison = document.querySelector('.compare');
+const divider = comparison.querySelector('input');
+function split() {
+    const percent = divider.valueAsNumber;
+    comparison.style.setProperty('--split', percent + '%');
+    comparison.querySelector('.before').hidden = percent < 26;
+    comparison.querySelector('.after').hidden = percent > 74;
+    divider.setAttribute('aria-valuetext', percent + '% before, ' + (100 - percent) + '% after');
+}
+divider.addEventListener('input', split);
+window.addEventListener('pageshow', split);
+split();
+
+const support = document.getElementById('support');
+function expandOrders() {
+    if (location.hash === '#support') support.open = true;
+}
+document.querySelector('a[href="#support"]').addEventListener('click', () => { support.open = true; });
+window.addEventListener('hashchange', expandOrders);
+expandOrders();
+
 // Keep the native MP4 link as a fallback. No media loads on the download
 // page until the visitor actually elects to play the film.
 const watch = document.getElementById('watch');

@@ -11,9 +11,15 @@ namespace Dispatch
 enum class EPage { Front, Solo, Host, Join, Wait, Room, Playing, Options, Orders, Finished, Range, Break, Exit, Tag };
 enum class EAction
 {
-    None, Solo, Private, Join, Range, Houses, Options, Orders, Quit, Yes, Back, Confirm, Paste, Copy,
+    None, Solo, Private, Join, Range, Houses, Sandbox, Options, Orders, Quit, Yes, Back, Confirm, Paste, Copy,
     Mode, Map, Seat, Start, Return, Continue, Rematch, Mute, Volume, VoiceLevel, Sensitivity, Zoom,
     Effects, Window, Stats, Sync, Captions, CodeClear, MapPrev, MapNext, Quality, Cap, Defaults, Name, SaveName, ClearName
+};
+// The visible menu and controller must agree. Other districts and the old
+// firing range stay available only to unattended regression fixtures.
+inline constexpr EAction FrontItems[]={
+    EAction::Houses,EAction::Private,EAction::Join,EAction::Sandbox,
+    EAction::Orders,EAction::Options,EAction::Quit
 };
 struct FSelection
 {
@@ -51,7 +57,7 @@ public:
     double Lifetime=0.,Elapsed=0.,Notice=0.,PageTime=0.,LastFrame=0.,ElapsedMatch=0.;
     int Map=0,Slot=1,Choice=0;
     float FOV=82.f;
-    bool HoldMode=false;
+    bool HoldMode=true;
     int DispatchMap=0;
     bool Guide=false,MapOpen=false,Roster=false,Clean=false,FocusOK=false;
     Volga::Play::Angles Aim{0.,0.};

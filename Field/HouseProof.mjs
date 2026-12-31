@@ -178,17 +178,36 @@ async function testCapacity() {
 
 async function prove() {
     const health = await (await fetch(target.replace(/^ws/, 'http').replace('/play', '/healthz'))).json();
-    assert.equal(health.houses, version);
+    assert.deepEqual(health, { ready: true, protocol: version, districts: 1, houses: version });
+    const depot = target.replace(/^ws/, 'http').replace(/play$/, '');
+    const page = await (await fetch(depot)).text();
+    assert.match(page, /Twin Houses/);
+    assert.match(page, /href="twin-houses\.mp4"/);
+    assert.match(page, /satchel/i);
+    assert.doesNotMatch(page, /dispatch|districts\.pdf|carry (the )?papers/i);
+    for (const name of ['dispatch.vtt', 'districts.pdf', 'works.jpg', 'landing.jpg', 'grain.jpg', 'square.jpg']) {
+        assert.equal((await fetch(depot + name, { method: 'HEAD' })).status, 404, name);
+    }
+    for (const [name, mime] of [['controls.pdf', 'application/pdf'], ['film.js', 'text/javascript'],
+        ['house-before.jpg', 'image/jpeg'], ['house-after.jpg', 'image/jpeg'],
+        ['twin-houses.jpg', 'image/jpeg'], ['twin-houses.vtt', 'text/vtt']]) {
+        const asset = await fetch(depot + name, { method: 'HEAD' });
+        assert.equal(asset.status, 200, name);
+        assert.equal(asset.headers.get('content-type').split(';')[0], mime, name);
+        assert(Number(asset.headers.get('content-length')) > 0);
+    }
     const group = await Promise.all(Array.from({ length: 8 }, client));
     const [host, lead, rifle, , , , control, spare] = group;
     const squad = group.slice(0, 6);
     host.send(1, version, 1, 0);
     control.send(1, version, 1, 1);
     await wait(() => host.code && control.code, 'create houses');
+    spare.send(1, 4, 1, 0); // Even the old paper game on this same street is hidden.
+    spare.send(1, version, 2, 0);
     spare.send(2, 4, 255, ...host.code);
     spare.send(2, 5, 255, ...host.code);
     host.send(4, 2);
-    await wait(() => spare.rejection.filter(n => n === 1).length === 2 && host.rejection.includes(8), 'legacy and map guards');
+    await wait(() => spare.rejection.filter(n => n === 1).length === 3 && spare.rejection.includes(8) && host.rejection.includes(8), 'legacy and map guards');
     for (let i = 1; i < 6; ++i) squad[i].send(2, version, i, ...host.code);
     await wait(() => squad.every((c, i) => c.mask === 63 && c.seat === i), 'six seats');
     // Keep the second street neutral during the longer warmup.

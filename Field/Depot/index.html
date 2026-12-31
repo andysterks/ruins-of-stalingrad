@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ruins of Stalingrad | Download for Windows</title>
 <meta name="theme-color" content="#101718">
-<meta name="description" content="A free 3v3 first-person shooter for Windows. Play a private match with friends or go offline with bots across five districts of Stalingrad.">
+<meta name="description" content="Fight over House 16 or 17 in a free 3v3 shooter for Windows. Play with friends or bots and defend the ruins when the walls fall.">
 <meta property="og:title" content="Ruins of Stalingrad">
-<meta property="og:description" content="Play Twin Houses or Dispatch in a private 3v3 match with friends and bots. Free for Windows.">
+<meta property="og:description" content="Twin Houses. Seven minutes to take the house and hold the rubble. Play free on Windows.">
 <meta property="og:url" content="https://tanks.sterkowitz.com/ruins/">
-<meta property="og:image" content="https://tanks.sterkowitz.com/ruins/game.jpg">
-<meta property="og:image:alt" content="A low-poly soldier on the quayside at Volga Landing">
+<meta property="og:image" content="https://tanks.sterkowitz.com/ruins/twin-houses.jpg">
+<meta property="og:image:alt" content="A soldier watches part of House 17 collapse in Twin Houses">
 <meta property="og:type" content="website">
 <link rel="icon" type="image/svg+xml" href="letter.svg">
 <link rel="canonical" href="https://tanks.sterkowitz.com/ruins/">
@@ -26,11 +26,13 @@ svg{flex:none}
 svg.icon{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8}
 h1,h2,h3,p,ul,figure,fieldset{margin:0}
 strong{color:var(--cream);font-weight:600}
+header a,#watch,.bottom{text-shadow:0 1px 4px #060d10,0 0 12px #060d10ac}
+#watch{font-size:15px;gap:12px}#watch span{color:#e2ddd1;font-size:13px}
 #hero{position:relative;isolation:isolate;background:#101718;border-bottom:1px solid var(--line);overflow:hidden}
 .wrap{width:min(100% - var(--gutter) * 2,1350px);margin-inline:auto}
 .scene,.shade{position:absolute;inset:0;height:100%;width:100%;z-index:-1}
 .scene{object-fit:cover;object-position:66% 46%}
-.shade{background:linear-gradient(90deg,rgba(11,18,20,.98) 0%,rgba(11,18,20,.88) 23%,rgba(11,18,20,.73) 35%,rgba(11,18,20,.16) 63%,rgba(11,18,20,0) 73%),linear-gradient(180deg,rgba(11,18,20,.68),rgba(11,18,20,0) 25%,rgba(11,18,20,0) 70%,rgba(11,18,20,.84) 100%)}
+.shade{background:linear-gradient(90deg,rgba(11,18,20,.98) 0%,rgba(11,18,20,.88) 23%,rgba(11,18,20,.73) 35%,rgba(11,18,20,.16) 63%,rgba(11,18,20,0) 73%),linear-gradient(180deg,rgba(11,18,20,.77),rgba(11,18,20,0) 26%,rgba(11,18,20,0) 70%,rgba(11,18,20,.84) 100%)}
 header,nav,.badge,.actions,.frame,.get,.guide,.bottom,.location,.foot,.three,.type,.title{display:flex;align-items:center}
 header,.frame,.bottom,.foot,.title{justify-content:space-between}
 header{min-height:82px;border-bottom:1px solid rgba(255,242,220,.27)}
@@ -61,7 +63,7 @@ section{padding-block:72px 78px}
 .tag{color:var(--brass);margin:0 0 10px;font-size:14px;letter-spacing:.12em}
 h2{font-size:clamp(32px,3.55vw,52px);letter-spacing:-.04em;font-weight:660;line-height:1.08}
 h3{font-size:23px;margin:0 0 10px;line-height:1.25;letter-spacing:-.022em}
-#enter p,#kits article p,#districts figcaption,details p{color:var(--silver)}
+#enter p,#rules figcaption,details p{color:var(--silver)}
 .three{align-items:flex-start;gap:clamp(25px,4vw,64px)}
 .three article{flex:1;min-width:0}
 .three .digit{display:flex;align-items:center;gap:15px;color:var(--brass);margin:35px 0 18px;font-size:15px;font-weight:500}
@@ -88,23 +90,24 @@ details{margin-top:32px;padding-top:16px;border-top:1px solid var(--line)}
 summary{cursor:pointer;font-size:16px;color:#dfe5de;width:fit-content}
 summary::marker{color:var(--brass)}
 #enter details p{padding:12px 0 0;font-size:15px;max-width:78ch}
-#districts{background:#1c2526;border-block:1px solid var(--line)}
-.gallery{display:grid;grid-template-columns:34% 1fr;grid-template-rows:auto repeat(5,1fr);align-items:stretch;column-gap:5%;border:0;padding:0;min-width:0}
-.gallery h2{padding-bottom:27px}
-.gallery input,.assist{position:absolute;left:-10000px}
-.gallery figure{grid-area:1/2/7/3;display:none;align-self:center;min-width:0}
-.gallery input:checked+label+figure{display:block}
-.gallery img{width:100%;height:auto;background:#131919}
-.gallery label{grid-column:1;cursor:pointer;display:flex;align-items:center;gap:clamp(12px,2vw,25px);border-top:1px solid var(--line);padding:12px 8px;color:#b2c1bf;font-size:clamp(18px,1.82vw,27px);letter-spacing:-.015em}
-.gallery label span{font:500 16px var(--type);color:var(--muted)}
-.gallery label:after{content:"";width:9px;height:9px;margin-left:auto;transform:rotate(45deg);border:solid transparent;border-width:2px 2px 0 0}
-.gallery label:hover{color:var(--cream)}
-.gallery input:checked+label,.gallery input:checked+label span{color:var(--brass)}
-.gallery input:checked+label:after{border-color:currentColor}
-.gallery figcaption{font-size:16px;line-height:1.4;margin-top:15px}
-.gallery .atlas{display:inline-flex;align-items:center;gap:8px;min-height:38px;margin-top:5px;color:var(--brass);font:600 13px/1.3 var(--type);letter-spacing:.055em;text-decoration:none;text-transform:uppercase}
-.atlas svg.icon{width:17px}
-.atlas:hover,.atlas:focus-visible{color:var(--cream);text-decoration:underline;text-underline-offset:4px}
+.assist{position:absolute;left:-10000px}
+#rules{background:#1c2526;border-block:1px solid var(--line)}
+#rules .wrap{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:6%;align-items:center}
+#rules h2{margin:12px 0 22px;max-width:12em}
+#rules .rule{max-width:29em;margin-top:15px;color:var(--silver);text-wrap:pretty}
+#rules a{color:var(--brass);text-decoration:none;display:inline-flex;gap:9px;align-items:center;margin-top:25px;padding-bottom:4px;border-bottom:1px solid #f4b85e99}
+#rules a:hover{color:var(--cream)}
+.compare{--split:47%;position:relative;background:#0b1214;isolation:isolate;outline:1px solid var(--line);overflow:hidden;aspect-ratio:16/9}
+.compare img{display:block;width:100%;height:100%}
+.compare .old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.compare .line{position:absolute;inset:0 auto 0 var(--split);width:2px;transform:translateX(-50%);background:#fff4df;box-shadow:0 0 9px #0008}
+.compare .handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#101718f0;border:2px solid var(--cream);border-radius:50%;width:44px;height:44px;display:grid;place-items:center}
+.compare input{position:absolute;cursor:ew-resize;margin:0;width:100%;height:100%;inset:0;opacity:0;touch-action:pan-y}
+.compare:has(input:focus-visible){outline:3px solid var(--brass);outline-offset:4px}
+.compare:is(:hover,:focus-within) .handle{color:var(--brass);border-color:currentColor}
+.compare .label{position:absolute;background:#101718db;font:600 12px var(--type);text-transform:uppercase;letter-spacing:.085em;color:var(--cream);padding:6px 10px;top:14px}
+.label.before{left:14px}.label.after{right:14px}
+#rules figcaption{font-size:14px;line-height:1.35;margin-top:13px}
 .foot{font-size:12px;border-top:1px solid var(--line);gap:23px;flex-wrap:wrap;padding-block:24px 30px;color:#bbc7c4}
 .foot a{color:var(--cream)}
 .foot a:hover{color:var(--brass)}
@@ -113,24 +116,21 @@ summary::marker{color:var(--brass)}
 @media(max-width:1120px){
  .frame{min-height:465px;padding-block:62px 34px}
  .actions{gap:20px}.get{font-size:16.5px;min-height:57px;padding-inline:19px}
- .lead{width:58%}.guide{font-size:12px}
+ .lead{width:58%}.guide{font-size:12px}#watch{font-size:13px;gap:9px}
  .scene{object-position:59% 48%}
  .pitch{font-size:19px;max-width:22em}
- .gallery{column-gap:4%;grid-template-columns:35% 1fr}
- .gallery label{padding:10px 4px}
- .gallery h2{padding-bottom:21px}
  .three{gap:28px}h3{font-size:21px}body{font-size:16px}
 }
 @media(max-width:860px){
+ #rules .wrap{grid-template-columns:1fr;gap:26px}
+ #rules .rule,#rules h2{max-width:none}#rules h2{margin-bottom:10px}
+ #rules a{margin-top:16px}
+
  :root{--gutter:5vw}
  .lead{width:60%}.frame{min-height:428px}
  .scene{object-position:57% 40%}
  .pitch{font-size:18px;max-width:20em}
  .tag{font-size:12.5px}h2{font-size:34px}
- .gallery{grid-template-columns:34% 1fr}
- .gallery label{font-size:17px;gap:12px;padding-block:10px}
- .gallery label span{font-size:14px}
- .gallery figcaption{font-size:14.5px}
  .title{align-items:flex-start}
  .three .digit{margin-top:27px}
  header{min-height:68px}
@@ -140,12 +140,12 @@ summary::marker{color:var(--brass)}
 @media(max-width:700px){
  :root{--gutter:6vw}
  .lead{width:100%;max-width:none}
- .badge{font-size:13px;gap:8px}.badge svg{width:25px}
- nav a{font-size:12px;letter-spacing:.045em}nav{gap:19px}
+ .badge{font-size:12px;gap:7px;letter-spacing:.06em}.badge svg{width:25px}
+ nav a{font-size:11px;letter-spacing:.025em}nav{gap:13px}
  .minor{font-size:12.5px}
  nav a:first-child,.location{display:none}
- .scene{height:clamp(310px,93vw,400px);object-position:79% 44%}
- .shade{background:linear-gradient(180deg,rgba(11,18,20,.77) 0,#10171805 89px,transparent 24%,#101718 100%);height:clamp(310px,93vw,400px)}
+ .scene{height:clamp(310px,93vw,400px);object-position:76% 44%}
+ .shade{background:linear-gradient(180deg,rgba(11,18,20,.86) 0,#10171805 99px,transparent 24%,#101718 100%);height:clamp(310px,93vw,400px)}
  header{min-height:60px}
  .frame{min-height:auto;padding-block:clamp(174px,46vw,235px) 28px}
  .pitch{margin-top:22px;max-width:28em;font-size:18px}
@@ -154,16 +154,10 @@ summary::marker{color:var(--brass)}
  .bottom{justify-content:center;padding-bottom:22px}
  .type{font-size:11px;letter-spacing:.045em;gap:5px}
  section,#enter{padding-block:42px}
+ .compare .label{font-size:10px;top:9px;padding:5px 7px}.label.before{left:9px}.label.after{right:9px}
  .three{display:block}.three .digit{margin-block:23px 11px;font-size:14px}
  h2{font-size:32px}h3{margin-bottom:5px}
  #enter p{max-width:none}.title .guide{display:none}
- .gallery{display:flex;flex-wrap:wrap;column-gap:14px;row-gap:3px}
- .gallery h2{width:100%;padding-bottom:14px}
- .gallery label{font-size:15.5px;padding:5px 0;border:0;border-bottom:2px solid transparent}
- .gallery input:checked+label{border-color:var(--brass)}
- .gallery label:after,.gallery label span{display:none}
- .gallery figure{order:2;width:100%;margin-top:14px}
- .gallery figcaption{font-size:15.5px;margin-top:12px}
  .foot{gap:17px;font-size:12px}.foot p{width:100%}
 }
 </style>
@@ -171,40 +165,61 @@ summary::marker{color:var(--brass)}
 <body>
 <main>
   <div id="hero">
-    <img class="scene" src="game.jpg" fetchpriority="high" width="2400" height="1350" alt="">
+    <img class="scene" src="twin-houses.jpg" fetchpriority="high" width="1920" height="1080" alt="">
     <div class="shade"></div>
     <div class="wrap">
       <header>
-        <a class="badge" href="#hero" aria-label="Dispatch home"><svg class="icon" viewBox="0 0 34 25" aria-hidden="true"><path d="M2 2.5h30v20H2zM2 3l15 11.7L32 3M2 22l12-10m6 0 12 10"/></svg>Dispatch</a>
+        <a class="badge" href="#hero" aria-label="Twin Houses home"><svg viewBox="0 0 38 30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 9H17V29H1ZM4 13v4h3v-4zM11 13v4h3v-4zM4 21v4h3v-4zM11 21v4h3v-4zM20 1H36V29H20ZM23 5v4h3V5zM30 5v4h3V5zM23 13v4h3v-4zM30 13v4h3v-4zM23 21v4h3v-4zM30 21v4h3v-4z"/></svg>Twin Houses</a>
         <nav aria-label="Game">
-          <a href="#enter">How to play</a>
-          <a href="#districts">Maps</a>
+          <a href="#enter">Play together</a>
+          <a href="#rules">How to win</a>
           <a href="controls.pdf">Controls<span class="assist"> (PDF)</span></a>
         </nav>
       </header>
       <div class="frame">
         <div class="lead">
           <h1><img width="1405" height="330" alt="Ruins of Stalingrad" src="wordmark.svg"></h1>
-          <p class="pitch">Hold a house as it crumbles around you, or carry dispatches across five districts. Play 3v3 with friends or bots.</p>
+          <p class="pitch">You have seven minutes to take House 16 or 17. Hold what’s left when the bell rings.</p>
           <div class="actions">
             <a class="get" href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M6.5 10.25 12 16l5.5-5.75M3 16v5h18v-5"/></svg>
               Download for Windows
             </a>
-            <a class="guide" id="watch" href="dispatch.mp4"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.3"/><path d="M10 7.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg>Watch trailer <span>0:43</span></a>
+            <a class="guide" id="watch" href="twin-houses.mp4"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.3"/><path d="M10 7.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg>Watch trailer <span>0:55</span></a>
           </div>
           <p class="minor">Free &nbsp; / &nbsp; 64-bit EXE &nbsp; / &nbsp; <a href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest">Build 0.5.1</a></p>
         </div>
       </div>
       <div class="bottom">
-        <span class="type">Private rooms<i></i>Squad voice<i></i>Offline bots</span>
-        <span class="location"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9c0 5-8 13-8 13S4 14 4 9a8 8 0 1 1 16 0Z"/><circle cx="12" cy="9" r="2.7"/></svg>Volga Landing &nbsp; / &nbsp; October 1942</span>
+        <span class="type">3v3<i></i>Squad voice<i></i>Offline bots</span>
+        <span class="location"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9c0 5-8 13-8 13S4 14 4 9a8 8 0 1 1 16 0Z"/><circle cx="12" cy="9" r="2.7"/></svg>Stalingrad &nbsp; / &nbsp; October 1942</span>
       </div>
     </div>
   </div>
+  <section id="rules" aria-labelledby="rule-heading">
+    <div class="wrap">
+      <div>
+        <p class="tag">Twin Houses &nbsp; / &nbsp; Capture and hold</p>
+        <h2 id="rule-heading">The rubble counts.</h2>
+        <p class="rule">Each round marks one house. Outnumber the other squad inside for <strong>eight seconds</strong> to capture it. Both floors count, even if one comes down.</p>
+        <p class="rule">Open a wall with a satchel. Call in artillery or a four-bomb run. Then get inside. Whoever holds the site at the final bell wins, even after a last-second capture.</p>
+        <a href="#support">Squad orders and controls <span aria-hidden="true">↓</span></a>
+      </div>
+      <figure>
+        <div class="compare">
+          <img src="house-after.jpg" alt="A lone soldier holds a mound of brick, timber and plaster" loading="lazy" width="1600" height="900">
+          <img class="old" src="house-before.jpg" alt="House 17 before the walls fall" loading="lazy" width="1600" height="900">
+          <span class="label before">Before</span><span class="label after">After</span>
+          <span class="line" aria-hidden="true"><span class="handle"><svg class="icon" viewBox="0 0 24 24"><path d="M9 6 3 12l6 6M15 6l6 6-6 6"/></svg></span></span>
+          <input type="range" min="0" max="100" value="47" aria-label="How much of the intact house to show" aria-describedby="compare-instructions">
+        </div>
+        <figcaption id="compare-instructions">Drag across House 17 to compare the street before and after the strikes.</figcaption>
+      </figure>
+    </div>
+  </section>
   <section id="enter" class="wrap" aria-labelledby="join-heading">
     <div class="title">
-      <h2 id="join-heading">Get your squad in.</h2>
+      <h2 id="join-heading">Play with friends.</h2>
       <a class="guide" href="controls.pdf"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h10l6 6v14H4zM14 2v6h6M8 12h8m-8 5h8"/></svg>Field guide <span>PDF</span></a>
     </div>
     <div class="three">
@@ -216,7 +231,7 @@ summary::marker{color:var(--brass)}
       <article>
         <div class="digit">02</div>
         <h3>Share a room code</h3>
-        <p>Choose <strong>Host a private match</strong>. Keep Twin Houses or select Dispatch, then create a room. Press <kbd>C</kbd> to copy the code. Friends pick <strong>Join with code</strong> and paste it.</p>
+        <p>Choose <strong>Host a private match</strong>. Create a room. Press <kbd>C</kbd> to copy the code. Friends pick <strong>Join with code</strong> and paste it.</p>
       </article>
       <article>
         <div class="digit">03</div>
@@ -224,13 +239,13 @@ summary::marker{color:var(--brass)}
         <p>Choose squad lead, rifleman or support. The host presses <kbd>Enter</kbd> to start. Bots fill empty seats. Hold <kbd>V</kbd> to talk to your squad.</p>
       </article>
     </div>
-    <details>
-      <summary>Play Twin Houses with friends or bots</summary>
-      <p>Host a private match or choose <strong>Twin Houses vs bots</strong> on the main menu. Outnumber the enemy inside the marked house for eight seconds to capture it. Whoever owns the site at the seven-minute bell wins, even if only rubble remains.</p>
+    <details id="support">
+      <summary>Squad orders, satchels and solo practice</summary>
+      <p>Choose <strong>Play vs bots</strong> to lead a squad offline. Outnumber the enemy inside the marked house for eight seconds to capture it. Whoever owns the site at the seven-minute bell wins, even if only rubble remains.</p>
       <p>Press <kbd>7</kbd> or <kbd>M</kbd> from anywhere, including indoors. Left-click the map for a four-bomb run, or press <kbd>5</kbd> on the map first for a Stuka. Right-click to cancel. Each squad has five flights to split between Stukas and bombing runs.</p>
       <p>Each squad also gets three barrages. Press <kbd>8</kbd> for six mortar rounds within 12 m or <kbd>9</kbd> for four heavier artillery shells within 16 m. Click the map to confirm. Use the craters for cover.</p>
       <p>Air support and barrages both unlock at <strong>6:00</strong> on the seven-minute clock. Each group takes 60 seconds to rearm. Check both timers with <kbd>M</kbd>.</p>
-      <p>Leaders and riflemen can hold <kbd>6</kbd> for five seconds to plant a charge. Move clear before the five-second fuse expires. In a bot match, press <kbd>F7</kbd> to try unlimited demolition.</p>
+      <p>Leaders and riflemen can hold <kbd>6</kbd> for five seconds to plant a charge. Move clear before the five-second fuse expires. Choose <strong>Demolition sandbox</strong> for unlimited practice. Press <kbd>F7</kbd> to switch back to bots.</p>
     </details>
     <details>
       <summary>Windows setup, updates and portable download</summary>
@@ -243,75 +258,6 @@ summary::marker{color:var(--brass)}
       <p>This free playtest is unsigned. Windows may block it if it cannot verify the publisher. Keep your security settings on. See the <a href="https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe.sha256">installer checksum</a> or <a href="https://github.com/andysterks/ruins-of-stalingrad/issues">report a problem</a>. Leave room codes and personal details out of public reports.</p>
     </details>
   </section>
-  <section id="districts" aria-labelledby="map-heading">
-    <div class="wrap">
-      <p class="tag">In-game views</p>
-      <fieldset class="gallery">
-        <legend class="assist">Select a district to preview it</legend>
-        <h2 id="map-heading">Five districts</h2>
-      <input type="radio" name="view" id="works" aria-describedby="works-caption" checked>
-      <label for="works"><span>01</span>Machine Works</label>
-      <figure>
-        <img src="works.jpg" width="1600" height="900" loading="lazy" alt="A furnace lights the brick hall below a gantry">
-        <figcaption id="works-caption">Take the gantry for a clear shot or use the cellar to slip under the tracks.</figcaption>
-        <a class="atlas" href="districts.pdf#page=1" aria-label="View Machine Works routes in the map guide (PDF)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>View routes <span>· PDF</span></a>
-      </figure>
-      <input type="radio" name="view" id="houses" aria-describedby="houses-caption">
-      <label for="houses"><span>02</span>Twin Houses</label>
-      <figure>
-        <img src="houses.jpg" width="1600" height="900" loading="lazy" alt="Two damaged apartment blocks face a tram line">
-        <figcaption id="houses-caption">Watch the windows across the tram stop. Both buildings have a way upstairs.</figcaption>
-        <a class="atlas" href="districts.pdf#page=2" aria-label="View Twin Houses routes in the map guide (PDF)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>View routes <span>· PDF</span></a>
-      </figure>
-      <input type="radio" name="view" id="grain" aria-describedby="grain-caption">
-      <label for="grain"><span>03</span>Grain Elevator</label>
-      <figure>
-        <img src="grain.jpg" width="1600" height="900" loading="lazy" alt="Concrete silos and the high grain conveyor">
-        <figcaption id="grain-caption">Cross the grain belt above the fight or cut between the silos below.</figcaption>
-        <a class="atlas" href="districts.pdf#page=3" aria-label="View Grain Elevator routes in the map guide (PDF)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>View routes <span>· PDF</span></a>
-      </figure>
-      <input type="radio" name="view" id="landing" aria-describedby="landing-caption">
-      <label for="landing"><span>04</span>Volga Landing</label>
-      <figure>
-        <img src="landing.jpg" width="1600" height="900" loading="lazy" alt="Cranes at a smoke-filled quay on the Volga">
-        <figcaption id="landing-caption">Follow the sheds along the water. The fastest route across the quay is also the most exposed.</figcaption>
-        <a class="atlas" href="districts.pdf#page=4" aria-label="View Volga Landing routes in the map guide (PDF)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>View routes <span>· PDF</span></a>
-      </figure>
-      <input type="radio" name="view" id="square" aria-describedby="square-caption">
-      <label for="square"><span>05</span>Station Square</label>
-      <figure>
-        <img src="square.jpg" width="1600" height="900" loading="lazy" alt="The railway station and a square beside a stranded train">
-        <figcaption id="square-caption">Cut through a railway coach or make a dash across the fountain square.</figcaption>
-        <a class="atlas" href="districts.pdf#page=5" aria-label="View Station Square routes in the map guide (PDF)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>View routes <span>· PDF</span></a>
-      </figure>
-      </fieldset>
-    </div>
-  </section>
-  <section class="wrap" id="kits" aria-labelledby="play-heading">
-    <div class="title">
-      <div>
-        <p class="tag">Playing Dispatch</p>
-        <h2 id="play-heading">First to three deliveries.</h2>
-      </div>
-    </div>
-    <div class="three">
-      <article>
-        <div class="digit">01</div>
-        <h3>Take the satchel</h3>
-        <p>Find the gold envelope on your map with <kbd>M</kbd>. Walk over the satchel to pick it up. Your squad scores when you reach your own desk.</p>
-      </article>
-      <article>
-        <div class="digit">02</div>
-        <h3>Cover the carrier</h3>
-        <p>Every four seconds, the other squad gets a glimpse of the carrier’s position. Mark threats with <kbd>X</kbd>. If the carrier falls, either squad can grab the satchel.</p>
-      </article>
-      <article>
-        <div class="digit">03</div>
-        <h3>Keep a way back</h3>
-        <p>As lead, set a wire relay in cover with <kbd>B</kbd> for three reinforcements. Enemies can jam or destroy it. Screen the crossing with smoke or call in your one mortar barrage.</p>
-      </article>
-    </div>
-  </section>
 </main>
 <footer class="wrap foot">
   <p>Contains wartime violence, blood and injury effects.</p>
@@ -321,14 +267,14 @@ summary::marker{color:var(--brass)}
 </footer>
 <dialog class="screen" aria-label="Ruins of Stalingrad gameplay trailer">
   <form method="dialog">
-    <strong class="tag">Dispatch &nbsp;/&nbsp; Gameplay</strong>
-    <p>Captured in offline matches <a href="dispatch.mp4" download="Dispatch.mp4">Save video</a></p>
+    <strong class="tag">Twin Houses &nbsp;/&nbsp; Gameplay</strong>
+    <p>Bot match and staged in-game shots <a href="twin-houses.mp4" download="Twin-Houses.mp4">Save video</a></p>
     <button type="submit" autofocus>Close <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   </form>
-  <video controls playsinline preload="none" aria-label="Gameplay across five districts">
-    <track kind="captions" srclang="en" label="English" src="dispatch.vtt">
+  <video controls playsinline preload="none" aria-label="Twin Houses gameplay and demolition in Ruins of Stalingrad">
+    <track kind="captions" srclang="en" label="English" src="twin-houses.vtt">
   </video>
 </dialog>
-<script defer src="film.js"></script>
+<script defer src="film.js?v=051"></script>
 </body>
 </html>

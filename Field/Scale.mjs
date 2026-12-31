@@ -13,7 +13,7 @@ const samples = await Promise.all(Array.from({ length: 5 }, (_, i) =>
     readFile(path('../scratch/Field/Orders' + i + '.bin'))));
 const seatCount = 6, messageLength = 19, ticks = 1200;
 for (const data of samples) assert(data.length >= ticks * seatCount * messageLength);
-const { target: local, gateway } = await loopback();
+const { target: local, gateway } = await loopback({ archive: true });
 const all = new Set();
 let fault;
 const check = async (predicate, reason) => {

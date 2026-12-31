@@ -97,6 +97,9 @@ void FHouseSite::Film(FGame& game,double dt,FVector& eye,FRotator& look)
 // spot they supply only view angles, an order and normal movement input.
 void FHouseSite::Rehearse(FGame& game)
 {
+#if WITH_EDITOR
+    if(Take>=35 && Take<=41){TrailerSetup(game);return;}
+#endif
     if(Take>=18){TestField(game);return;}
     if(Take==14){Exercise(game);return;}
     // Record a real shortcut launch, preserving the selected mode and seed.
@@ -307,12 +310,15 @@ void FHouseSite::Review(FGame& game)
     if(Take>=18)FieldCamera(game);
     int wait=0;
 #if WITH_EDITOR
+    if(Take>=35 && Take<=41)TrailerCamera(game);
+    if(FParse::Param(FCommandLine::Get(),TEXT("StreetClean")))game.Clean=true;
     if(FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")))
     {
         if(!Frame)UAudioMixerBlueprintLibrary::StartRecordingOutput(&game.Owner,float(duration)+1.f);
         if(Frame==Rate*duration)
             UAudioMixerBlueprintLibrary::StopRecordingOutput(&game.Owner,EAudioRecordingExportType::WavFile,
-                FString::Printf(TEXT("House17-%d"),Take),TEXT(""));
+                FString::Printf(TEXT("%s-%d"),FParse::Param(FCommandLine::Get(),TEXT("StreetCut"))?
+                    TEXT("Street"):TEXT("House17"),Take),TEXT(""));
         wait=64;
     }
 #endif

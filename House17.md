@@ -2,9 +2,9 @@
 
 The building can come down. The team that owns its footprint when the bell rings wins.
 
-Choose **Host a private match**, keep **Twin Houses** selected, choose your kit and press **Enter**. Press **C** to copy the invitation. Friends choose **Join with code**, paste with **Ctrl+V** and press **Enter**. The host starts the round with **Enter**. Players can take a vacant seat mid-round. Bots cover open seats and **V** carries team voice.
+Choose **Host a private match**, choose your kit and press **Enter**. Press **C** to copy the invitation. Friends choose **Join with code**, paste with **Ctrl+V** and press **Enter**. The host starts the round with **Enter**. Players can take a vacant seat mid-round. Bots cover open seats and **V** carries team voice.
 
-For an offline match choose **Twin Houses vs bots** or press **5** on the main menu. **F7** switches to unlimited demolition and back, rebuilding the street each time. On the development PC, **Ruins - Twin Houses** goes straight into combat and **Ruins - House 17 Test** opens the sandbox with five stationary soldiers.
+For an offline match choose **Play vs bots** or press **1** on the main menu. Choose **Demolition sandbox** or press **4** for unlimited practice. **F7** switches to unlimited demolition and back, rebuilding the street each time. On the development PC, **Ruins - Twin Houses** goes straight into combat and **Ruins - House 17 Test** opens the sandbox with five stationary soldiers.
 
 ## Capture and hold
 
@@ -62,6 +62,7 @@ Run `./Field/Check.ps1 -Suite tram,private,mortars,ruins,contacts` for state res
 
 - The simulation ran all 32 five-flight mixes and all eight three-barrage mixes for both leaders. Both weapons in each group were blocked one tick early, unlocked at 60 seconds and stayed spent after their limit. Both squads issued their full combined 16 calls inside seven minutes.
 - The private room test restored 14,912 snapshots, including a maximum-stock case with 76 craters, ten flights, six barrages and four satchels. The largest frame measured 1,972 bytes in this test.
+- Across 96 seeded bot rounds, Germany won 46 and the Soviet Union won 50. House 16 split 24–25, House 17 split 22–25, Germany first. These are automated rounds with small samples for each house. Test both sides with people before adjusting either approach.
 - Rebuild the worker with `./Field/Check.ps1 -Suite private,assault`. Run `node Field/HouseProof.mjs --endurance` to spend all the support in three isolated six-seat rooms on local loopback.
 
 ### Windows 0.5.0 test results
@@ -102,7 +103,7 @@ Omit `-HouseCombat` for a free sandbox. Append `-HouseSeed=14` for the revised H
 
 After the field build, run `./scratch/Field/Release/trials.exe siege 14` for one six-bot round. Replace 14 with any seed from 1 through 96 to replay the sample. The log identifies each charge, dive, bomber and order time, plus totals for each squad.
 
-The field tests also check the last-tick flip, neutral overtime, restored rounds, line of fire, injuries and full bot matches with staged collision changes. The packaged checks drive the actual placement and fire keys, cancel a charge, order strikes on opposite sides, swap modes during a pending strike and verify that a restart clears the fuse. The street test presses **5**, walks into the crater with **W**, toggles prone and upright with **Z** and climbs out again. The other checks cover rear and interior attacks, AI orders, the K/D report, a near miss that sends Lev below the rim, and three consecutive air calls with a pause between them. The overhead map test places a bomber from inside House 16 and a Stuka from protected spawn. It checks cancellation, cursor coordinates, remaining calls and held inputs. A separate menu trial enters a match and returns to Dispatch with a strike pending. For the cooldown checks, the recorder advances normal simulation ticks between orders. See the individual `house-report.txt` files under `Unreal/Saved/PackagedTest`.
+The field tests also check the last-tick flip, neutral overtime, restored rounds, line of fire, injuries and full bot matches with staged collision changes. The packaged checks drive the actual placement and fire keys, cancel a charge, order strikes on opposite sides, swap modes during a pending strike and verify that a restart clears the fuse. The street test presses **5**, walks into the crater with **W**, toggles prone and upright with **Z** and climbs out again. The other checks cover rear and interior attacks, AI orders, the K/D report, a near miss that sends Lev below the rim, and three consecutive air calls with a pause between them. The overhead map test places a bomber from inside House 16 and a Stuka from protected spawn. It checks cancellation, cursor coordinates, remaining calls and held inputs. A separate menu trial enters a match and returns to the main menu with a strike pending. For the cooldown checks, the recorder advances normal simulation ticks between orders. See the individual `house-report.txt` files under `Unreal/Saved/PackagedTest`.
 
 ### Recreate the video
 
@@ -114,7 +115,7 @@ The script records 1920 × 1080 game frames at 30 FPS. Exterior shots use the ga
 
 Add `-Street` to capture `Crater-Walk.mp4` and `Satchels.mp4` with the live game mixer. The first film shows a deliberately selected run that misses, then a single Stuka and a first-person crossing. The second shows the rear wall, inside the passage and Otto planting a charge. Every example runs the normal damage rules.
 
-Add `-Support` to record three more clips. `Bombing-Map.mp4` shows a first-person indoor order, then cuts to an exterior view of the impact. In `Crater-Cover.mp4`, a player calls a strike into the road. A burst over Lev’s head starts the test. The bot decides how to react. In `Air-Orders.mp4`, the controller previews and cancels a bomber, calls a Stuka, tries to switch during the cooldown, then spends the last two calls. The clip skips the quiet waits. The simulator runs every intervening tick.
+Add `-Support` to record three more clips. `Bombing-Map.mp4` shows a first-person indoor order, then cuts to an exterior view of the impact. In `Crater-Cover.mp4`, a player calls a strike into the road. A burst over Lev’s head starts the test. The bot decides how to react. In `Air-Orders.mp4`, the controller previews and cancels a bomber, calls a Stuka, tries to switch during the cooldown, then uses two more flights. That leaves two flights and a separate barrage budget. The clip skips the quiet waits. The simulator runs every intervening tick.
 
 The script needs Python 3 and FFmpeg with libx264 and drawtext. It writes `scratch/Reviews/TwinHouses/Twin-Houses.mp4` and the individual clips. Pass `-ReuseTakes` to edit saved frames. The optional `tuning` edit compares archived take 6 from revision `29c3f65` with take 9. Run `python Unreal/Tools/MixHouses.py` and `python Unreal/Tools/MixBattery.py` with NumPy and SciPy installed to regenerate the effects. The original artillery recording is in `Unreal/Tools/Takes/FieldGun.wav`.
 

@@ -93,6 +93,10 @@ struct FHouseSite
     void TestField(FGame& Game);
     int Duration() const;
     void FieldCamera(FGame& Game);
+#if WITH_EDITOR
+    void TrailerSetup(FGame& Game);
+    void TrailerCamera(FGame& Game);
+#endif
     void Review(FGame& Game);
     void UpdateSounds(FGame& Game,double Dt);
     void PlaceView(FGame& Game);

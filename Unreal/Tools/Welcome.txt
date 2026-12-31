@@ -1,5 +1,5 @@
 RUINS OF STALINGRAD
-October 1942    /    Twin Houses and Dispatch    /    Windows {VERSION}
+October 1942    /    Twin Houses    /    Windows {VERSION}
 
 Extract the whole folder. Keep the Engine and RuinsOfStalingrad folders
 beside RuinsOfStalingrad.exe. Open that EXE to play. This independent
@@ -11,8 +11,7 @@ F2 on the main menu sets an optional call sign of up to eight letters
 or numbers. Your friends see it in the lobby, on the map and on the
 squad radio. A blank field keeps your soldier's default name.
 
-Choose Host a private match. Keep Twin Houses or press T for Dispatch.
-Pick a team and kit. In Dispatch you can choose the district too.
+Choose Host a private match. Pick a team and kit.
 Create the room and press C to copy its six characters. Give the code
 only to people you want in your match.
 
@@ -22,12 +21,12 @@ the round. Up to six people can play. Bots fill any empty seats. Someone
 who arrives late can take over a bot. If the host leaves with others still
 in the room, another player takes charge. Everyone should use this build.
 
-For offline deliveries, choose Dispatch vs bots. To try the weapons or
-inspect the soldier in third person, choose Firing range.
+Press 1 for Play vs bots. Press 4 for the demolition sandbox, where
+you can practice with unlimited explosives and no warmup.
 
 TWIN HOUSES    /    PRIVATE ROOMS AND BOTS
 
-Host Twin Houses or choose Twin Houses vs bots. Capture the house by
+Each round picks House 16 or 17 at random. Capture the house by
 outnumbering the other squad inside for eight seconds. Own it when the
 bell rings. Even if the building collapses, its footprint still counts.
 
@@ -49,12 +48,7 @@ after one minute, at 6:00 on the clock. Each group rearms separately
 in 60 seconds. Press M to check both timers. Sandbox calls are unlimited
 and skip the warmup.
 
-THE DISPATCH
-
-Run over the marked satchel. Bring it to your squad's desk to score.
-Keep moving. The enemy receives a brief signal showing the carrier's last
-position every few seconds. A fallen carrier drops the satchel. The next
-satchel appears in another part of the district. First to three wins.
+CONTROLS
 
 M        Tactical map                  X          Mark what you see
 Tab      Teams and score               Tab + C    Copy the room code
@@ -78,7 +72,7 @@ Use the right button for an underhand toss. Stay clear of the blast.
 SQUAD LEAD
 B        Lay a wire relay for three reinforcements. B near it to pack up.
 4        Select smoke, then aim at ground outside and left-click.
-5        Request mortars the same way. One barrage per squad per round.
+M        Choose a Stuka, bombing run, mortars or artillery.
 
 An enemy near a relay can jam it or destroy it by shooting it.
 While down, Space changes your preference between home and a safe relay.

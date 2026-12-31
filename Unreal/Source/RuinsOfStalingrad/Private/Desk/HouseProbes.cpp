@@ -34,6 +34,13 @@ int FHouseSite::Duration() const
     case 32:return 25;
     case 33:return 16;
     case 34:return 32;
+#if WITH_EDITOR
+    case 35:return 21;
+    case 36:return 13;
+    case 37:case 38:return 14;
+    case 39:case 40:return 18;
+    case 41:return 11;
+#endif
     case 29:return 16;
     case 30:return 14;
     case 31:return 23;

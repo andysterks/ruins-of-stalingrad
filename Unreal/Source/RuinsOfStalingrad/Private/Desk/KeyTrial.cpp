@@ -19,7 +19,7 @@ static void SendTrialKey(APlayerController& pc,const FKey& k,bool down)
         down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
 }
 // Use the public title screen, including leaving a pending demolition,
-// reopening an undamaged district and starting a regular Dispatch round.
+// reopening the sandbox, checking the host screen and redeploying.
 void FDispatchTest::Transit()
 {
     auto& pc=*CastChecked<APlayerController>(G.Owner.GetController());
@@ -31,7 +31,7 @@ void FDispatchTest::Transit()
         if(Step==step)SendTrialKey(pc,k,true);
         if(Step==step+2)SendTrialKey(pc,k,false);
     };
-    press(EKeys::Five,21);
+    press(EKeys::Enter,21);
     press(EKeys::Five,43);
     press(EKeys::M,48);
     press(EKeys::Nine,53);
@@ -40,17 +40,26 @@ void FDispatchTest::Transit()
     press(EKeys::Five,80);
     press(EKeys::Escape,100);
     press(EKeys::F1,122);
+    press(EKeys::Up,135);
     for(int i=0;i<4;++i)press(EKeys::Down,140+i*4);
     press(EKeys::Enter,165);
     press(EKeys::Escape,190);
     press(EKeys::F1,199);
-    press(EKeys::One,216);
-    press(EKeys::Enter,227);
+    press(EKeys::Two,216);
+    press(EKeys::T,222);
+    press(EKeys::Left,226);
+    press(EKeys::Right,230);
+    press(EKeys::Six,234);
+    press(EKeys::Escape,244);
+    press(EKeys::One,254);
+    press(EKeys::Escape,269);
+    press(EKeys::F1,276);
+    press(EKeys::Four,288);
     switch(Step)
     {
-    case 16:Expect(G.Page==EPage::Front && !site,TEXT("Fresh main menu"));Photo();break;
+    case 16:Expect(G.Page==EPage::Front && !site && G.HoldMode && G.Map==Tenements && G.Choice==0,TEXT("Twin Houses main menu"));Photo();break;
     case 41:Expect(site && site->Trial.live && G.Local && G.Stage && G.Slot==0 && G.Local->humans==1 &&
-        site->Trial.AirLeft(0)==5 && site->Trial.BarrageLeft(0)==3 && !site->Trial.orders,TEXT("5 starts capture and hold with five bots"));Photo();break;
+        site->Trial.AirLeft(0)==5 && site->Trial.BarrageLeft(0)==3 && !site->Trial.orders,TEXT("Enter starts capture and hold with five bots"));Photo();break;
     case 60:Expect(site && site->Area && G.Owner.bMenu && !site->Trial.orders && !site->Trial.AirReady(0) &&
         !site->Trial.BarrageReady(0),TEXT("Chart available, both orders blocked during warmup"));Photo();break;
     case 73:Expect(site && !site->Area && !site->Paused && !G.Owner.bMenu,TEXT("Resume after cancel"));
@@ -66,14 +75,20 @@ void FDispatchTest::Transit()
     case 117:Expect(site && site->Paused,TEXT("Pause during pending air order"));Photo();break;
     case 133:Expect(!site && G.Page==EPage::Front && !G.Local && !G.Stage && G.Owner.bMenu,
         TEXT("Return from active air mission"));Photo();break;
-    case 160:Expect(G.Choice==4,TEXT("Keyboard navigation to Twin Houses"));Photo();break;
-    case 182:Expect(site && !site->Paused && !site->Trial.busy && site->Trial.AirLeft(0)==5 && site->Trial.BarrageLeft(0)==3 &&
+    case 160:Expect(G.Choice==3,TEXT("Keyboard wraps to demolition sandbox"));Photo();break;
+    case 182:Expect(site && !site->Paused && !site->Trial.live && !site->Trial.busy && site->Trial.AirReady(0) && site->Trial.BarrageReady(0) &&
         site->Trial.structures[0].lost.none() && site->Trial.structures[1].lost.none(),
         TEXT("Reopen with fresh walls and air calls"));break;
     case 210:Expect(!site && G.Page==EPage::Front,TEXT("Second return to main menu"));break;
-    case 241:Expect(!site && G.Local && G.Picture && G.Page==EPage::Playing &&
-        !G.Local->state.tramStarts && G.Local->state.tick>0,TEXT("Ordinary Dispatch still works"));Photo();break;
-    case 254:Finish();break;
+    case 241:Expect(!site && !G.Local && G.Page==EPage::Host && G.Slot==5 &&
+        G.HoldMode && G.Map==Tenements,TEXT("Host locks Twin Houses and allows kit choice"));Photo();break;
+    case 263:Expect(site && G.Local && G.Picture && site->Trial.live && G.Slot==0 && G.Map==Tenements &&
+        site->Trial.AirLeft(0)==5 && site->Trial.BarrageLeft(0)==3 && !site->Trial.AirReady(0) &&
+        site->Trial.structures[0].lost.none() && site->Trial.structures[1].lost.none(),
+        TEXT("1 starts a fresh round with full stocks and warmup"));Photo();break;
+    case 301:Expect(site && G.HoldMode && !site->Trial.live && site->Trial.AirReady(0) &&
+        site->Trial.BarrageReady(0),TEXT("4 opens unlimited Twin Houses sandbox"));Photo();break;
+    case 307:Finish();break;
     }
 }
 
@@ -130,11 +145,12 @@ void FDispatchTest::Keyboard()
         press(EKeys::M,32);press(EKeys::H,35);press(EKeys::Seven,38);
         press(EKeys::BackSpace,44);press(EKeys::Delete,47);
         press(EKeys::Escape,52);
-        press(EKeys::Four,60);
+        // The legacy range and courier drills are only reachable inside this test.
+        if(Step==60)G.Act(EAction::Range);
         press(EKeys::W,78,27);
         press(EKeys::T,89);
         press(EKeys::Escape,108);press(EKeys::Q,116);
-        press(EKeys::One,128);
+        if(Step==128)G.Act(EAction::Solo);
         press(EKeys::Right,136);
         press(EKeys::One,143);
         press(EKeys::Enter,152);

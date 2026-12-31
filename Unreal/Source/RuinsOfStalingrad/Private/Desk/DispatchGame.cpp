@@ -26,10 +26,10 @@ void FGame::Begin()
     Owner.GetCharacterMovement()->DisableMovement();
     Owner.SetActorEnableCollision(false);
     if(Owner.Rifle)Owner.Rifle->SetHiddenInGame(true);
+    Map=Tenements;
     Owner.Site->ShowFigures(false);
     if(Owner.Site->House)
     {
-        Map=Tenements;
         Slot=0;
         auto& trial=*Owner.Site->House;
         if(trial.Cinematic())
@@ -86,7 +86,8 @@ void FGame::Front()
     Radio.End();
     if(Online)Online->Drop();
     Online.Reset();
-    HoldMode=false;
+    HoldMode=true;
+    Map=Tenements;
     if(Owner.bThirdPerson) Owner.SetThirdPerson(false);
     Rest();
     Owner.GetCharacterMovement()->DisableMovement();
@@ -239,6 +240,12 @@ void FGame::Cables(APlayerController& PC)
     }
     if(!Online->Ready())return;
     const auto& room=Online->Room;
+    if(!room.Houses && !Survey)
+    {
+        Front();
+        Message(TEXT("Choose a Twin Houses room with the current build."),6.);
+        return;
+    }
     HoldMode=room.Houses;
     if(room.Status==0)
     {
@@ -274,8 +281,7 @@ void FGame::Act(EAction action,int value)
     {
         if(page==EPage::Front)
         {
-            constexpr A choices[]={A::Solo,A::Private,A::Join,A::Range,A::Houses,A::Orders,A::Options,A::Quit};
-            Act(choices[Choice]);return;
+            Act(FrontItems[Choice]);return;
         }
         if(page==EPage::Tag)action=A::SaveName;
         if(page==EPage::Break)action=A::Continue;
@@ -295,14 +301,20 @@ void FGame::Act(EAction action,int value)
         Preferences.Apply(Owner,true);
         Panel(Previous);break;
     case A::ClearName:Draft.Reset();break;
-    case A::Solo:HoldMode=false;Panel(EPage::Solo);break;
+    case A::Solo:
+        if(!Survey)break;
+        HoldMode=false;
+        Map=WorksBlock;
+        Panel(EPage::Solo);break;
     case A::Private:
-        DispatchMap=Map;
+        DispatchMap=WorksBlock;
+        HoldMode=true;
+        Map=Tenements;
+        Surround();
         Panel(EPage::Host);
-        Act(A::Mode,1);
         break;
     case A::Mode:
-        if(page!=EPage::Host || Online)break;
+        if(!Survey || page!=EPage::Host || Online)break;
         if(!HoldMode)DispatchMap=Map;
         HoldMode=value!=0;
         Map=HoldMode?Tenements:DispatchMap;
@@ -322,7 +334,7 @@ void FGame::Act(EAction action,int value)
         }
         else
         {
-            Front();Panel(EPage::Solo);
+            Front();Act(A::Solo);
         }
         break;
     case A::Copy:CopyCode();break;
@@ -346,15 +358,17 @@ void FGame::Act(EAction action,int value)
     case A::Map:PickMap(value);break;
     case A::MapPrev:PickMap((Map+DistrictCount-1)%DistrictCount);break;
     case A::MapNext:PickMap((Map+1)%DistrictCount);break;
-    case A::Range:VisitRange();break;
+    case A::Range:if(Survey)VisitRange();break;
     case A::Houses:
+    case A::Sandbox:
         if(page!=EPage::Front || Online)break;
         Rest();
         Hall.Reset();
+        HoldMode=true;
         Map=Tenements;
         Slot=0;
         Owner.ChangeSite(Map,true,true,true);
-        Owner.Site->House->Reset(*this,FPlatformTime::Cycles(),true);
+        Owner.Site->House->Reset(*this,FPlatformTime::Cycles(),action==A::Houses);
         break;
     case A::Orders:Previous=page;Panel(EPage::Orders);break;
     case A::Options:Previous=page;Panel(EPage::Options);break;

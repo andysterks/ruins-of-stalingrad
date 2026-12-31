@@ -157,19 +157,18 @@ void FGame::Enlist(APlayerController& pc)
     }
     else if(Page==EPage::Front)
     {
-        if(tap(EKeys::Up)||tap(EKeys::W))Choice=(Choice+7)%8;
-        if(tap(EKeys::Down)||tap(EKeys::S))Choice=(Choice+1)%8;
-        if(tap(EKeys::One)){Act(EAction::Solo);return;}
+        constexpr int count=UE_ARRAY_COUNT(FrontItems);
+        if(tap(EKeys::Up)||tap(EKeys::W))Choice=(Choice+count-1)%count;
+        if(tap(EKeys::Down)||tap(EKeys::S))Choice=(Choice+1)%count;
+        if(tap(EKeys::One)||tap(EKeys::Five)){Act(EAction::Houses);return;}
         if(tap(EKeys::Two)){Act(EAction::Private);return;}
         if(tap(EKeys::Three)){Act(EAction::Join);return;}
-        if(tap(EKeys::Four)){Act(EAction::Range);return;}
-        if(tap(EKeys::Five)){Act(EAction::Houses);return;}
+        if(tap(EKeys::Four)){Act(EAction::Sandbox);return;}
     }
     else if(Page==EPage::Solo||Page==EPage::Host||Page==EPage::Room)
     {
-        if(Page==EPage::Host && tap(EKeys::T))Act(EAction::Mode,HoldMode?0:1);
-        if(tap(EKeys::Left))Act(EAction::MapPrev);
-        if(tap(EKeys::Right))Act(EAction::MapNext);
+        if(!HoldMode && tap(EKeys::Left))Act(EAction::MapPrev);
+        if(!HoldMode && tap(EKeys::Right))Act(EAction::MapNext);
         if(tap(EKeys::Tab))Pick(Slot^1);
         if(tap(EKeys::Up)||tap(EKeys::W))Pick((Slot+Players-2)%Players);
         if(tap(EKeys::Down)||tap(EKeys::S))Pick((Slot+2)%Players);

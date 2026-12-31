@@ -8,7 +8,7 @@ param(
     [string]$Game=(Join-Path $PSScriptRoot '..\Builds\Walk\Windows\RuinsOfStalingrad.exe'),
     [string]$Output=(Join-Path $PSScriptRoot '..\Saved\Peers'),
     [ValidateRange(0,65535)][int]$LoopbackPort=0,
-    [switch]$HoldHouse,
+    [switch]$HoldHouse=$true,
     [switch]$WithSound,
     [switch]$FullMatch,
     [switch]$HeadlessGuests,

@@ -354,7 +354,7 @@ void FDispatchTest::CheckHouses()
         Expect(t.house.owner==state.winner && state.carrier<0,TEXT("Capture winner agrees with final control"));
         if(Seats>=2)Expect(t.flights[1] && t.barrages[0],TEXT("Both squads issued mixed support"));
         if(Seats==6)Expect(t.flights[0]==5 && t.flights[1]==5 && t.barrages[0]==3 && t.barrages[1]==3 &&
-            t.orders==16,TEXT("Both six-player leaders spent all eight support calls"));
+            t.orders==16,TEXT("Both leaders spent five flights and three barrages"));
     }
 }
 void FDispatchTest::ObserveClock(double now)
