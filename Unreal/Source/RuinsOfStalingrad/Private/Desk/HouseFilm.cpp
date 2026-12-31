@@ -172,6 +172,7 @@ void FHouseSite::Rehearse(FGame& game)
     {
         Area=true;
         Valid=Breakage::Select(*Site->Land,Trial.structures,choice,lead.Eye(),Direction(game.Aim.yaw,game.Aim.pitch),Selected);
+        Spot=Selected.order.Flat();
     }
     if(Frame==mark)
     {

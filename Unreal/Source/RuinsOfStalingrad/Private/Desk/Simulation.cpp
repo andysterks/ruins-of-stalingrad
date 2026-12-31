@@ -99,6 +99,14 @@ void FGame::Frame(APlayerController& pc,float dt)
     if(auto* View=pc.GetWorld()->GetGameViewport())FocusOK=View->Viewport&&View->Viewport->HasFocus();
     if(auto* lab=Owner.Site->House.Get())
     {
+        if(Survey)Survey->Advance();
+        if((lab->Paused || (Local && Local->state.phase==Victory)) &&
+            (pc.WasInputKeyJustPressed(EKeys::F1) || Click.Action==EAction::Return))
+        {
+            Front();
+            LastFrame=FPlatformTime::Seconds();
+            return;
+        }
         if(lab->Cinematic())lab->Film(*this,dt,Owner.Eye,Owner.Look);
         else lab->Play(*this,pc,dt);
         LastFrame=FPlatformTime::Seconds();
@@ -109,7 +117,7 @@ void FGame::Frame(APlayerController& pc,float dt)
     if(Survey)Survey->Advance();
     else if(pending.Action!=EAction::None)Act(pending.Action,pending.Value);
     else Keys(pc,dt);
-    if(OnRange())return;
+    if(OnRange() || Owner.Site->House)return;
     Cables(pc);
     if(Stage)Simulate(dt);
     else Preview(dt);

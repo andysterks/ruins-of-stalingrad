@@ -7,7 +7,7 @@ import subprocess
 
 here = Path(__file__).resolve().parent
 args = ArgumentParser(description=__doc__)
-args.add_argument("edit", choices=["tuning", "east", "eastpass", "compare", "breach", "light", "street", "dive", "scatter", "player", "reel", "all", "craters", "charges", "shelter", "radio"])
+args.add_argument("edit", choices=["tuning", "east", "eastpass", "compare", "breach", "light", "street", "dive", "scatter", "player", "reel", "all", "craters", "charges", "shelter", "radio", "map"])
 args.add_argument("--ffmpeg", default="ffmpeg")
 args.add_argument("--folder", type=Path, default=here.parent / "Saved" / "HouseLab")
 args.add_argument("--out", type=Path, default=here.parents[1] / "scratch" / "Reviews" / "TwinHouses")
@@ -145,7 +145,7 @@ def field_test(name, clips):
                        "-t", f"{frames/30:.6f}", "-i", str(photos / "shot%04d.png"),
                        "-ss", f"{start/30:.6f}", "-t", f"{frames/30:.6f}", "-i", str(wave)])
         width = 52 + len(title)*16
-        label = plate(title, int(960-width/2), width, .16, min(2.6, frames/30-.5), 833)
+        label = plate(title, int(960-width/2), width, .16, min(2.6, frames/30-.5), 833) if title else "null"
         fx.append(f"[{2*i}:v]trim=end_frame={frames},setpts=PTS-STARTPTS,setsar=1,format=yuv420p,"
                   f"{label},fade=in:d=0.11,fade=out:st={(frames-5)/30}:d=0.16[v{i}]")
         fx.append(f"[{2*i+1}:a]aresample=48000,aformat=channel_layouts=stereo,apad,"
@@ -199,6 +199,11 @@ def reel():
 # Cut at those boundaries so the viewer can see where time has elapsed.
 if args.edit == "shelter":
     player(25, "Crater-Cover", 17)
+elif args.edit == "map":
+    field_test("Bombing-Map.mp4", [
+        (27, 0, 210, ""),
+        (27, 234, 482, "HOUSE 17    /    FOUR BOMBS"),
+    ])
 elif args.edit == "radio":
     field_test("Air-Orders.mp4", [
         (26, 0, 142, "PREVIEW    /    CANCEL    /    STUKA"),

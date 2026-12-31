@@ -4,6 +4,7 @@
 #include "MovementStudy.h"
 #include "Combat/Range.h"
 #include "Desk/DispatchGame.h"
+#include "Desk/HouseSite.h"
 #include "Desk/DispatchTest.h"
 
 #include "Camera/CameraTypes.h"
@@ -101,11 +102,16 @@ void ARuinsWalker::EndPlay(const EEndPlayReason::Type reason)
     Game.Reset();
     Super::EndPlay(reason);
 }
-void ARuinsWalker::ChangeSite(int32 district,bool playing,bool renew)
+void ARuinsWalker::ChangeSite(int32 district,bool playing,bool renew,bool twinHouses)
 {
-    if(!renew && Site && Site->DistrictId==district && playing==Site->Land.IsValid()) return;
-    if(Site) Site->Destroy();
+    if(!renew && Site && Site->DistrictId==district && playing==Site->Land.IsValid() && twinHouses==Site->House.IsValid())return;
+    if(Site)
+    {
+        Site->House.Reset(); // Cancel any in-flight assembly before leaving the district.
+        Site->Destroy();
+    }
     Site=GetWorld()->SpawnActor<AWorksSite>();
+    if(twinHouses)Site->House=MakeShared<Dispatch::FHouseSite>();
     Site->ConstructSite(district,playing);
 }
 FVector ARuinsWalker::Feet() const

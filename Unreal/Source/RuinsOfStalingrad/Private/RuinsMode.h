@@ -72,7 +72,7 @@ public:
     virtual void CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult) override;
     virtual void Landed(const FHitResult& Hit) override;
     void Place(int32 Index);
-    void ChangeSite(int32 District,bool Playing=false,bool Renew=false);
+    void ChangeSite(int32 District,bool Playing=false,bool Renew=false,bool TwinHouses=false);
     void MoveToFeet(FVector Point,FRotator Aim);
     void SetMenu(bool Open);
     FVector Feet() const;

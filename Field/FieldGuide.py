@@ -1,4 +1,4 @@
-"""Build the single-sheet Dispatch pocket guide with Python and ReportLab."""
+"""Build the Windows pocket guide for Dispatch and Twin Houses with Python and ReportLab."""
 from pathlib import Path
 import shutil
 from reportlab.pdfgen.canvas import Canvas
@@ -11,7 +11,7 @@ OUT = ROOT.parent / 'output' / 'pdf' / 'controls.pdf'
 OUT.parent.mkdir(exist_ok=True, parents=True)
 width, height = letter
 p = Canvas(str(OUT), pagesize=letter, pageCompression=1, invariant=1)
-p.setTitle("Dispatch | Ruins of Stalingrad")
+p.setTitle("Dispatch and Twin Houses | Ruins of Stalingrad")
 p.setAuthor("Ruins of Stalingrad")
 p.setSubject("Windows controls, private rooms and rules for three against three")
 paper, ink, secondary = '#faf8f0', '#17211f', '#3c4d4f'
@@ -118,7 +118,7 @@ for i, (key, line) in enumerate([
     ('HOST', 'Choose Host a private match. Pick a map and kit. Create a room. Press C to copy its code.'),
     ('JOIN', 'Choose Join with code. Paste with Ctrl+V, press Enter and pick a vacant kit.'),
     ('START', 'The host presses Enter. Bots fill open seats. Late arrivals can take over for a bot.'),
-    ('SOLO', 'Choose Play against bots for a full round or Firing range for a practice session.'),
+    ('SOLO', 'Choose Dispatch vs bots for a full round or Firing range for a practice session.'),
 ]):
     text(32, 600+20*i, key, mono, 10.35, sea)
     text(97, 600+20*i, line, sans, 10.65, ink, fits=483)
@@ -129,6 +129,102 @@ text(45, 702, 'Back in action', bold, 11.3)
 text(45, 718, 'The view stays with your soldier for 10 seconds. Reinforcements arrive 3 seconds later.', sans, 11, ink, fits=519)
 text(32, 760, 'Game and updates', bold, 10.6, secondary)
 url = 'https://tanks.sterkowitz.com/ruins/'
+text(580, 760, url[8:], mono, 10.9, sea, 'right')
+p.linkURL(url, (370, height-766, 580, height-745), relative=0, thickness=0)
+p.showPage()
+
+# A schematic of the same house-to-house order as the indoor map test.
+rect(0, 0, width, height, paper)
+rect(0, 0, width, 90, ink)
+rect(0, 90, width, 3, gold)
+for x, rise in [(33, 9), (57, 0)]:
+    rect(x, 29+rise, 17, 32-rise, gold)
+    for j in range(2):
+        for k in range(2):
+            rect(x+3+j*7, 34+rise+k*8, 4, 5, ink)
+text(91, 34, 'RUINS OF STALINGRAD    /    OFFLINE 3 v 3', mono, 11, gold)
+text(90, 64, 'Twin Houses', bold, 28.5, paper)
+text(579, 38, 'FIELD GUIDE', bold, 13.5, paper, 'right')
+text(579, 58, 'WINDOWS   /   02', mono, 10.4, gold, 'right')
+
+text(32, 126, 'Own the house at the bell', bold, 17.5)
+for i, s in enumerate([
+    'Choose Twin Houses or press 5 on the main menu. You lead two bots against three opponents.',
+    'Each round marks House 16 or 17. Outnumber the enemy inside for eight seconds to capture it.',
+    'Both floors and the rubble count. Whoever owns the site at seven minutes wins. If the house is still',
+    'neutral, the first capture in overtime wins.',
+]):
+    text(32, 148+i*15, s, sans, 11.25, secondary, fits=548)
+
+rect(32, 215, 266, 164, ink)
+for x in (158, 163, 167, 172):
+    rect(x, 215, 1, 164, '#62706c')
+rect(156, 273, 18, 46, '#40524e')
+text(165, 300, 'TRAM', mono, 8.8, paper, 'center')
+for x, label, tint in [(82, 'HOUSE 17', '#9d6152'), (206, 'HOUSE 16', '#a58552')]:
+    text(x+24, 238, label, mono, 10.5, gold if x == 82 else paper, 'center')
+    for j in range(3):
+        for k in range(7):
+            rect(x+j*16, 248+k*16, 15, 15, tint)
+for x in (82, 206):
+    rect(x+(-9 if x == 206 else 48), 281, 8, 15, '#baa77d')
+    rect(x+(-9 if x == 206 else 48), 329, 8, 15, '#baa77d')
+p.setStrokeColor(HexColor(gold))
+p.setLineWidth(2)
+p.circle(120, height-303, 22, fill=0, stroke=1)
+p.setFillColor(HexColor(gold))
+p.circle(120, height-303, 3, fill=1, stroke=0)
+p.setFillColor(HexColor(paper))
+p.circle(230, height-319, 6, fill=1, stroke=0)
+p.setFillColor(HexColor(ink))
+p.circle(230, height-319, 3, fill=1, stroke=0)
+
+text(318, 228, 'CALL FROM COVER', bold, 11.8, brass)
+rect(318, 235, 262, 1.2, brass)
+for i, s in enumerate([
+    'Here you are inside House 16 (white dot).',
+    'Press 7 and click House 17 across the street.',
+    'The gold circle marks the area you picked.',
+    'All four bombs can miss it.',
+    '',
+    'You can call from either house or your spawn.',
+    'The clock keeps running while the map is open.',
+    'Each squad gets three calls in any mix, with',
+    '90 seconds between orders.',
+]):
+    text(318, 256+i*14.5, s, sans, 11, secondary, fits=262)
+
+controls(32, 412, 'Air map', [
+    ('7 or M', 'Open the map for a bombing run'),
+    ('5 on map', 'Select a single Stuka dive'),
+    ('7 on map', 'Select the four-bomb run'),
+    ('Left mouse', 'Confirm the target on the map'),
+    ('R-click / Esc', 'Cancel for free before you call'),
+    ('M', 'Check the map while rearming'),
+    ('5 off map', 'Call a Stuka at the crosshair'),
+])
+controls(318, 412, 'On the ground', [
+    ('Hold 6', 'Plant a satchel on a close surface'),
+    ('Z', 'Go prone in cover or stand up'),
+    ('B', 'Set or retrieve your relay'),
+    ('Tab', 'Hold for scores and air supply'),
+    ('F7', 'Switch modes and reset the street'),
+    ('Esc', 'Pause with the map closed'),
+    ('F1 on pause', 'Return to the main menu'),
+], brass)
+rect(32, 586, 548, 1, thin)
+text(32, 616, 'Try a breach', bold, 17.5)
+for i, s in enumerate([
+    'Press F7 for the sandbox with unlimited orders. Stand within 2.4 m of a wall. Keep your aim fixed',
+    'and hold 6 for five seconds. Once the fuse starts, you have five seconds to get clear. Try a second',
+    'charge next to the first opening and watch what happens to the floor above.',
+]):
+    text(32, 637+i*15, s, sans, 11.25, secondary, fits=548)
+rect(32, 682, 548, 49, '#e6e9df')
+rect(32, 682, 3, 49, sea)
+text(45, 702, 'Playing with friends?', bold, 11.3)
+text(45, 718, 'Private rooms use Dispatch. See page 1 for room codes, movement and weapon controls.', sans, 11, ink, fits=519)
+text(32, 760, 'Game and updates', bold, 10.6, secondary)
 text(580, 760, url[8:], mono, 10.9, sea, 'right')
 p.linkURL(url, (370, height-766, 580, height-745), relative=0, thickness=0)
 p.showPage()

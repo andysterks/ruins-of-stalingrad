@@ -45,12 +45,12 @@ void Doors(Arena& map,House h)
     Expect(Resolve(field[h],rearFloor).New(0,Lower,Rear),"inside the rear room");
     const Vec passage=local({-.52,-17.93,1.6});
     Target air;
-    Expect(!OpenSky(map,passage),"roof overhead");
+    Expect(map.floor.Room(passage,0.,.08).ceiling<17.,"roof overhead");
     for(const auto type:{Source::Pass,Source::Dive})
     {
-        Expect(!Select(map,field,type,passage,-Up,air),"cannot call through roof");
+        Expect(Select(map,field,type,passage,-Up,air) && air.side==h,"radio works indoors");
         const Vec garden=local({1.4,-27.33,1.66});
-        Expect(OpenSky(map,garden),"garden is open sky");
+        Expect(map.floor.Room(garden,0.,.08).ceiling>17.,"garden is open sky");
         Expect(Select(map,field,type,garden,local({0.,1.,.39}),air) &&
             air.side==h && RowAt(local(air.order).y)==Rear,"call from behind");
         if(type==Source::Dive)
@@ -155,19 +155,77 @@ void Counters(Arena& map,House h)
         }
     }
 
-    // Attacking captains may call only from uncovered positions, even
-    // with unobstructed sight to the courtyard from a window.
-    Match game(map);
-    HouseTrial run;
-    run.Begin(game,19,true);
-    auto& lead=game.state.men[0];
-    game.Attendance(62);
-    run.house.owner=run.defending=1;
-    game.state.tick=90*TickRate;
-    lead.pos=loc({-.32,-17.84,0.});
-    lead.protection=0.;
-    game.Advance({},&run);
-    Expect(run.sapper.slot<0 && !run.orders,"AI respects overhead cover");
+    // Both leaders can use a known occupied address from an enclosed
+    // corridor across the road, without looking through the walls.
+    for(int team:{0,1})
+    {
+        Match game(map);
+        HouseTrial run;
+        run.Begin(game,h==West17?14:8,true);
+        auto& lead=game.state.men[team];
+        game.Attendance(63^(1<<team));
+        run.house.owner=run.defending=1-team;
+        game.state.tick=90*TickRate;
+        lead.pos=loc({.32,17.84,0.});
+        lead.protection=0.;
+        for(int step=0;step<2*TickRate && !run.busy;++step)game.Advance({},&run);
+        Expect(run.busy && run.author==team && run.target.side==h && run.target.source==(team?Source::Pass:Source::Dive)
+            && map.floor.Room(lead.Eye(),0.,.08).ceiling<17.
+            && !map.scene.Clear(lead.Eye(),run.target.order),"captain plots a strike from the opposite corridor");
+    }
+}
+
+void AerialMap(const Arena& field)
+{
+    const auto& d=field.Info();
+    const auto homes=Structures(14);
+    Target mark;
+    int points=0;
+    for(auto type:{Source::Pass,Source::Dive})
+    {
+        for(double x=d.west;x<=d.east;x+=2.)
+            for(double y=-d.depth;y<=d.depth;y+=2.)
+            {
+                const Vec spot{x,y,-16.};
+                Expect(Plot(field,homes,type,spot,mark) && mark.source==type &&
+                    (mark.order-spot).FlatSq()<1.e-12 && mark.order.z>=-3.,"every map point is a valid, exact order");
+                ++points;
+            }
+        for(auto h:Both)
+        {
+            for(auto row:Rows)
+            {
+                const auto spot=Orient(h,{.82,Center(row)-(row==Hall?0.:Outward(row)*1.22),0.});
+                Expect(Plot(field,homes,type,spot,mark) && mark.side==h &&
+                    RowAt(Orient(h,mark.order).y)==row,"map locates each house row");
+                if(type==Source::Dive)
+                {
+                    // The tall street facade can intercept a roof dive
+                    // above the selected room. It must stay on the same ray.
+                    const Vec from=mark.order-mark.dive*14.;
+                    Impact first{14.15};
+                    Expect(field.scene.Ray(from,mark.dive,first) &&
+                        (mark.point-(from+mark.dive*first.range)).Sq()<1.e-9 &&
+                        mark.point.z>5. && RowAt(Orient(h,mark.point).y)==row &&
+                        Nearest(Orient(h,mark.point).x)==0,"dive hits the first solid part of the selected bay");
+                }
+                else
+                {
+                    const auto path=Pattern(homes[h],Orient(h,spot));
+                    for(int j=0;j<Drops;++j)
+                        Expect((mark.At(j)-Orient(h,path[j])).FlatSq()<1.e-8,"four bombs retain full drift");
+                }
+            }
+        }
+        Expect(!Plot(field,homes,type,{d.west-.001,0.,0.},mark) &&
+            !Plot(field,homes,type,{d.east+.001,0.,0.},mark) &&
+            !Plot(field,homes,type,{0.,-d.depth-.001,0.},mark) &&
+            !Plot(field,homes,type,{0.,d.depth+.001,0.},mark) &&
+            !Plot(field,homes,type,{NAN,0.,0.},mark) &&
+            !Plot(field,homes,type,{0.,INFINITY,0.},mark),"off-map calls rejected");
+    }
+    Expect(!Plot(field,homes,Source::Charge,{},mark),"satchels cannot be placed remotely");
+    std::cout<<"Air map points "<<points<<"\n";
 }
 
 void Flights(const Arena& street)
@@ -396,6 +454,7 @@ int Assault()
         district.Build(main);
     }
     for(auto house:Both){Doors(district,house);Counters(district,house);}
+    AerialMap(district);
     Flights(district);
     Scars(street,shell,district);
     std::cout<<"Free placement and craters. Errors "<<faults<<"\n";

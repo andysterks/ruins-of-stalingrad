@@ -102,6 +102,8 @@ struct Failure
     bool Crushes(Vec feet,int tick) const;
 };
 Failure Resolve(State old,Target hit);
-bool OpenSky(const Play::Arena& map,Vec eye);
+// A map order uses horizontal metres, independent of the observer. Resolve
+// the actual trajectory only after confirmation, keeping spread private.
+bool Plot(const Play::Arena& map,const Houses& homes,Source kind,Vec spot,Target& hit);
 bool Select(const Play::Arena& map,const Houses& homes,Source kind,Vec eye,Vec aim,Target& hit);
 }

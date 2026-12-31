@@ -23,7 +23,7 @@ void FDispatchTest::Start(FGame& g)
 #if WITH_EDITOR
         Option(TEXT("DispatchPortrait")) || Option(TEXT("DispatchScenes")) || Option(TEXT("DispatchReel")) ||
 #endif
-        Option(TEXT("DispatchKeys")) || Option(TEXT("DispatchReview")) || Option(TEXT("DispatchSights")) ||
+        Option(TEXT("DispatchTransit")) || Option(TEXT("DispatchKeys")) || Option(TEXT("DispatchReview")) || Option(TEXT("DispatchSights")) ||
         Option(TEXT("DispatchAuto")) || Option(TEXT("DispatchFalls")) || Option(TEXT("DispatchSquad"))))
         g.Survey=MakeShared<FDispatchTest>(g);
 }
@@ -125,9 +125,10 @@ void FDispatchTest::Advance()
         return;
     }
 #endif
-    if(Option(TEXT("DispatchKeys")))
+    if(Option(TEXT("DispatchKeys")) || Option(TEXT("DispatchTransit")))
     {
-        Keyboard();
+        if(Option(TEXT("DispatchTransit")))Transit();
+        else Keyboard();
         ++Step;
         return;
     }

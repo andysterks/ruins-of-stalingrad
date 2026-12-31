@@ -2,7 +2,7 @@
 
 The building can come down. The team that owns its footprint when the bell rings wins.
 
-On this PC, **Ruins - Twin Houses** starts a seven-minute match with two friendly bots and three opponents. **Ruins - House 17 Test** opens the sandbox with five stationary soldiers and the same structural strengths as the two-satchel video. **F7** switches between the two and restores the street. The normal desktop shortcut, installer and online rooms still open Dispatch.
+Choose **Twin Houses** or press **5** on the main menu to start a seven-minute match with two friendly bots and three opponents. **F7** switches to the demolition sandbox and back, rebuilding the street each time. Private online rooms play Dispatch. On the development PC, **Ruins - Twin Houses** goes straight into combat and **Ruins - House 17 Test** opens the sandbox with five stationary soldiers and the structural strengths from the two-satchel video.
 
 ## Capture and hold
 
@@ -10,21 +10,24 @@ Look for the house number at the top left and the marker above the building. Eac
 
 - The squads start at opposite ends of the tram line. Outnumber the other team inside the marked house for eight seconds to take it. Standing, crouching and prone players count on either playable floor, including on rubble inside the original walls. Dead, airborne and climbing players do not count.
 - Equal numbers erode partial progress. An owner keeps control after leaving. You can lose on the very last tick, even after defending for most of the round. If nobody has captured it at seven minutes, the first capture in overtime wins.
-- Leave the protected start to call support. **Each squad gets three air calls for the whole round.** Mix the single dive and the four-bomb run in any order. Either costs one call, even on a miss. Your first call is ready immediately.
+- Call air support from anywhere, including inside either house or at the protected start. **Each squad gets three air calls for the whole round.** Mix the single dive and the four-bomb run in any order. Either costs one call, even on a miss. Your first call is ready immediately.
 - Both aircraft use the same **90-second cooldown**. It starts as soon as you confirm the order. The three bars and clock at the top right show your remaining calls and time to rearm. **Tab** and the pause screen also show this. Previewing or canceling costs nothing. Pausing freezes the timer, dying leaves it running, and a new round restores all three calls.
 - The other squad has its own timer. Only one demolition sequence can run at a time across the street. **ON HOLD** means you have air support available once the current blast and debris clear. **SPENT** means you have used all three.
 - Each leader and rifleman has **one satchel per round**. Satchels have a separate supply and can be placed during the air cooldown. Respawning does not restore a satchel.
 - When the other team holds the house, bots can attack an intact span, back away from a planted charge and use the breach. They wait for an opening if allies are nearby and save their explosives if their team is already taking the house. Otto can plant his own charge. You control all three German air calls. The Soviet leader opens with a four-bomb run. On later attacks, a sighting near a window, a weakened part of the building or the last 35 seconds favors a single dive. An intact stretch with no clear target favors another pass. The Soviet plane keeps its own markings and engine sound. An incoming enemy plane is audible, and a nearby charge warns you during its fuse.
 - Hold **Tab** for live kills, deaths, assists and K/D. **Esc** shows the same report while paused, and the final report appears at the bell. A double dash means the soldier has yet to die. Scores reset every round.
-- Press **Enter** after the result to play again. **F5** or **F6** in combat starts a new round with a fresh draw. **Esc** pauses. **Q** while paused or at the result closes the game.
+- Press **Enter** after the result to play again. **F5** or **F6** in combat starts a new round with a fresh draw. **Esc** pauses when the map is closed. Press **F1** while paused to return to the main menu. **Q** while paused or at the result closes the game.
 
-## Try the demolition sandbox
+## Calling support and trying the sandbox
+
+The map stays live. Find cover, open it and click a target anywhere in the district. The marker shows your requested position. Watch the countdown and listen for the aircraft. The map shows your squad, the objective and the latest damage without revealing every enemy position.
 
 | Input | What happens |
 | --- | --- |
 | **Hold 6** | Aim at a solid surface within 2.4 m. Try a rear wall, an interior partition, a ceiling, the floor or the street. Keep the same spot in view for five seconds while the gold bar fills. Both hands are occupied. Once the HUD says **FUSE**, you have another five seconds to get clear. |
-| **5** | Stand under open sky on any side and aim at a visible spot. A Stuka arrives in six seconds. A roof or other obstacle in its dive path can intercept the bomb. |
-| **7** | From open sky, preview the light bomber’s 4.5 m target circle. Left click confirms and right click cancels. Four smaller bombs fall along one flight path. The entire run can miss. |
+| **7** or **M** | Open the map for a four-bomb run. Move the 4.5 m target circle and left-click to confirm. The four bombs scatter along one pass and can all miss. **M** also opens the map while rearming. |
+| **5** | With the map open, select the Stuka and left-click to place the strike. With the map closed, call it immediately at the crosshair. It arrives in six seconds. A roof can intercept the bomb. |
+| **Right-click**, **Esc** or **M** | Close the map without spending a call. Once confirmed, an order cannot be recalled. |
 | **H** | Face the other house from across the street once debris settles. Damage to both houses persists. |
 | **V** | Cycle through two inspection views and back to first person. Return to first person before planting a charge. |
 | **F5** / **F6** | Rebuild the same street or roll new structural strengths. |
@@ -53,7 +56,7 @@ These are seeded local game tests. They measure the rules and the bot approaches
 - In 1,024 sequences on the two buildings, the first opening held its deck 965 times. The middle deck fell in every three-opening test. Another 4,096 mixed attacks checked that an old breach never closes and surviving rooms still have support. Both large rubble fields passed 47 crossing lines each. The partial collapse test includes going prone on the pile, standing and crossing beside an intact room.
 
 - In 96 six-bot rounds with seeds 1–96, Germany won 43 and the Soviet Union won 53. Both squads had bot leaders for this test. A sample of this size leaves about ten percentage points of uncertainty on either side of the observed win rate, before accounting for differences in human play.
-- The bots confirmed 257 air missions in 95 rounds. Germany called 101 single dives and 16 four-bomb passes. The Soviet squad called 24 single dives and 116 passes. The shortest of 87 repeat intervals was 90.96 seconds. In one round both teams spent all three calls. Bots went prone in craters 63 times across 21 of the 50 matches where bombs cut the street.
+- House 16 went 23–26 and House 17 went 20–27, Germany listed first. These small samples cannot establish a house advantage. Across the same seeds, allowing calls from cover raised air missions from 257 to 349 without changing the overall win split. Germany called 128 single dives and 48 four-bomb passes. The Soviet squad called 30 single dives and 143 passes. The shortest of 162 repeat intervals was 91.14 seconds. Bots went prone in craters 108 times across 40 of the 70 matches where bombs cut the street.
 - All 16 three-call sequences across the two leaders passed. Tests rejected both keys one tick early, accepted new orders at exactly 90 seconds, and blocked a fourth call after another 91 seconds. Both squads could use all their calls in one round on independent, overlapping cooldowns.
 - The 32 shelter drills cover Otto and Lev, both crater sizes, hits, near misses, distant gunfire, shooters over the rim, repeated fire, approaching enemies and grenade escapes. The same cover only works from directions the rim actually shields.
 - A Stuka impact in the open lane produced a floor 1.59 m below the original paving. Of 36 directions sampled, 33 supported a two-way walking path, and all 23 with a clear view across the street blocked the shot to prone height in the center. Close approaches can see into the crater.
@@ -73,7 +76,7 @@ Omit `-HouseCombat` for a free sandbox. Append `-HouseSeed=14` for the revised H
 
 After the field build, run `./scratch/Field/Release/trials.exe siege 14` for one six-bot round. Replace 14 with any seed from 1 through 96 to replay the sample. The log identifies each charge, dive, bomber and order time, plus totals for each squad.
 
-The field tests also check the last-tick flip, neutral overtime, restored rounds, line of fire, injuries and full bot matches with staged collision changes. The packaged checks drive the actual placement and fire keys, cancel a charge, order strikes on opposite sides, swap modes during a pending strike and verify that a restart clears the fuse. The street test presses **5**, walks into the crater with **W**, toggles prone and upright with **Z** and climbs out again. The other checks cover rear and interior attacks, AI orders, the K/D report, a near miss that sends Lev below the rim, and all three air calls with a pause between them. For the cooldown checks, the recorder advances normal simulation ticks between orders. See the individual `house-report.txt` files under `Unreal/Saved/PackagedTest`.
+The field tests also check the last-tick flip, neutral overtime, restored rounds, line of fire, injuries and full bot matches with staged collision changes. The packaged checks drive the actual placement and fire keys, cancel a charge, order strikes on opposite sides, swap modes during a pending strike and verify that a restart clears the fuse. The street test presses **5**, walks into the crater with **W**, toggles prone and upright with **Z** and climbs out again. The other checks cover rear and interior attacks, AI orders, the K/D report, a near miss that sends Lev below the rim, and all three air calls with a pause between them. The overhead map test places a bomber from inside House 16 and a Stuka from protected spawn. It checks cancellation, cursor coordinates, remaining calls and held inputs. A separate menu trial enters a match and returns to Dispatch with a strike pending. For the cooldown checks, the recorder advances normal simulation ticks between orders. See the individual `house-report.txt` files under `Unreal/Saved/PackagedTest`.
 
 ### Recreate the video
 
@@ -85,6 +88,6 @@ The script records 1920 × 1080 game frames at 30 FPS. Exterior shots use the ga
 
 Add `-Street` to capture `Crater-Walk.mp4` and `Satchels.mp4` with the live game mixer. The first film shows a deliberately selected run that misses, then a single Stuka and a first-person crossing. The second shows the rear wall, inside the passage and Otto planting a charge. Every example runs the normal damage rules.
 
-Add `-Support` to record two more clips. In `Crater-Cover.mp4`, a player calls a strike into the road. A burst over Lev’s head starts the test. The bot decides how to react. In `Air-Orders.mp4`, the controller previews and cancels a bomber, calls a Stuka, tries to switch during the cooldown, then spends the last two calls. The clip skips the quiet waits. The simulator runs every intervening tick.
+Add `-Support` to record three more clips. `Bombing-Map.mp4` shows a first-person indoor order, then cuts to an exterior view of the impact. In `Crater-Cover.mp4`, a player calls a strike into the road. A burst over Lev’s head starts the test. The bot decides how to react. In `Air-Orders.mp4`, the controller previews and cancels a bomber, calls a Stuka, tries to switch during the cooldown, then spends the last two calls. The clip skips the quiet waits. The simulator runs every intervening tick.
 
 The script needs Python 3 and FFmpeg with libx264 and drawtext. It writes `scratch/Reviews/TwinHouses/Twin-Houses.mp4` and the individual clips. Pass `-ReuseTakes` to edit saved frames. The optional `tuning` edit compares archived take 6 from revision `29c3f65` with take 9. The five effect sources are checked in. To regenerate them, run `python Unreal/Tools/MixHouses.py` with NumPy and SciPy installed.

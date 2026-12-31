@@ -97,8 +97,7 @@ bool HouseTrial::SendPlane(Match& match,int team)
 {
     const auto& state=match.state;
     const int i=team;
-    if(!Computer(match,i) || !AirReady(team) || !CanWork(state,i) ||
-        refuge[i].react || !OpenSky(match.field,state.men[i].Eye()))return false;
+    if(!Computer(match,i) || !AirReady(team) || !CanWork(state,i) || refuge[i].react)return false;
     const auto& leader=state.men[i];
     const auto& brain=match.crew[i];
     if(brain.visible && (brain.seen-leader.pos).Sq()<Square(16.))return false;
@@ -127,21 +126,16 @@ bool HouseTrial::SendPlane(Match& match,int team)
         for(double dx:{-1.38,1.38})
         {
             const Vec wall=Orient(h,{Width*n+dx,Center(row),4.89});
-            Impact hit{64.};
+            // The occupied address and its layout are public. Captains can
+            // mark it from shelter, without learning where a hidden enemy is.
             const auto dir=Unit(wall-eye);
-            if(!match.field.scene.Ray(eye,dir,hit))continue;
-            const auto point=eye+dir*hit.range;
-            if(!OnBuilding(h,point) || (point-wall).FlatSq()>Square(2.68) || Obscured(eye,point,state))continue;
-            // Check the actual inset marker and where the caller comes
-            // to rest. The centre of a bay can be on the safe side of
-            // the limit even when the selected edge is too close.
-            const auto landing=Orient(h,{Orient(h,point).x,Center(row)-Outward(row)*1.08,6.62});
+            const auto landing=Orient(h,{Width*n+dx,Center(row)-Outward(row)*1.08,6.62});
             const auto stop=eye+leader.velocity.Flat()*(leader.velocity.Flat().Length()/36.8);
             if(AtRisk(state,i,landing,clearance) || (landing-stop).FlatSq()<Square(clearance+.21))continue;
             const double contact=sighting?std::sqrt((sight[team]-at).FlatSq()):std::abs(Width*n);
-            const double score=(structure.Gone(n,Lower,row)?4.:0.)-contact*.53-hit.range*.029-
+            const double score=(structure.Gone(n,Lower,row)?4.:0.)-contact*.53-(wall-eye).Length()*.029-
                 (structure.Gone(n,Roof,row)?2.:0.)+dir.Dot(Direction(leader.yaw,leader.pitch));
-            if(score>best){best=score;face=point;selected=type;}
+            if(score>best){best=score;face=landing;selected=type;}
         }
     }
     if(best< -1.e6)return false;
@@ -279,7 +273,7 @@ void HouseTrial::Assault(Match& match)
             if(++sapper.aligned<TickRate/2)return;
             Target mark;
             const auto clearance=ClearanceFor(sapper.aircraft);
-            if(!CanWork(state,i) || !Select(match.field,structures,sapper.aircraft,me.Eye(),dir,mark)
+            if(!CanWork(state,i) || !Plot(match.field,structures,sapper.aircraft,sapper.face,mark)
                 || mark.side!=house.goal || !OnBuilding(house.goal,mark.order)
                 || AtRisk(state,i,mark.order,clearance)
                 || (mark.order-me.pos).FlatSq()<Square(clearance)

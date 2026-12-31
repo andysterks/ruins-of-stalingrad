@@ -58,7 +58,7 @@ void FPrint::Brush(bool wide)
     const float l=X+67,r=W-X-67;
     Rect(l,Y+53,5,20,Brass);
     Type(TEXT("OCTOBER 1942     /     VOLGA FRONT"),l+18,Y+54,17,Ivory,Label);
-    Type(TEXT("FIELD TEST    /    0.3.2"),r,Y+54,17,Ivory,Label,1.f,302,1.f,true);
+    Type(TEXT("FIELD TEST    /    0.4.0"),r,Y+54,17,Ivory,Label,1.f,302,1.f,true);
     if(G.Page==EPage::Front||G.Page==EPage::Join||G.Page==EPage::Host)
     {
         const float left=r-565.f,top=Y+38;
@@ -74,15 +74,15 @@ void FPrint::Front()
 {
     const float x=X+73,y=Y+139;
     Logotype(x,y,1.12f);
-    Type(TEXT("Grab the satchel. Get it home. First to three wins."),x,y+171,26,Silver);
-    const float first=y+240;
-    const TCHAR* labels[]={TEXT("Play against bots"),TEXT("Host a private match"),TEXT("Join with code"),TEXT("Firing range")};
-    const EAction ids[]={EAction::Solo,EAction::Private,EAction::Join,EAction::Range};
-    const TCHAR* tips[]={TEXT("OFFLINE"),TEXT("ONLINE"),TEXT("ONLINE"),TEXT("PRACTICE")};
+    Type(TEXT("Recover the dispatches or hold a house to the last bell."),x,y+170,24,Silver,Regular,0,650);
+    const float first=y+224;
+    const TCHAR* labels[]={TEXT("Dispatch vs bots"),TEXT("Host a private match"),TEXT("Join with code"),TEXT("Firing range"),TEXT("Twin Houses")};
+    const EAction ids[]={EAction::Solo,EAction::Private,EAction::Join,EAction::Range,EAction::Houses};
+    const TCHAR* tips[]={TEXT("OFFLINE"),TEXT("ONLINE"),TEXT("ONLINE"),TEXT("PRACTICE"),TEXT("HOLD   /   BOTS")};
     const float w=517.f;
-    for(int i=0;i<4;++i)
+    for(int i=0;i<UE_ARRAY_COUNT(ids);++i)
     {
-        const float top=first+i*74.f;
+        const float top=first+i*72.f;
         const bool over=Press(x,top,w,64,ids[i]);
         const bool active=over||G.Choice==i;
         const auto color=active?Ink:Ivory;
@@ -99,15 +99,15 @@ void FPrint::Front()
     for(int j=0;j<3;++j)
     {
         const float a=x+positions[j];
-        const bool focus=Press(a-7,first+309,j==0?146:110,43,links[j])||G.Choice==j+4;
-        Type(lower[j],a,first+319,24,focus?Brass:Silver,Bold);
-        if(focus)Rect(a,first+351,j==0?119:j==1?89:42,2,Brass);
+        const bool focus=Press(a-7,first+366,j==0?146:110,43,links[j])||G.Choice==j+5;
+        Type(lower[j],a,first+376,24,focus?Brass:Silver,Bold);
+        if(focus)Rect(a,first+408,j==0?119:j==1?89:42,2,Brass);
     }
     const auto& id=Volga::Block(G.Map);
     const float bottom=Y+819;
     Rect(x,bottom-19,W-x-X-67,1,Ivory,.242f);
     Envelope(x+15,bottom+10,13,Brass);
-    Type(TEXT("DISPATCH     /     3 V 3"),x+49,bottom,19,Brass,Label);
+    Type(TEXT("SQUAD COMBAT     /     3 V 3"),x+49,bottom,19,Brass,Label);
     Type(FString::Printf(TEXT("%02d    /    %s"),G.Map+1,UTF8_TO_TCHAR(id.name)),W-X-67,bottom,19,Ivory,Label,1.f,495,1.f,true);
 }
 void FPrint::Intro(const FString& title,const FString& eyebrow,const FString& sub)

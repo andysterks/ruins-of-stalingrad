@@ -1,4 +1,6 @@
 #include "Desk/Print.h"
+#include "Desk/HouseSite.h"
+#include "Desk/StrikeChart.h"
 #include "CanvasItem.h"
 #include "GlobalRenderResources.h"
 #include "Engine/Engine.h"
@@ -20,7 +22,7 @@ struct FLineText final : FCanvasTextItem
 FPrint::FPrint(FGame& game,ARuinsOverlay& hud,UCanvas& screen,UFont* title,UFont* fixed,APlayerController& pc)
     :G(game),Hud(hud),Canvas(screen),Title(title),Fixed(fixed),Controller(pc)
 {
-    Scale=FMath::Max(.1f,FMath::Min(Canvas.SizeY/900.f,Canvas.SizeX/1440.f));
+    Scale=ScreenScale(Canvas.SizeX,Canvas.SizeY);
     W=Canvas.SizeX/Scale;H=Canvas.SizeY/Scale;
     X=FMath::Max(0.f,(W-1750.f)*.5f);Y=(H-900.f)*.5f;
     CX=W*.5f;CY=H*.5f;
@@ -151,7 +153,11 @@ void FPrint::Render()
 {
     if(G.Owner.Site->House)
     {
-        if(G.Stage && G.Picture && G.Picture->started && (!G.Clean || G.Roster))House();
+        if(G.Stage && G.Picture && G.Picture->started)
+        {
+            if(G.Owner.Site->House->Area)StrikeMap();
+            else if(!G.Clean || G.Roster)House();
+        }
         return;
     }
     const bool play=G.Stage.IsValid();

@@ -54,6 +54,7 @@ private:
     void Pause(bool exit);
     void MatchHud();
     void House();
+    void StrikeMap();
     void Combat();
     void Reticle();
     void Tracker();

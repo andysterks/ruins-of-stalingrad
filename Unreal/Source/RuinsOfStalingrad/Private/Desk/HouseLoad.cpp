@@ -229,8 +229,7 @@ void FHouseSite::Advance(FGame& game)
 bool FHouseSite::Call(FGame& game,const Target& mark)
 {
     if(!game.Local || !game.Local->state.Live() || !game.Local->state.men[game.Slot].Alive())return false;
-    if(Trial.live && game.Local->state.InHome(game.Slot))return false;
-    if(mark.source!=Source::Charge && !OpenSky(*Site->Land,game.Local->state.men[game.Slot].Eye()))return false;
+    if(mark.source==Source::Charge && Trial.live && game.Local->state.InHome(game.Slot))return false;
     if(!Trial.Arm(mark,game.Slot))return false;
     Present(game);
     return true;
@@ -247,7 +246,8 @@ void FHouseSite::Present(FGame& game)
     Clock=Trial.Seconds();
     Printed=Clock-.1;
     Ordered=true;
-    Hint=0.;Area=Valid=Holding=false;
+    if(Area)CloseChart(game);
+    Hint=0.;Holding=false;
     if(Trial.author==game.Slot)
         game.Stage->Sound(mark.source==Source::Charge?ECue::Case:ECue::Phone,.34f);
     else if(mark.source==Source::Charge)
@@ -272,7 +272,9 @@ void FHouseSite::Reset(FGame& game,uint32 seed,bool combat)
     Clock=Hint=0.;
     Camera=0;
     ViewHouse=West17;
+    if(Area)CloseChart(game);
     Holding=Area=Valid=Paused=External=Ordered=false;
+    ReleaseMouse=true;
     game.Controls={};
     game.Clean=false;
     game.Panel(EPage::Playing);

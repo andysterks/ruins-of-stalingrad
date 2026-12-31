@@ -88,7 +88,8 @@ int Siege(const std::string& argument)
                 check(slot==team && air[team]<=3 && run.AirLeft(team)==3-air[team],"one call per accepted order");
                 check(!lastFlight[team] || game.state.tick-lastFlight[team]>=90*TickRate,"90s between air missions");
                 lastFlight[team]=game.state.tick;
-                check(OpenSky(district,who.Eye()),"caller in open");
+                check((mark.order-before.face).FlatSq()<1.e-8 && OnBuilding(mark.side,mark.order),
+                    "radio uses the captain's chosen map point");
                 check(mark.Count()==(mark.source==Source::Pass?4:1),"air load");
             }
         }

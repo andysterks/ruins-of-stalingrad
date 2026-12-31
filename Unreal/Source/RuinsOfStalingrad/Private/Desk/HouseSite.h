@@ -86,6 +86,12 @@ struct FHouseSite
     void UpdateSounds(FGame& Game,double Dt);
     void PlaceView(FGame& Game);
     void CrossStreet(FGame& Game);
+    void CloseChart(FGame& Game);
+    void PlotAir(FGame& Game,APlayerController& PC,bool Opening);
+    FVector2D Pointer{};
+    Volga::Vec Spot{};
+    Volga::Breakage::Source MapAircraft=Volga::Breakage::Source::Pass;
+    bool ReleaseMouse=false;
     void Exercise(FGame& Game);
     bool AssetsReady=false;
     int Faults=0,TestAmmo=0;

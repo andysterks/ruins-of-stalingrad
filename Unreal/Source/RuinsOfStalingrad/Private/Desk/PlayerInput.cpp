@@ -157,12 +157,13 @@ void FGame::Enlist(APlayerController& pc)
     }
     else if(Page==EPage::Front)
     {
-        if(tap(EKeys::Up)||tap(EKeys::W))Choice=(Choice+6)%7;
-        if(tap(EKeys::Down)||tap(EKeys::S))Choice=(Choice+1)%7;
+        if(tap(EKeys::Up)||tap(EKeys::W))Choice=(Choice+7)%8;
+        if(tap(EKeys::Down)||tap(EKeys::S))Choice=(Choice+1)%8;
         if(tap(EKeys::One)){Act(EAction::Solo);return;}
         if(tap(EKeys::Two)){Act(EAction::Private);return;}
         if(tap(EKeys::Three)){Act(EAction::Join);return;}
         if(tap(EKeys::Four)){Act(EAction::Range);return;}
+        if(tap(EKeys::Five)){Act(EAction::Houses);return;}
     }
     else if(Page==EPage::Solo||Page==EPage::Host||Page==EPage::Room)
     {

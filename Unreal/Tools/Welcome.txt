@@ -1,5 +1,5 @@
 RUINS OF STALINGRAD
-October 1942    /    Dispatch    /    Windows {VERSION}
+October 1942    /    Twin Houses and Dispatch    /    Windows {VERSION}
 
 Extract the whole folder. Keep the Engine and RuinsOfStalingrad folders
 beside RuinsOfStalingrad.exe. Open that EXE to play. This independent
@@ -21,8 +21,25 @@ the round. Up to six people can play. Bots fill any empty seats. Someone
 who arrives late can take over a bot. If the host leaves with others still
 in the room, another player takes charge. Everyone should use this build.
 
-For offline play, choose Play against bots. To try the weapons or inspect
-the soldier in third person, choose Firing range.
+For offline deliveries, choose Dispatch vs bots. To try the weapons or
+inspect the soldier in third person, choose Firing range.
+
+TWIN HOUSES    /    OFFLINE
+
+Choose Twin Houses on the main menu. Capture the marked house by
+outnumbering the other squad inside for eight seconds. Own it when the
+bell rings. Even if the building collapses, its footprint still counts.
+
+7 or M   Open the air map from anywhere. Left click to send four bombs.
+5        On the map, select a Stuka. With the map closed, call it at
+         your crosshair immediately. Each flight takes six seconds.
+RMB/Esc  Cancel the map for free. The round continues while it is open.
+Hold 6   Plant a charge for five seconds. Move away before the fuse ends.
+F7       Switch between a fresh round and the demolition sandbox.
+Esc, F1  Pause, then return to the main menu.
+
+Each squad has three calls with 90 seconds between them. Press M to
+check the map during the wait. The sandbox has unlimited calls.
 
 THE DISPATCH
 

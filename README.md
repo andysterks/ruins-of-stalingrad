@@ -1,12 +1,12 @@
 # Ruins of Stalingrad
 
-**Dispatch · October 1942 · Windows 0.3.2**
+**Twin Houses and Dispatch · October 1942 · Windows 0.4.0**
 
-[Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/dispatch.mp4) · [One-page field guide](Field/Depot/controls.pdf) · [District maps and routes](Field/Depot/districts.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
+[Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/dispatch.mp4) · [Field guide](Field/Depot/controls.pdf) · [District maps and routes](Field/Depot/districts.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
 
 ![Volga Landing, captured in the game](Field/Depot/game.jpg)
 
-Play a 3v3 first-person match across five fictional districts of Stalingrad. Choose **Play against bots** to play offline. For a private match, choose **Host a private match**, pick a map and kit, and create a room. Share the six-character code with friends. They choose **Join with code**. The host starts when everyone is ready. Bots fill the empty seats.
+Play a 3v3 first-person match across five fictional districts of Stalingrad. Choose **Twin Houses** on the main menu for a seven-minute offline fight over a destructible building. Choose **Dispatch vs bots** for offline deliveries. For a private match, choose **Host a private match**, pick a map and kit, and create a room. Share the six-character code with friends. They choose **Join with code**. The host starts when everyone is ready. Bots fill the empty seats.
 
 **[Download the Windows installer](https://github.com/andysterks/ruins-of-stalingrad/releases/latest/download/RuinsOfStalingrad-Setup.exe)**. Open the EXE, choose **Install** and then **Finish** to play. Setup includes the game and adds it to the Start menu for your Windows account. You can also add a desktop shortcut. Allow 700 MB of free disk space on 64-bit Windows 10 or 11 with .NET Framework 4.8.
 
@@ -20,7 +20,9 @@ Use **V** to talk through your Windows default microphone in an online room. **F
 
 ### Local experiment
 
-[Twin Houses](House17.md) is an offline destruction and area-control test on this branch. Each round chooses House 16 or 17. Both can collapse. Hold **6** on a nearby surface for five seconds, then use the separate five-second fuse to get clear. Under open sky, **5** calls a Stuka and **7** previews a four-bomb run. Each squad gets three calls in any mix, with 90 seconds between confirmed orders. The sandbox allows unlimited calls. Street impacts leave craters you and the bots can use for cover. Press **Esc** in Twin Houses or hold **Tab** for the round’s K/D report. The normal shortcut and published downloads still open Dispatch.
+Choose [Twin Houses](House17.md) or press **5** on the main menu. Capture House 16 or 17 and own its footprint when the bell rings. Both buildings can collapse. Hold **6** at a nearby surface for five seconds to plant a charge, then use the five-second fuse to get clear. **Tab** shows the live K/D report. **Esc**, then **F1** returns to the main menu.
+
+Press **7** or **M** to open the air map, even inside a building or at spawn. Left-click anywhere on it for a four-bomb run. Select **5** on the map first for a single Stuka. Right-click or press **Esc** to cancel. With the map closed, **5** calls a Stuka immediately at the crosshair. Both aircraft share three calls per squad and a 90-second cooldown. **M** still shows the district between calls. **F7** switches between a fresh bot round and an unlimited demolition sandbox. Private rooms run Dispatch.
 
 ## Dispatch
 

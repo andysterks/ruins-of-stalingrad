@@ -1,4 +1,5 @@
 #include "Desk/HouseSite.h"
+#include "Desk/StrikeChart.h"
 #include "Desk/DispatchGame.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -122,19 +123,86 @@ void FHouseSite::CrossStreet(FGame& game)
     game.Picture->Intake(game.Local->state,0);
 }
 
+void FHouseSite::CloseChart(FGame& game)
+{
+    Area=Valid=false;
+    game.Controls={};
+    game.HoldFire=.16;
+    ReleaseMouse=true;
+    if(game.Owner.bMenu)game.Owner.SetMenu(false);
+}
+
+void FHouseSite::PlotAir(FGame& game,APlayerController& pc,bool opening)
+{
+    const auto& state=game.Local->state;
+    const auto& me=state.men[game.Slot];
+    const auto tap=[&](const FKey& key){return pc.WasInputKeyJustPressed(key);};
+    game.Controls={};
+    game.HoldFire=.16;
+    game.Roster=false;
+    if(!me.Alive() || !game.FocusOK || !state.Live())
+    {
+        CloseChart(game);
+        return;
+    }
+    if(opening)
+    {
+        Area=true;
+        Hint=0.;
+        MapAircraft=Source::Pass;
+        game.Owner.SetMenu(true);
+    }
+    // Look and weapon input stay captured by the chart. The match clock,
+    // crouch, damage and other soldiers keep running while it is open.
+    if(pc.IsInputKeyDown(EKeys::LeftControl) || pc.IsInputKeyDown(EKeys::RightControl))game.Controls.held=HoldDuck;
+    if(!Take)
+    {
+        int w=0,h=0;
+        pc.GetViewportSize(w,h);
+        float x=0.f,y=0.f;
+        if(w>0 && h>0 && pc.GetMousePosition(x,y))
+            Pointer=FStrikeChart::Cursor(w,h,x,y);
+        else Pointer=FVector2D(-1.e4,-1.e4);
+    }
+    Valid=FStrikeChart::Read(Pointer,Spot);
+    // Opening the chart with the trigger held never confirms an order.
+    if(opening)return;
+    if(tap(EKeys::Escape) || tap(EKeys::RightMouseButton) || tap(EKeys::M) ||
+        (tap(EKeys::Seven) && MapAircraft==Source::Pass))
+    {
+        CloseChart(game);
+        return;
+    }
+    // M also works as a reference map between calls. A rejected click
+    // cannot carry over into a strike when the countdown reaches zero.
+    if(Trial.busy || !Trial.AirReady(Team(game.Slot)))return;
+    if(tap(EKeys::Five)){MapAircraft=Source::Dive;return;}
+    if(tap(EKeys::Seven)){MapAircraft=Source::Pass;return;}
+    if(!tap(EKeys::LeftMouseButton))return;
+    const int button=FStrikeChart::Button(Pointer);
+    if(button>=0){MapAircraft=button?Source::Dive:Source::Pass;return;}
+    if(!Valid)return;
+    Target order;
+    if(!Plot(*Site->Land,Trial.structures,MapAircraft,Spot,order) || !Call(game,order))
+    {
+        CloseChart(game);
+        Status=TEXT("Air support unavailable");
+        Hint=2.3;
+    }
+}
+
 void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
 {
-    const bool testKeys=(Take==14 && Frame>=Rate*24) || Take==18 || Take==23 || Take==26;
-    const bool checksPause=Take==23 || Take==26;
+    const bool testKeys=(Take==14 && Frame>=Rate*24) || Take==18 || Take==23 || Take==26 || Take==27;
+    const bool checksPause=Take==23 || Take==26 || Take==27;
     if(checksPause)TestField(game);
     const auto tap=[&](const FKey& key){return (!Take||testKeys) && pc.WasInputKeyJustPressed(key);};
     const auto note=[&](const TCHAR* msg){Status=msg;Hint=2.3;};
     Hint=Approach(Hint,0.,dt);
-    if(!Take || testKeys)game.Roster=!Paused && pc.IsInputKeyDown(EKeys::Tab);
-    if(tap(EKeys::Escape))
+    if(!Take || testKeys)game.Roster=!Paused && !Area && pc.IsInputKeyDown(EKeys::Tab);
+    if(!Area && tap(EKeys::Escape))
     {
         if(Holding){Holding=false;Trial.Cancel();note(TEXT("Planting stopped  /  Charge kept"));return;}
-        if(Area){Area=false;game.HoldFire=.2;return;}
         if(External){External=false;Camera=0;return;}
         Paused=!Paused;
         game.Clean=false;
@@ -161,22 +229,28 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
     const auto& state=game.Local->state;
     if(ended)
     {
+        if(Area)CloseChart(game);
         game.Clean=false;
         if(tap(EKeys::Q))UKismetSystemLibrary::QuitGame(&game.Owner,&pc,EQuitPreference::Quit,false);
         if(checksPause)Review(game);
         return;
     }
     if(Take && !checksPause)Rehearse(game);
-    if(!Take || testKeys)
+    if(testKeys)game.FocusOK=true;
+    if(Area && (!Take || testKeys))PlotAir(game,pc,false);
+    else if(!Take || testKeys)
     {
-        if(testKeys)game.FocusOK=true;
         const auto& p=state.men[game.Slot];
+        if(ReleaseMouse)
+        {
+            game.HoldFire=FMath::Max(game.HoldFire,.01);
+            ReleaseMouse=pc.IsInputKeyDown(EKeys::LeftMouseButton)||pc.IsInputKeyDown(EKeys::RightMouseButton);
+        }
         if(tap(EKeys::H) && !Trial.live)CrossStreet(game);
         if(tap(EKeys::V) && !Trial.live)
         {
             Camera=(Camera+1)%3;
             External=Camera!=0;
-            Area=false;
             game.Controls={};
         }
         if(External)
@@ -193,31 +267,30 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
         input.tap&=~uint16_t(BringBarrage);
         const bool playable=!game.Roster && p.Alive() && !p.Climbing() && !p.throwing && game.FocusOK;
         const bool five=tap(EKeys::Five),six=tap(EKeys::Six),seven=tap(EKeys::Seven);
+        const bool chart=tap(EKeys::M);
         const bool holding=pc.IsInputKeyDown(EKeys::Six);
-        if(Holding && (!holding || !playable || External || five || seven))
+        if(Holding && (!holding || !playable || External || five || seven || chart))
         {
             Holding=false;
             Trial.Cancel();
             if(p.Alive())note(TEXT("Planting stopped  /  Charge kept"));
         }
-        if(!playable || Trial.busy)Area=false;
         const int team=Team(game.Slot);
         const bool radioLocked=(five||seven) && !Trial.AirReady(team);
-        if(radioLocked)
+        if(chart && playable && !External)PlotAir(game,pc,true);
+        else if(radioLocked)
         {
-            Area=false;
             note(Trial.AirLeft(team)?TEXT("Both aircraft share the air timer"):TEXT("No air calls left this round"));
         }
         else if((five||six||seven)&&Trial.busy)note(TEXT("Wait for the debris to settle"));
-        if(playable && !Trial.busy && !radioLocked)
+        else if(playable && !Trial.busy)
         {
             if(seven)
             {
                 if(External)note(TEXT("Press V to return to first person"));
-                else Area=!Area;
+                else PlotAir(game,pc,true);
             }
-            if(five||six)Area=false;
-            if(six)
+            else if(six)
             {
                 if(External)note(TEXT("Return to first person to place a charge"));
                 else if(Trial.live && Trial.chargeUsed[game.Slot])note(TEXT("Satchel already used"));
@@ -230,30 +303,19 @@ void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
                 input.tap&=uint16_t(ToggleLow|ToggleProne|JumpPress);
                 game.HoldFire=.19;
             }
-            else if(Area||five)
+            else if(five && !seven && !six)
             {
-                const auto type=Area?Source::Pass:Source::Dive;
                 const auto aim=Direction(game.Aim.yaw,game.Aim.pitch);
-                Valid=Breakage::Select(*Site->Land,Trial.structures,type,p.Eye(),aim,Selected);
-                if(Area)
-                {
-                    input.held&=~uint16_t(HoldTrigger|ShortLob|AimIn);
-                    input.tap&=~uint16_t(FirePress|ReleaseThrow);
-                    game.HoldFire=.19;
-                    if(tap(EKeys::RightMouseButton)){Area=false;Valid=false;}
-                }
-                if(five || (Area && tap(EKeys::LeftMouseButton)))
-                {
-                    if(Trial.live && state.InHome(game.Slot))note(TEXT("Leave spawn protection to call support"));
-                    else if(!Valid)note(!OpenSky(*Site->Land,p.Eye())?TEXT("Step out from under cover to call air support"):
-                        TEXT("Aim at a visible surface or the ground"));
-                    else if(!Call(game,Selected))note(TEXT("Air support unavailable"));
-                }
+                Target order;
+                if(!Breakage::Select(*Site->Land,Trial.structures,Source::Dive,p.Eye(),aim,order))
+                    note(TEXT("Aim at a surface or open the air map with M"));
+                else if(!Call(game,order))note(TEXT("Air support unavailable"));
             }
         }
     }
     game.Stage->Hands.Stowing=Holding;
     game.Simulate(dt);
+    if(Area && (!game.Local->state.men[game.Slot].Alive() || game.Local->state.phase==Victory))CloseChart(game);
     UpdateSounds(game,dt);
     PlacementView(game);
     PlaceView(game);

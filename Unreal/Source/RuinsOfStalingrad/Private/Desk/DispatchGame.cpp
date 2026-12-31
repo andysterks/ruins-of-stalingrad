@@ -271,7 +271,7 @@ void FGame::Act(EAction action,int value)
     {
         if(page==EPage::Front)
         {
-            constexpr A choices[]={A::Solo,A::Private,A::Join,A::Range,A::Orders,A::Options,A::Quit};
+            constexpr A choices[]={A::Solo,A::Private,A::Join,A::Range,A::Houses,A::Orders,A::Options,A::Quit};
             Act(choices[Choice]);return;
         }
         if(page==EPage::Tag)action=A::SaveName;
@@ -333,6 +333,15 @@ void FGame::Act(EAction action,int value)
     case A::MapPrev:PickMap((Map+DistrictCount-1)%DistrictCount);break;
     case A::MapNext:PickMap((Map+1)%DistrictCount);break;
     case A::Range:VisitRange();break;
+    case A::Houses:
+        if(page!=EPage::Front || Online)break;
+        Rest();
+        Hall.Reset();
+        Map=Tenements;
+        Slot=0;
+        Owner.ChangeSite(Map,true,true,true);
+        Owner.Site->House->Reset(*this,FPlatformTime::Cycles(),true);
+        break;
     case A::Orders:Previous=page;Panel(EPage::Orders);break;
     case A::Options:Previous=page;Panel(EPage::Options);break;
     case A::Quit:Previous=page;Panel(EPage::Exit);break;

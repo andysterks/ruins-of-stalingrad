@@ -1,4 +1,5 @@
 #include "Desk/HouseSite.h"
+#include "Desk/StrikeChart.h"
 #include "Desk/DispatchGame.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
@@ -28,6 +29,7 @@ int FHouseSite::Duration() const
     case 24:return 16;
     case 25:return 17;
     case 26:return 37;
+    case 27:return 23;
     default:return 12;
     }
 }
@@ -43,15 +45,16 @@ void FHouseSite::TestField(FGame& game)
     };
     if(Frame==-36)
     {
-        Reset(game,14u,bot||report||Take==25||Take==26);
+        Reset(game,14u,bot||report||Take==25||Take==26||Take==27);
         game.Clean=false;
         auto& match=*game.Local;
         auto& lead=match.state.men[0];
         if(Take==18 || Take==26)lead.pos={6.45,-2.63,0.};
-        if(Take==25 || Take==26)
+        if(Take==25 || Take==26 || Take==27)
         {
             match.Attendance(63);
             lead.protection=0.;
+            if(Take==27){lead.pos={-.44,17.91,0.};lead.yaw=0.;lead.pitch=.023;game.Aim={lead.yaw,lead.pitch};}
             if(Take==25)
             {
                 lead.pos={-18.66,-3.32,0.};
@@ -104,7 +107,7 @@ void FHouseSite::TestField(FGame& game)
     };
     // The crossing and roster tests use player-controller input. A render
     // frame can fall between match ticks. Only Simulate consumes key taps.
-    if(Take!=18 && Take!=23 && Take!=26)game.Controls={};
+    if(Take!=18 && Take!=23 && Take!=26 && Take!=27)game.Controls={};
     if(Take==25)game.Clean=t>=2.22 && t<14.11;
     if(Take==18)
     {
@@ -153,6 +156,7 @@ void FHouseSite::TestField(FGame& game)
         {
             Area=true;
             Valid=Breakage::Select(*Site->Land,Trial.structures,Source::Pass,me.Eye(),Direction(game.Aim.yaw,game.Aim.pitch),Selected);
+            Spot=Selected.order.Flat();
         }
         if(Frame==2*Rate)test(call(Source::Pass),TEXT("Confirm four bomb pass"));
         if(t>=2.18 && t<6.75 && me.pos.y<6.)game.Controls.forward=-1.;
@@ -170,7 +174,13 @@ void FHouseSite::TestField(FGame& game)
         game.Aim.yaw=back?Pi*.5:.132;
         game.Aim.pitch=back?-.11+Smooth(6.72,10.4,t)*.258-Smooth(11.5,14.42,t)*.373:
             -1.412+1.49*Smooth(6.1,8.47,t)+.31*Smooth(10.,12.32,t);
-        if(Frame==0 && !back)test(!call(Source::Dive) && !call(Source::Pass),TEXT("Radio requires open sky"));
+        if(Frame==0 && !back)
+        {
+            Target tmp;
+            test(Breakage::Select(*Site->Land,Trial.structures,Source::Dive,me.Eye(),-Up,tmp) &&
+                Breakage::Select(*Site->Land,Trial.structures,Source::Pass,me.Eye(),-Up,tmp),
+                TEXT("Both aircraft available under a roof"));
+        }
         if(Frame==Rate)Holding=true;
         if(Frame==4*Rate)test(Trial.planting[0].ticks>0 && !Trial.busy,TEXT("Five-second hold"));
         if(Frame==7*Rate)test(Trial.busy && Trial.author==0 && Trial.chargeUsed[0] && Trial.elapsed<0,TEXT("Separate live fuse"));
@@ -242,6 +252,7 @@ void FHouseSite::TestField(FGame& game)
             if(Frame==Rate*second)key(k,true);
             if(Frame==Rate*second+2)key(k,false);
         };
+        Pointer=FStrikeChart::At(t<10.?Vec{-.62,-13.7,0.}:Vec{-5.22,-3.17,0.});
         press(1,EKeys::Seven);
         if(Frame==Rate*2)test(Area && Valid && Trial.AirLeft(0)==3,TEXT("Preview is free"));
         press(2,EKeys::RightMouseButton);
@@ -294,6 +305,113 @@ void FHouseSite::TestField(FGame& game)
         press(35,EKeys::Seven);
         if(Frame==Rate*36)test(!Area && Trial.orders==3 && Trial.AirLeft(1)==3,
             TEXT("No fourth mission or charge to the enemy"));
+    }
+    else if(Take==27)
+    {
+        // Only the missing hardware pointer is supplied offscreen. The
+        // controller handles real presses, mouse capture, cancel and fire.
+        const auto press=[&](double sec,const FKey& k){
+            const auto f=FMath::RoundToInt(sec*Rate);
+            if(Frame==f)key(k,true);
+            if(Frame==f+2)key(k,false);
+        };
+        const auto stamp=[&](double sec){return Frame==FMath::RoundToInt(sec*Rate);};
+        const Vec mark{5.14,-14.35,0.};
+        if(Frame==0)
+        {
+            TestAmmo=me.ammo[Primary];
+            bool alignment=true;
+            for(auto size:{FIntPoint(960,540),FIntPoint(1024,768),FIntPoint(1440,900),
+                FIntPoint(1920,1080),FIntPoint(3440,1440),FIntPoint(3840,2160)})
+            {
+                const float scale=ScreenScale(size.X,size.Y);
+                for(double x:{-31.82,-5.14,0.,5.7,31.84})for(double y:{-42.85,-21.62,-14.35,0.,13.35,21.62,42.85})
+                {
+                    const Vec wanted{x,y,0.};
+                    const auto drawn=FStrikeChart::At(wanted)*scale;
+                    const auto mouse=FStrikeChart::Cursor(size.X,size.Y,
+                        FMath::RoundToFloat(size.X*.5+drawn.X),FMath::RoundToFloat(size.Y*.5+drawn.Y));
+                    Vec click;
+                    alignment&=FStrikeChart::Read(mouse,click) && (click-wanted).FlatSq()<Square(.11);
+                }
+            }
+            test(alignment,TEXT("Cursor aligns to within a pixel across six aspect and size combinations"));
+            test(Site->Land->floor.Room(me.Eye(),0.,.08).ceiling<17. &&
+                !Site->Land->scene.Clear(me.Eye(),mark+Up*4.5),TEXT("Sheltered in the other house with no view of the target"));
+        }
+        Pointer=FStrikeChart::At({-4.,2.,0.});
+        if(t>=1.48 && t<2.4)Pointer={720.,310.};
+        if(t>=2.4 && t<3.1)Pointer={501.,-56.};
+        if(t>=3.1)Pointer=FStrikeChart::At(Vec{-.51,1.25,0.}+(mark-Vec{-.51,1.25,0.})*Smooth(3.25,4.74,t));
+        press(1.,EKeys::Seven);
+        if(stamp(1.4))test(Area && Valid && game.Owner.bMenu && MapAircraft==Source::Pass &&
+            Trial.AirLeft(0)==3,TEXT("7 opens a free bombing map in cover"));
+        press(2.,EKeys::LeftMouseButton);
+        if(stamp(2.25))test(Area && !Valid && !Trial.orders,TEXT("Off chart click ignored"));
+        press(2.65,EKeys::LeftMouseButton);
+        if(stamp(3.))test(Area && MapAircraft==Source::Dive && !Trial.orders,TEXT("Clickable precision selector"));
+        press(3.18,EKeys::Seven);
+        press(3.73,EKeys::Tab);
+        press(4.18,EKeys::MouseScrollDown);
+        if(stamp(5.))
+            test(Area && Valid && (Spot-mark).Sq()<1.e-9 && MapAircraft==Source::Pass && !game.Roster
+                && me.kit==Primary && game.Local->state.clock<416.,TEXT("Exact far room, live time, no stray controls"));
+        if(stamp(5.5))key(EKeys::LeftMouseButton,true);
+        if(stamp(6.44))
+        {
+            test(!Area && !game.Owner.bMenu && Trial.busy && Trial.orders==1 && Trial.target.source==Source::Pass &&
+                Trial.target.side==West17 && (Trial.target.order-mark).FlatSq()<1.e-9 && Trial.WaitSeconds(0)==90,
+                TEXT("Send four bombs across the street from indoors"));
+            test(me.ammo[Primary]==TestAmmo && Trial.AirLeft(0)==2,TEXT("Held confirm never fires gun or sends again"));
+            key(EKeys::LeftMouseButton,false);
+        }
+        if(stamp(7.))test(!ReleaseMouse && !game.Controls.Down(HoldTrigger),TEXT("Mouse captured again after release"));
+        press(7.14,EKeys::M);
+        press(7.32,EKeys::LeftMouseButton);
+        if(stamp(7.5))test(Area && Trial.orders==1 && Trial.AirLeft(0)==2 && me.ammo[Primary]==TestAmmo,
+            TEXT("Reopen in flight and inspect the live order without spending a second call"));
+        press(7.58,EKeys::M);
+        if(stamp(7.7))game.Clean=true;
+        press(16.26,EKeys::M);
+        press(16.62,EKeys::LeftMouseButton);
+        if(stamp(16.84))test(Area && !Trial.busy && !Trial.AirReady(0) && Trial.orders==1,
+            TEXT("Planning during cooldown is read only with hidden HUD"));
+        press(17.,EKeys::M);
+        if(stamp(17.5))
+        {
+            test(!Trial.busy && !Pending && Trial.structures[West17].count==1 &&
+                Trial.structures[East16].count==0 && me.Alive(),TEXT("Confirmed flight resolved over marked house"));
+            Reset(game,14u,true);
+            game.Local->Attendance(63);
+        }
+        press(18.,EKeys::M);
+        press(18.45,EKeys::Escape);
+        if(stamp(18.75))test(!Area && !Paused && !game.Owner.bMenu && !Trial.orders,
+            TEXT("Escape cancels without pausing"));
+        press(19.,EKeys::Seven);
+        press(19.32,EKeys::Seven);
+        if(stamp(19.58))test(!Area && !Trial.orders && Trial.AirReady(0),TEXT("7 toggles off for free"));
+        press(19.82,EKeys::M);
+        press(20.12,EKeys::Five);
+        if(stamp(20.42))test(game.Local->state.InHome(0) && Area && MapAircraft==Source::Dive &&
+            Trial.AirLeft(0)==3,TEXT("M then 5 selects map dive from spawn"));
+        if(t>=20.42)Pointer=FStrikeChart::At({-7.96,21.75,0.});
+        press(20.72,EKeys::LeftMouseButton);
+        if(stamp(21.))
+        {
+            test(!Area && Trial.orders==1 && Trial.target.source==Source::Dive && Trial.target.side==East16 &&
+                RowAt(Orient(East16,Trial.target.order).y)==Rear,TEXT("Map precision strike at east rear from spawn"));
+            Reset(game,14u,true);
+            game.Local->Attendance(63);
+        }
+        press(21.32,EKeys::Seven);
+        if(stamp(21.66))
+        {
+            test(Area && game.Owner.bMenu,TEXT("Ready again after reset"));
+            auto& player=game.Local->state.men[0];
+            player.hp=0;player.knocked=5.;
+        }
+        if(stamp(22.))test(!Area && !game.Owner.bMenu && !Trial.orders,TEXT("Death closes the chart without charging"));
     }
     else if(report)
     {
@@ -370,6 +488,11 @@ void FHouseSite::FieldCamera(FGame& game)
             const FVector focus=soldier+FVector(1.08*(1.-Smooth(9.8,12.1,t)),0.,0.);
             view(focus+FVector(1.61-2.8*u,-4.35,1.28+1.18*u),focus,52.);
         }
+    }
+    if(Take==27 && t>=7.7 && t<17.5)
+    {
+        const double u=Smooth(7.7,17.5,t);
+        view({-11.4+14.3*u,6.46-3.*u,12.78-9.*u},{3.31,-13.6,8.36-4.83*u},69.);
     }
     if(Take==24 && t>1.14)
         view({-15.66,4.14,6.41},{.32,-9.42,4.14},65.);

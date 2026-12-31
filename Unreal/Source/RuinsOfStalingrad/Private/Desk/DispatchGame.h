@@ -11,7 +11,7 @@ namespace Dispatch
 enum class EPage { Front, Solo, Host, Join, Wait, Room, Playing, Options, Orders, Finished, Range, Break, Exit, Tag };
 enum class EAction
 {
-    None, Solo, Private, Join, Range, Options, Orders, Quit, Yes, Back, Confirm, Paste, Copy,
+    None, Solo, Private, Join, Range, Houses, Options, Orders, Quit, Yes, Back, Confirm, Paste, Copy,
     Map, Seat, Start, Return, Continue, Rematch, Mute, Volume, VoiceLevel, Sensitivity, Zoom,
     Effects, Window, Stats, Sync, Captions, CodeClear, MapPrev, MapNext, Quality, Cap, Defaults, Name, SaveName, ClearName
 };

@@ -250,17 +250,68 @@ std::array<Vec,Drops> Pattern(State state,Vec mark)
     return path;
 }
 
-bool OpenSky(const Play::Arena& map,Vec eye)
+namespace
 {
-    // Use solid overhead cover. Wires, drifting dust and little decorations
-    // must not disable the radio on an otherwise open street.
-    return map.floor.Room(eye,0.,.08).ceiling>17.;
+Vec Below(const Play::Arena& map,Vec mark)
+{
+    const Vec high=mark.Flat()+Up*42.;
+    Play::Impact surface{48.};
+    return map.scene.Ray(high,-Up,surface)?high-Up*surface.range:high.Flat();
+}
+
+void Scatter(const Play::Arena& map,const Houses& homes,Target& selected)
+{
+    const auto h=selected.side;
+    selected.normal=Up;
+    const auto path=Pattern(homes[h],Orient(h,selected.order));
+    for(int i=0;i<Drops;++i)
+    {
+        const Vec strike=Below(map,Orient(h,path[i]));
+        if(i)selected.tail[i-1]=strike;
+        else selected.point=strike;
+    }
+}
+
+void Descend(const Play::Arena& map,Target& selected,Vec goal,Vec direction,double reach)
+{
+    // The aircraft follows the same approach as its bomb. A roof, vehicle
+    // or other obstacle along the dive can intercept the requested strike.
+    const auto release=goal-direction*14.;
+    Play::Impact roof{reach};
+    if(map.scene.Ray(release,direction,roof))
+    {
+        selected.point=release+direction*roof.range;
+        selected.normal=roof.normal;
+    }
+    selected.side=SideOf(selected.point);
+    selected.dive=direction;
+}
+}
+
+bool Plot(const Play::Arena& map,const Houses& homes,Source kind,Vec spot,Target& hit)
+{
+    const auto& bounds=map.Info();
+    if((kind!=Source::Dive && kind!=Source::Pass) ||
+        !(spot.x>=bounds.west && spot.x<=bounds.east && std::abs(spot.y)<=bounds.depth))return false;
+    // Retain the exact click, even in a courtyard or the middle of the
+    // building. Never snap a map mark to the street or a room centre.
+    const auto h=SideOf(spot);
+    const auto order=Below(map,spot);
+    Target selected{kind,order,Up,order,h};
+    if(kind==Source::Pass)Scatter(map,homes,selected);
+    else
+    {
+        const auto local=Orient(h,spot);
+        const auto direction=Orient(h,Unit({-.16,-.39*Outward(RowAt(local.y)),-1.}));
+        Descend(map,selected,order,direction,14.15);
+    }
+    hit=selected;
+    return true;
 }
 
 bool Select(const Play::Arena& map,const Houses& homes,Source type,Vec eye,Vec aim,Target& mark)
 {
     const bool charge=type==Source::Charge;
-    if(!charge && !OpenSky(map,eye))return false;
     Play::Impact face{charge?ChargeReach:118.};
     if(aim.Sq()<1.e-9)return false;
     aim=Unit(aim);
@@ -277,35 +328,13 @@ bool Select(const Play::Arena& map,const Houses& homes,Source type,Vec eye,Vec a
     const double x=Clamp(local.x,-18.24,18.24);
     const Vec order=house?Vec{x,Center(row)-(row==Hall?0.:outward*1.08),6.62}:local;
     Target selected{type,p,face.normal,charge?p:Orient(h,order),h};
-    if(type==Source::Pass)
-    {
-        selected.normal=Up;
-        const auto path=Pattern(homes[h],order);
-        for(int i=0;i<Drops;++i)
-        {
-            Vec start=Orient(h,path[i]);start.z=42.;
-            Play::Impact surface{48.};
-            const Vec strike=map.scene.Ray(start,-Up,surface)?start-Up*surface.range:start.Flat();
-            if(i)selected.tail[i-1]=strike;
-            else selected.point=strike;
-        }
-    }
+    if(type==Source::Pass)Scatter(map,homes,selected);
     else if(type==Source::Dive)
     {
-        // The aircraft follows the same approach as its bomb. Outside
-        // the houses, roof tops and vehicles can shield the marked point.
         const Vec direction=house?Orient(h,Unit({-.16,-.39*outward,-1.})):
             Unit((aim.FlatSq()<1.e-6?North:Unit(aim.Flat()))*.41-Up);
         const Vec goal=house?Orient(h,{x,Center(row)-(row==Hall?0.:outward*.60),6.62}):p;
-        const auto release=goal-direction*14.;
-        Play::Impact roof{house?23.:14.15};
-        if(map.scene.Ray(release,direction,roof))
-        {
-            selected.point=release+direction*roof.range;
-            selected.normal=roof.normal;
-        }
-        selected.side=SideOf(selected.point);
-        selected.dive=direction;
+        Descend(map,selected,goal,direction,house?23.:14.15);
     }
     mark=selected;
     return true;

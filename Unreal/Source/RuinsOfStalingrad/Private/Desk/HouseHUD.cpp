@@ -54,9 +54,13 @@ void FPrint::House()
         Type(end?TEXT("ENTER   Next round"):lab.Paused?TEXT("ESC   Resume"):TEXT("Release TAB to return"),
             x+43,y+638,21,Brass,Bold);
         if(menu)
+        {
+            const bool back=Press(x+273,y+622,188,50,EAction::Return);
+            Type(TEXT("F1   Main menu"),x+285,y+638,21,back?Brass:Ivory,Bold);
             Type(trial.live?TEXT("F5   New round      F7   Sandbox      Q   Quit"):
                 TEXT("F5   Reset      F6   Shuffle      F7   Fight bots      Q   Quit"),
-                x+width-43,y+639,19,Ivory,Mono,1,800);
+                x+width-43,y+639,19,Ivory,Mono,1,644);
+        }
         else Type(TEXT("ROUND IN PROGRESS"),x+width-43,y+638,18,Silver,Label,1);
         return;
     }
@@ -156,55 +160,48 @@ void FPrint::House()
                 ribbon(right-397,79,397,FString::Printf(TEXT("%d WOUNDED    %d KILLED"),trial.injuries,trial.buried),Silver);
         }
     }
-    else if(lab.Area)
-        ribbon(right-397,line,397,TEXT("LMB   Confirm     RMB   Cancel"),Brass);
     else if(!lab.External || !trial.live)
     {
-        const float width=trial.live?397.f:337.f;
-        if(!locked)ribbon(right-width,line,width,TEXT("5   Stuka      7   Light bomber"),Ivory);
+        const float width=397.f;
+        if(!locked)ribbon(right-width,line,width,TEXT("5  Quick Stuka   7 / M  Air map"),Ivory);
         if(!spent && !lab.External)ribbon(right-width,line+(locked?0.f:43.f),width,TEXT("Hold 6   Satchel   /   5 s"),Fade);
     }
     const int worker=trial.sapper.slot;
-    if(worker>=0 && Team(worker)==Team(G.Slot) && trial.planting[worker].ticks>0 && !lab.Area)
+    if(worker>=0 && Team(worker)==Team(G.Slot) && trial.planting[worker].ticks>0)
         ribbon(right-397,165,397,FString::Printf(TEXT("%s   /   PLANTING   %.1f s"),*G.DisplayName(worker).ToUpper(),
             (Planting::Duration-trial.planting[worker].ticks)*TickTime),Ally);
-    if(seated && !lab.Holding && (lab.Area || (trial.busy && Team(trial.author)==Team(G.Slot) && lab.Clock<0. &&
-        trial.target.source==Volga::Breakage::Source::Pass)))
+    if(seated && !lab.Holding && trial.busy && Team(trial.author)==Team(G.Slot) && lab.Clock<0. &&
+        trial.target.source==Volga::Breakage::Source::Pass)
     {
-        if(lab.Valid || !lab.Area)
+        const auto center=trial.target.order;
+        constexpr double radius=Volga::Breakage::MarkRadius;
+        FVector2D prev{},now{};
+        bool front=false;
+        for(int k=0;k<=72;++k)
         {
-            const auto center=lab.Area?lab.Selected.order:trial.target.order;
-            constexpr double radius=Volga::Breakage::MarkRadius;
-            FVector2D prev{},now{};
-            bool front=false;
-            for(int k=0;k<=72;++k)
+            const bool shown=Project(center+Volga::Direction(k*Volga::Pi/36.)*radius,now);
+            if(front && shown && k%4 && FMath::Abs(now.X-CX)<W*2. && FMath::Abs(now.Y-CY)<H*2.)
             {
-                const bool shown=Project(center+Volga::Direction(k*Volga::Pi/36.)*radius,now);
-                if(front && shown && k%4 && FMath::Abs(now.X-CX)<W*2. && FMath::Abs(now.Y-CY)<H*2.)
-                {
-                    Stroke(prev.X,prev.Y,now.X,now.Y,Ink,4.6f,.74f);
-                    Stroke(prev.X,prev.Y,now.X,now.Y,Brass,2.7f,.95f);
-                }
-                front=shown;prev=now;
+                Stroke(prev.X,prev.Y,now.X,now.Y,Ink,4.6f,.74f);
+                Stroke(prev.X,prev.Y,now.X,now.Y,Brass,2.7f,.95f);
             }
-            if(Project(center,now))
-            {
-                Diamond(now.X,now.Y,7.f,Brass,2.2f);
-                Type(TEXT("FOUR BOMBS    /    4.5 m"),now.X,now.Y-43,18,Ivory,Mono,.5f,285,1,true);
-            }
+            front=shown;prev=now;
         }
-        else ribbon(CX-215,CY+55,430,Volga::Breakage::OpenSky(*lab.Site->Land,p.Eye())?
-            TEXT("Aim at the ground or a surface"):TEXT("Move out from under cover"),Brass);
+        if(Project(center,now))
+        {
+            Diamond(now.X,now.Y,7.f,Brass,2.2f);
+            Type(TEXT("FOUR BOMBS    /    4.5 m"),now.X,now.Y-43,18,Ivory,Mono,.5f,285,1,true);
+        }
     }
     if(lab.Hint>0.)ribbon(CX-332,CY+126,664,lab.Status,Brass);
-    if(!trial.live && !lab.Area && !lab.Holding && p.aim<.3)
+    if(!trial.live && !lab.Holding && p.aim<.3)
     {
         const float bottom=lab.External?H-89:123;
         const float start=lab.External?CX-406:left;
         ribbon(start,bottom,812,TEXT("H  Other house    V  View    F5  Reset    F6  Shuffle    F7  Fight bots    F8  HUD"),Silver);
     }
-    if(trial.live && !lab.Holding && !lab.Area && p.aim<.3 && state.tick<12*TickRate)
-        ribbon(left,122,293,TEXT("TAB   /   Squad K/D"),Silver);
+    if(trial.live && !lab.Holding && p.aim<.3 && state.tick<12*TickRate)
+        ribbon(left,122,293,TEXT("M  Air map   TAB  K/D"),Silver);
     if(G.Preferences.Stats)Stats();
 }
 }
