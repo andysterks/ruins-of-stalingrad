@@ -12,3 +12,5 @@
 *.svg text eol=lf
 *.html text eol=lf
 *.mjs text eol=lf
+*.js text eol=lf
+*.vtt text eol=lf
