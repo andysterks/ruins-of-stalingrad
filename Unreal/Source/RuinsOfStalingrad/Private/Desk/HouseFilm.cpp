@@ -244,7 +244,8 @@ void FHouseSite::Exercise(FGame& game)
         Reset(game,7,true);
         expect(Trial.house.goal==East16 && !Trial.structures[East16].lost.any(),TEXT("East objective on a fresh round"));
         expect(!open() && Trial.live && !Pending && !Ordered,TEXT("Mode change cancels in-flight work"));
-        expect(game.Local->state.InHome(0) && !order(),TEXT("Cannot call support inside protected start"));
+        expect(game.Local->state.InHome(0) && order() && Trial.busy && Trial.orders==1 &&
+            Trial.AirLeft(0)==2 && Trial.WaitSeconds(0)==90,TEXT("One dive from spawn starts the shared air timer"));
     }
     if(Frame==Rate*24)
     {
@@ -252,6 +253,8 @@ void FHouseSite::Exercise(FGame& game)
             TEXT("Fresh bot round keeps an intact house"));
         Reset(game,14,true);
         expect(Trial.house.goal==West17 && Trial.house.owner<0,TEXT("West objective starts neutral"));
+        expect(!Trial.busy && !Trial.orders && !Pending && !Ordered && Trial.AirReady(0) && Trial.AirLeft(0)==3,
+            TEXT("Round reset clears spawn strike and restores all three calls"));
         Reset(game,14,false);
         expect(!Trial.live && !open() && !Trial.busy,TEXT("Return to sandbox"));
         auto& p=game.Local->state.men[0];
