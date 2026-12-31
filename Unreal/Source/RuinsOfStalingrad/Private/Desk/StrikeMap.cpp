@@ -242,15 +242,13 @@ void FPrint::StrikeMap()
 
     Type(leader?TEXT("SQUAD LEADER"):TEXT("TWIN HOUSES"),left,CY-374,17,Brass,Label);
     Type(leader?TEXT("Fire support"):TEXT("Squad map"),left-2,CY-334,43,Ivory,Bold);
-    const int stock=trial.AirLeft(team);
     if(trial.live)
     {
-        for(int k=0;k<HouseTrial::AirLimit;++k)Rect(left+28*k,CY-258,23,8,k<stock?Ally:Bar);
-        Type(FString::Printf(TEXT("%d / %d AIR CALLS LEFT"),stock,HouseTrial::AirLimit),right,CY-265,17,Ally,Mono,1);
+        SupportRow(left,CY-278,Chart::Width,false);
+        SupportRow(left,CY-252,Chart::Width,true);
     }
     else Type(TEXT("UNLIMITED CALLS"),left,CY-265,17,Ally,Mono);
     Rect(left,CY-224,Chart::Width,1,Border);
-    const int sec=trial.WaitSeconds(team);
     if(!leader)
     {
         Type(FString::Printf(TEXT("House %d"),Number(trial.house.goal)),left,CY-181,32,Ivory,Bold);
@@ -266,9 +264,8 @@ void FPrint::StrikeMap()
         const auto color=selected?Brass:over?Ivory:Fade;
         const float top=CY+Chart::Top+i*Chart::Step;
         const auto title=i==3?TEXT("Artillery"):i==2?TEXT("Mortars"):i==1?(team?TEXT("Dive bomber"):TEXT("Stuka")):TEXT("Bombing run");
-        const FString hint=available?FString(i==3?TEXT("4 heavy shells   /   16 m"):i==2?TEXT("6 light shells   /   12 m"):i==1?TEXT("Single precision dive"):TEXT("Four bombs with spread")):
-            i>=2?FString(TEXT("Barrage used")):!stock?FString(TEXT("No air calls left")):
-            FString::Printf(TEXT("Rearming   %d:%02d"),sec/60,sec%60);
+        const auto* hint=i==3?TEXT("4 heavy shells   /   16 m"):i==2?TEXT("6 light shells   /   12 m"):
+            i==1?TEXT("Single precision dive"):TEXT("Four bombs with spread");
         Rect(left,top,Chart::Width,Chart::Height,selected?0x342c20:over?Wash:Ink);
         Edge(left,top,Chart::Width,Chart::Height,selected||over?color:Border);
         Rect(left+15,top+19,32,32,selected?Brass:Bar);
@@ -281,8 +278,8 @@ void FPrint::StrikeMap()
             Stroke(right-30,top+39,right-17,top+23,Brass,3);
         }
     }
-    if(leader && trial.live && trial.BarrageReady(team))
-        Type(TEXT("One barrage per squad"),left,CY+96,16,Silver,Regular,0,Chart::Width);
+    if(leader && trial.live)
+        Type(TEXT("Air and guns rearm separately in 60 s"),left,CY+96,16,Silver,Regular,0,Chart::Width);
     Type(ready||inbound?TEXT("TARGET"):TEXT("MAP POSITION"),left,CY+121,16,Soft,Label);
     FString address=TEXT("Choose a location");
     if(lab.Valid || inbound)
@@ -314,7 +311,13 @@ void FPrint::StrikeMap()
         Type(lab.Clock<0.?FString::Printf(TEXT("IMPACT IN %.1f s"),-lab.Clock):FString(TEXT("TAKE COVER")),
             left,CY+192,20,Brass,Mono);
     else if(trial.busy)Type(TEXT("Waiting for debris to settle"),left,CY+192,19,Silver,Regular,0,Chart::Width);
-    else if(leader)Type(barrage?TEXT("One barrage per round"):TEXT("Choose another order"),left,CY+192,20,Brass,Regular);
+    else if(leader)
+    {
+        const int wait=barrage?trial.BarrageSeconds(team):trial.WaitSeconds(team);
+        const FString notice=wait?FString::Printf(TEXT("%s ready in %d:%02d"),barrage?TEXT("Guns"):TEXT("Aircraft"),wait/60,wait%60):
+            FString(barrage?TEXT("No barrages left"):TEXT("No air calls left"));
+        Type(notice,left,CY+192,20,Brass,Regular,0,Chart::Width);
+    }
     Rect(left,CY+224,Chart::Width,1,Border);
     if(ready)
     {

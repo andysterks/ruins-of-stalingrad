@@ -6,6 +6,32 @@ namespace Dispatch
 using namespace Paper;
 using namespace Volga::Play;
 
+// Share these meters across the live HUD, command map and squad reports.
+void FPrint::SupportRow(float left,float y,float width,bool battery,float alpha)
+{
+    const auto& trial=G.Owner.Site->House->Trial;
+    const int team=Team(G.Slot);
+    const int limit=battery?HouseTrial::BarrageLimit:HouseTrial::AirLimit;
+    const int count=battery?trial.BarrageLeft(team):trial.AirLeft(team);
+    const int time=battery?trial.BarrageSeconds(team):trial.WaitSeconds(team);
+    const auto shade=!count?Soft:time?Brass:trial.busy?Fade:Ally;
+    const FString status=time?FString::Printf(TEXT("%s %d:%02d"),count==limit?TEXT("WARMUP"):TEXT("REARM"),time/60,time%60):
+        FString(!count?TEXT("SPENT"):trial.busy?TEXT("ON HOLD"):TEXT("READY"));
+    const float pitch=width>=350?18.f:14.f;
+    Type(battery?TEXT("BARRAGES"):TEXT("AIR"),left,y,17,count?Ivory:Fade,Mono,0,80,alpha);
+    for(int k=0;k<limit;++k)
+        Rect(left+89+pitch*k,y+5,pitch-3,7,k<count?shade:Bar,alpha);
+    Type(FString::Printf(TEXT("%d/%d"),count,limit),left+98+pitch*HouseTrial::AirLimit,y,17,count?Ivory:Fade,Mono,0,34,alpha);
+    Type(status,left+width,y,17,shade,Mono,1,width-142-pitch*HouseTrial::AirLimit,alpha);
+}
+
+void FPrint::SupportReport(float right,float y)
+{
+    SupportRow(right-674,y,327,false);
+    Rect(right-337,y,1,18,Border);
+    SupportRow(right-327,y,327,true);
+}
+
 void FPrint::House()
 {
     const auto& lab=*G.Owner.Site->House;
@@ -21,11 +47,7 @@ void FPrint::House()
     const bool seated=p.Alive() && !lab.External && !muster;
     const bool leader=Class(G.Slot)==Leader;
     const float left=X+44,right=W-X-44;
-    const int squad=Team(G.Slot),leftAir=trial.AirLeft(squad),wait=trial.WaitSeconds(squad);
-    const auto radio=leftAir==0?FString::Printf(TEXT("AIR   0 / %d    SPENT"),HouseTrial::AirLimit):
-        wait?FString::Printf(TEXT("AIR   %d / %d    %d:%02d"),leftAir,HouseTrial::AirLimit,wait/60,wait%60):
-        FString::Printf(TEXT("AIR   %d / %d    %s"),leftAir,HouseTrial::AirLimit,
-            trial.busy?TEXT("ON HOLD"):TEXT("READY"));
+    const int squad=Team(G.Slot);
     const auto name=[&](int team){return team==0?TEXT("GERMAN"):team==1?TEXT("SOVIET"):TEXT("NEUTRAL");};
     if(!G.Online && (lab.Paused || end || G.Roster))
     {
@@ -51,7 +73,7 @@ void FPrint::House()
         else Type(TEXT("DAMAGE TEST"),x+width-43,y+81,20,Fade,Label,1);
         Squads(x,y+144,width,false);
         Type(TEXT("K/D   KILLS PER DEATH     /     --   NO DEATHS"),x+43,y+568,16,Fade,Mono);
-        if(trial.live && !end)Type(radio,x+width-43,y+566,18,leftAir?Brass:Fade,Mono,1);
+        if(trial.live && !end)SupportReport(x+width-43,y+567);
         Rect(x+42,y+606,width-84,1,Border);
         Type(end?TEXT("ENTER   Next round"):lab.Paused?TEXT("ESC   Resume"):TEXT("Release TAB to return"),
             x+43,y+638,21,Brass,Bold);
@@ -120,15 +142,12 @@ void FPrint::House()
     const double spread=Volga::Breakage::ScatterRadius(trial.target.source);
     if(trial.live && !end)
     {
-        // The same three calls and the same timer serve both aircraft.
-        // Keep the meter visible during the order, even with enemies overhead.
         const float x=right-397;
-        Rect(x,36,397,41,Ink,.86f*alpha);
-        for(int n=0;n<HouseTrial::AirLimit;++n)
-            Rect(x+17+n*24,52,19,8,n<leftAir?(wait?Brass:Ally):Bar,alpha);
-        Type(radio,right-17,46,19,leftAir?(wait?Brass:Ivory):Fade,Mono,1,285,alpha);
+        Rect(x,36,397,68,Ink,.86f*alpha);
+        SupportRow(x+17,46,363,false,alpha);
+        SupportRow(x+17,76,363,true,alpha);
     }
-    const float line=trial.live?79.f:36.f;
+    const float line=trial.live?106.f:36.f;
     if(lab.Holding)
     {
         const float fraction=float(trial.planting[G.Slot].ticks)/Planting::Duration;

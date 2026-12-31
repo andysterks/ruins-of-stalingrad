@@ -189,8 +189,8 @@ for i, s in enumerate([
     '',
     'You can call from either house or your spawn.',
     'The clock keeps running while the map is open.',
-    'Each squad gets three air calls in any mix, with',
-    '90 seconds between orders.',
+    'Split five flights between dives and bombing runs.',
+    'Mortars and artillery share three barrages.',
 ]):
     text(318, 256+i*14.5, s, sans, 11, secondary, fits=262)
 
@@ -207,7 +207,7 @@ controls(318, 412, 'On the ground', [
     ('Hold 6', 'Plant a satchel on a close surface'),
     ('Z', 'Go prone in cover or stand up'),
     ('B', 'Set or retrieve your relay'),
-    ('Tab', 'Hold for scores and air supply'),
+    ('Tab', 'Check scores and support timers'),
     ('F7 offline', 'Switch modes and reset the street'),
     ('Esc', 'Menu. Online play continues.'),
     ('V online', 'Hold for squad radio'),
@@ -222,8 +222,8 @@ for i, s in enumerate([
     text(32, 637+i*15, s, sans, 11.25, secondary, fits=548)
 rect(32, 682, 548, 49, '#e6e9df')
 rect(32, 682, 3, 49, sea)
-text(45, 702, 'One barrage per squad, separate from air calls', bold, 11.3)
-text(45, 718, 'Choose mortars for a tighter spread or artillery to open roofs. Click the map to confirm.', sans, 11, ink, fits=519)
+text(45, 702, 'Both groups unlock at 6:00 on the seven-minute clock', bold, 11.3)
+text(45, 718, 'Each group rearms in 60 seconds. You can call a barrage while your aircraft refuel.', sans, 11, ink, fits=519)
 text(32, 760, 'Game and updates', bold, 10.6, secondary)
 text(580, 760, url[8:], mono, 10.9, sea, 'right')
 p.linkURL(url, (370, height-766, 580, height-745), relative=0, thickness=0)

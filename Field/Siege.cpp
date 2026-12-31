@@ -28,9 +28,10 @@ int Siege(const std::string& argument)
     game.Attendance(0);
     HouseStage film;
     int attempts[2]{},projects[2]{},starts[2]{},planted[2]{},air[2]{},survived[2]{};
-    bool spent[Players]{},mortars[2]{};
+    bool spent[Players]{};
+    int barrages[2]{};
     int dead=0,flips=0,owner=-1,faults=0,cover[2]{};
-    uint32_t lastFlight[2]{};
+    uint32_t lastFlight[2]{},lastBarrage[2]{};
     const auto check=[&](bool valid,const char* label){
         if(!valid){std::cerr<<"FAIL "<<seed<<" t "<<game.state.tick*TickTime<<" "<<label<<"\n";++faults;}
     };
@@ -84,15 +85,17 @@ int Siege(const std::string& argument)
             }
             else if(IsBarrage(mark.source))
             {
-                check(slot==team && !mortars[team] && run.barrageUsed[team],"one barrage per leader");
+                ++barrages[team];
+                check(slot==team && barrages[team]<=3 && run.BarrageLeft(team)==3-barrages[team],"barrage budget");
+                check(game.state.tick-lastBarrage[team]>=60*TickRate,"battery warmup and spacing");
+                lastBarrage[team]=game.state.tick;
                 check(run.flights[team]==air[team] && mark.Count()==(mark.source==Source::Artillery?HeavyShells:Shells),"separate barrage stock");
-                mortars[team]=true;
             }
             else
             {
                 ++air[team];
-                check(slot==team && air[team]<=3 && run.AirLeft(team)==3-air[team],"one call per accepted order");
-                check(!lastFlight[team] || game.state.tick-lastFlight[team]>=90*TickRate,"90s between air missions");
+                check(slot==team && air[team]<=5 && run.AirLeft(team)==5-air[team],"one call per accepted order");
+                check(game.state.tick-lastFlight[team]>=60*TickRate,"air warmup and spacing");
                 lastFlight[team]=game.state.tick;
                 check((mark.order-before.face).FlatSq()<1.e-8 && OnBuilding(mark.side,mark.order),
                     "radio uses the captain's chosen map point");
@@ -108,6 +111,6 @@ int Siege(const std::string& argument)
         <<" tries "<<attempts[0]<<" "<<attempts[1]<<" radio "<<projects[0]<<" "<<projects[1]
         <<" air "<<air[0]<<" "<<air[1]<<" holds "<<starts[0]<<" "<<starts[1]
         <<" satchels "<<planted[0]<<" "<<planted[1]<<" clear "<<survived[0]<<" "<<survived[1]
-        <<" cover "<<cover[0]<<" "<<cover[1]<<" stages "<<film.applied<<" errors "<<faults<<"\n";
+        <<" barrages "<<barrages[0]<<" "<<barrages[1]<<" cover "<<cover[0]<<" "<<cover[1]<<" stages "<<film.applied<<" errors "<<faults<<"\n";
     return faults?1:0;
 }

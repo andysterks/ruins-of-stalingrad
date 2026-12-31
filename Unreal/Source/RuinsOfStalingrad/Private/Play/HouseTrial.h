@@ -55,14 +55,18 @@ struct HouseTrial
     int elapsed=0,injuries=0,buried=0,author=0;
     unsigned wounded=0;
     bool live=false,busy=false;
-    static constexpr int AirLimit=3;
-    static constexpr int AirCooldown=90*TickRate;
-    int flights[2]{},airWait[2]{};
+    // The two radios have independent stocks and clocks. Both warm up
+    // from the start of active play, never during the deployment countdown.
+    static constexpr int AirLimit=5,BarrageLimit=3;
+    static constexpr int SupportDelay=60*TickRate;
+    int flights[2]{},airWait[2]{},barrages[2]{},barrageWait[2]{};
     int AirLeft(int team) const {return AirLimit-flights[team];}
     int WaitSeconds(int team) const {return (airWait[team]+TickRate-1)/TickRate;}
     bool AirReady(int team) const {return !live || (AirLeft(team)>0 && !airWait[team]);}
-    bool chargeUsed[Players]{},barrageUsed[2]{};
-    bool BarrageReady(int team) const {return !live || !barrageUsed[team];}
+    int BarrageLeft(int team) const {return BarrageLimit-barrages[team];}
+    int BarrageSeconds(int team) const {return (barrageWait[team]+TickRate-1)/TickRate;}
+    bool BarrageReady(int team) const {return !live || (BarrageLeft(team)>0 && !barrageWait[team]);}
+    bool chargeUsed[Players]{};
     static constexpr int MortarWarning=4*TickRate,ArtilleryWarning=6*TickRate;
     static constexpr int Warning(Breakage::Source s)
     {

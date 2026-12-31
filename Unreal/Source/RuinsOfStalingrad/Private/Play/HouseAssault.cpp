@@ -97,8 +97,8 @@ bool HouseTrial::SendPlane(Match& match,int team)
 {
     const auto& state=match.state;
     const int i=team;
-    // If aircraft are refuelling, cover an assault with the squad's one
-    // barrage. The decision sees only the circle, never impact spots.
+    // While aircraft refuel, use a ready battery. The decision sees
+    // only the circle, never impact spots.
     const bool barrage=!AirReady(team);
     if(!Computer(match,i) || (barrage && (!BarrageReady(team) || state.clock<12.)) ||
         !CanWork(state,i) || refuge[i].react)return false;

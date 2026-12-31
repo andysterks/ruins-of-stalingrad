@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 
 // The client submits controls. Only the worker can produce game state.
-const protocol = 4, houses = 5, tenements = 1, tagLength = 8, districts = 5, capacity = 18, seats = 6;
+const protocol = 4, houses = 6, tenements = 1, tagLength = 8, districts = 5, capacity = 18, seats = 6;
 // Bound simultaneous deformation jobs and resident collision data separately
 // from inexpensive shared Dispatch maps. Reserve space when a host creates a lobby.
 const houseCapacity = 3;
@@ -126,8 +126,10 @@ function handle(ws, msg, isBinary) {
     if (op === 7 && n === 1) return exit(ws);
     if (op === 1 || op === 2) {
         if (room || --ws.attempts < 0 || n < 2) return ws.close(1008);
-        // A new client can join both formats. Older clients stay in Dispatch.
-        if (msg[1] !== protocol && msg[1] !== houses) return refuse(ws, fault.version);
+        // A 0.5.0 client advertises version 5 when joining either mode.
+        // It still speaks Dispatch 4, but cannot host or enter a version 6 street.
+        const dispatchGuest = op === 2 && msg[1] === 5;
+        if (msg[1] !== protocol && msg[1] !== houses && !dispatchGuest) return refuse(ws, fault.version);
         const base = op === 1 ? 4 : 9;
         if (n < base || n > base + tagLength) return ws.close(1008);
         const tag = msg.toString('latin1', base);

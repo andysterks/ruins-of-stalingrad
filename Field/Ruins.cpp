@@ -191,6 +191,7 @@ void Blasts(const Arena& scene)
         HouseTrial trial;
         Match match(scene);
         trial.Begin(match,349,true);
+        trial.airWait[0]=trial.barrageWait[0]=0; // post-warmup blast fixture
         match.Attendance(63);
         auto& target=match.state.men[1];
         const Vec at{-1.7,-.68,0.};
@@ -238,6 +239,7 @@ void Blasts(const Arena& scene)
         HouseTrial trial;
         Match match(scene);
         trial.Begin(match,194,true);
+        trial.airWait[0]=trial.barrageWait[0]=0; // post-warmup blast fixture
         match.Attendance(63);
         auto& victim=match.state.men[1];
         auto& beside=match.state.men[3];

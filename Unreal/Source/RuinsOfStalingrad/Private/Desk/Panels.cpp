@@ -130,7 +130,7 @@ void FPrint::Instructions(bool playing)
     }
     Rect(x+37,y+602,1214,1,Border);
     Type(TEXT("SQUAD LEAD"),x+37,y+632,17,Brass,Label);
-    Type(houses?TEXT("M   Support map. Three air calls 90 s apart. Choose one barrage, mortars or artillery."):TEXT("A field relay has three uses. Enemy sightlines jam it. Gunfire and blasts destroy it."),x+37,y+661,21,Silver,Regular,0,935);
+    Type(houses?TEXT("M   5 air calls and 3 barrages. Each starts after 60 s and rearms separately in 60 s."):TEXT("A field relay has three uses. Enemy sightlines jam it. Gunfire and blasts destroy it."),x+37,y+661,21,Silver,Regular,0,935);
     Type(houses?TEXT("Leaders and riflemen can hold 6 for five seconds to plant a satchel. Move away before it blows."):TEXT("Earn supply by fighting and delivering. Place smoke or one mortar barrage per round in open ground."),x+37,y+691,21,Silver,Regular,0,942);
     if(playing)Type(TEXT("[H]   BACK"),x+1246,y+674,20,Brass,Label,1.f);
     else Button(x+1025,y+654,222,58,TEXT("Back   [Esc]"),EAction::Back,true);

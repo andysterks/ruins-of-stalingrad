@@ -228,6 +228,7 @@ void FPrint::Roster(bool end)
         Type(FString::Printf(TEXT("%d"),them.score),l+w-63,t+54,58,Foe,Bold,.5);
     }
     Squads(l,t+157,w,!houses);
+    if(houses && !end)SupportReport(CX+337,t+579);
     if(end)
     {
         Button(l+41,t+609,221,59,G.Online?TEXT("Leave room"):TEXT("Main menu"),EAction::Return);

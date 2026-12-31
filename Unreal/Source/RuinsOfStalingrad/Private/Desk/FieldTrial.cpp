@@ -33,7 +33,7 @@ void FDispatchTest::Network()
         if(now-PhaseStart>.49)Finish();
         return;
     }
-    if(now-Time>((CompleteRound || Seats==2)?612.:102.) ||
+    if(now-Time>((CompleteRound || Seats==2)?612.:142.) ||
         (!G.Online && Phase!=Waiting && Phase!=Gone))
     {
         Expect(false,G.Note.IsEmpty()?FString::Printf(TEXT("Session timed out in phase %d"),Phase):G.Note);
@@ -187,7 +187,7 @@ void FDispatchTest::Network()
         if(!Peer&&round.tick>=267 && !Shots)Photo();
         if(!Peer&&round.tick>=412 && Shots==1)Photo();
         if(!Peer&&round.tick>=551 && Shots==2)Photo();
-        if(!duo && !CompleteRound && !Peer && Phase==InPlay && round.tick>=620)
+        if(!duo && !CompleteRound && !Peer && Phase==InPlay && round.tick>=(room.Houses?3400u:620u))
         {
             Proof();
             Expect(G.Host(),TEXT("Host is still in control"));
@@ -196,7 +196,7 @@ void FDispatchTest::Network()
             G.Front();
             phase(Gone);return;
         }
-        if(!duo&&!CompleteRound&&round.tick>(room.Houses?1630u:967u))
+        if(!duo&&!CompleteRound&&round.tick>(room.Houses?5800u:967u))
         {
             if(Peer!=0)Proof();
             if(room.Houses)CheckHouses();
@@ -299,25 +299,35 @@ void FDispatchTest::SupportDrill()
     const auto& t=lab->Trial;
     if(t.busy)return;
     auto& order=G.Controls;
-    if(G.Slot==0 && !t.flights[0])
+    const int squad=Team(G.Slot);
+    // Wait for the actual replicated timers. The handover test changes
+    // hosts while the first aircraft is in flight. The full round then
+    // alternates aircraft and both batteries until the stocks run out.
+    if(!squad && !t.flights[0] && t.AirReady(0))
     {
         order.air=AirRequest::MapDive;
         order.mark={0.,-14.,0.};
     }
-    else if(G.Slot==1 && t.flights[0] && !t.barrageUsed[1])
+    else if(squad && t.flights[0] && !t.barrages[1] && t.BarrageReady(1))
     {
         order.air=AirRequest::MapMortars;
         order.mark={0.,14.,0.};
     }
-    else if(CompleteRound && G.Slot==1 && t.AirReady(1) && !t.flights[1])
+    else if(CompleteRound && (Seats==1 || t.barrages[1]))
     {
-        order.air=AirRequest::MapPass;
-        order.mark={-8.,4.,0.};
-    }
-    else if(CompleteRound && G.Slot==0 && Tick>3100 && !t.barrageUsed[0])
-    {
-        order.air=AirRequest::MapArtillery;
-        order.mark={2.,-6.,0.};
+        const double side=squad?1.:-1.;
+        if(t.AirReady(squad))
+        {
+            const int n=t.flights[squad];
+            order.air=(n==2 || n==4)?AirRequest::MapDive:AirRequest::MapPass;
+            order.mark={side*(n*6.-10.),side*(n==2?18.:4.),0.};
+        }
+        else if(t.BarrageReady(squad))
+        {
+            const int n=t.barrages[squad];
+            order.air=(n+squad)%2?AirRequest::MapMortars:AirRequest::MapArtillery;
+            order.mark={side*(11.-n*10.),side*3.,0.};
+        }
     }
 }
 void FDispatchTest::CheckHouses()
@@ -334,15 +344,17 @@ void FDispatchTest::CheckHouses()
         for(double d:{hole.spot.x,hole.spot.y,hole.radius})digest=(digest^uint32(FMath::RoundToInt(d*1000.)))*16777619u;
     Record+=FString::Printf(TEXT("House %d / owner %d / orders %d / air %d %d / barrages %d %d / craters %d / geometry %08x\n"),
         Breakage::Number(t.house.goal),int(t.house.owner),int(t.orders),int(t.flights[0]),int(t.flights[1]),
-        int(t.barrageUsed[0]),int(t.barrageUsed[1]),int(t.craters.size()),digest);
+        int(t.barrages[0]),int(t.barrages[1]),int(t.craters.size()),digest);
     Expect(t.live && t.structures[Breakage::West17].lost.any() && t.flights[0]>0,
         TEXT("House 17 collapse visible even after a late join"));
-    if(Seats>=2)Expect(t.barrageUsed[1] && (CompleteRound || !t.busy),TEXT("Opposing barrage resolved on all clients"));
+    if(Seats>=2)Expect(t.barrages[1] && (CompleteRound || !t.busy),TEXT("Opposing barrage resolved on all clients"));
     if(CompleteRound)
     {
         const auto& state=G.Picture->authority;
         Expect(t.house.owner==state.winner && state.carrier<0,TEXT("Capture winner agrees with final control"));
-        if(Seats>=2)Expect(t.flights[1] && t.barrageUsed[0],TEXT("Both squads issued mixed support"));
+        if(Seats>=2)Expect(t.flights[1] && t.barrages[0],TEXT("Both squads issued mixed support"));
+        if(Seats==6)Expect(t.flights[0]==5 && t.flights[1]==5 && t.barrages[0]==3 && t.barrages[1]==3 &&
+            t.orders==16,TEXT("Both six-player leaders spent all eight support calls"));
     }
 }
 void FDispatchTest::ObserveClock(double now)

@@ -499,15 +499,18 @@ int Collapse()
         auto first=std::array<int,2>{-1,-1};
         int flips=0,owner=-1,casualties=0;
         HouseStage film;
+        int called=-1;
         for(int n=0;n<(RoundTime+120)*TickRate && game.state.phase!=Victory;++n)
         {
-            if(n==TickRate*33)
+            if(n==TickRate*33)Check(!run.Arm(hit,0),"no plane before warmup");
+            if(called<0 && run.AirReady(0) && !run.busy)
             {
                 Check(!run.Arm(hit,2),"non-leader cannot request a plane");
                 Check(run.Arm(hit,0),"one air order");
+                called=n;
             }
             film.Update(game,run,district,street,shell);
-            if(n==TickRate*60)Check(run.AirLeft(0)==2 && run.WaitSeconds(0)==63 && !run.Arm(hit,0),
+            if(n==called+TickRate*27 && called>=0)Check(run.AirLeft(0)==4 && run.WaitSeconds(0)==33 && !run.Arm(hit,0),
                 "second aircraft waits for the cooldown");
             game.Advance({},&run);
             if(owner!=run.house.owner){++flips;owner=run.house.owner;}
@@ -517,6 +520,7 @@ int Collapse()
         std::cout<<"House "<<Number(objective)<<" bot battle arrivals "<<first[0]*TickTime<<" s / "<<first[1]*TickTime
             <<" s, ownership changes "<<flips<<", losses "<<casualties<<", winner "<<game.state.winner
             <<", round "<<game.state.tick*TickTime<<" s\n";
+        Check(called>=60*TickRate && called<=90*TickRate,"first air order after warmup");
         Check(first[0]>=0 && first[1]>=0,"both teams reach house");
         Check(film.first>1 && film.missed==0 && film.next==film.stages.size(),"complete staged live collision");
         Check(game.state.phase==Victory && game.state.winner==run.house.owner &&

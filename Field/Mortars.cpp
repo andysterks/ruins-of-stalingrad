@@ -144,11 +144,12 @@ void Artillery(Field::StreetWorks& build)
     auto& run=room.run;
     run.Begin(match,859,true);
     match.Attendance(63);
+    for(int t=0;t<60*TickRate;++t)match.Advance({},&run);
     Target volley{Source::Artillery,{-13.,-2.,0.},Up,{-4.,-2.,0.},West17};
     volley.tail={Vec{-7.,-2.,0.},{-1.,-2.,0.},{5.,-2.,0.}};
     auto& exposed=match.state.men[1];
     exposed.pos=volley.point;exposed.protection=0.;
-    Require(run.Arm(volley,0) && !run.BarrageReady(0) && run.AirLeft(0)==3,"artillery uses barrage only");
+    Require(run.Arm(volley,0) && !run.BarrageReady(0) && run.BarrageLeft(0)==2 && run.BarrageSeconds(0)==60 && run.AirLeft(0)==5 && run.AirReady(0),"artillery uses barrage only");
     for(int t=1;t<HouseTrial::ArtilleryWarning;++t)run.Step(match);
     Require(exposed.hp==100 && run.craters.empty(),"warning before battery fires");
     run.Step(match);
@@ -185,6 +186,7 @@ void Stages(Field::StreetWorks& build)
     auto& trial=room.run;
     trial.Begin(match,859,true);
     match.Attendance(63);
+    for(int t=0;t<60*TickRate;++t)match.Advance({},&trial);
     Target volley{Source::Mortars,{-10.,-.75,0.},Up,{0.,-4.,0.},West17};
     volley.tail={Vec{-6.4,-.75,0.},{-2.8,-.75,0.},{.8,-.75,0.},{4.4,-.75,0.},{8.,-.75,0.}};
     const auto resolve=Resolve(trial.structures[West17],volley);

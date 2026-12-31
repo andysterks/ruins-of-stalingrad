@@ -212,9 +212,9 @@ elif args.edit == "radio":
         (26, 0, 142, "PREVIEW    /    CANCEL    /    STUKA"),
         (26, 243, 340, "FIRST CALL    /    SINGLE DIVE"),
         (26, 380, 465, "BOTH AIRCRAFT SHARE THE TIMER"),
-        (26, 465, 596, "77 SECONDS LATER    /    BOMBER"),
+        (26, 465, 596, "47 SECONDS LATER    /    BOMBER"),
         (26, 728, 850, "FOUR BOMBS    /    ONE CALL"),
-        (26, 990, 1110, "NEXT WINDOW    /    LAST CALL"),
+        (26, 990, 1110, "THIRD FLIGHT    /    TWO LEFT"),
     ])
 elif args.edit == "listen":
     field_test("Shell-and-Stuka.mp4", [

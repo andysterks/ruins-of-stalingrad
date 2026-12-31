@@ -30,7 +30,8 @@ void Snapshot(const HouseTrial& run,const Match& game)
     Check(copy.house.goal==run.house.goal && copy.house.taking==run.house.taking &&
         copy.house.owner==run.house.owner && copy.house.ticks==run.house.ticks,"control");
     for(int team:{0,1})
-        Check(copy.flights[team]==run.flights[team] && copy.airWait[team]==run.airWait[team] && copy.barrageUsed[team]==run.barrageUsed[team],"air budget");
+        Check(copy.flights[team]==run.flights[team] && copy.airWait[team]==run.airWait[team] &&
+            copy.barrages[team]==run.barrages[team] && copy.barrageWait[team]==run.barrageWait[team],"support stock and clocks");
     for(int i=0;i<Players;++i)
         Check(copy.chargeUsed[i]==run.chargeUsed[i] && copy.planting[i].ticks==run.planting[i].ticks,"satchel");
     for(auto side:Both)
@@ -76,6 +77,46 @@ void Inputs()
     bytes.data[19]=2;bytes.data[21]=90;
     Check(!Wire::Decode(bytes.data,read,true),"out of bounds target");
 }
+void FullStock(Field::StreetWorks& works)
+{
+    // Both leaders spent every call on four-bomb passes and six-round
+    // mortar missions. A late join must receive even the last crater.
+    Field::HouseRoom room(works);
+    Match game(room.district);
+    room.Begin(game,52,63);
+    auto& run=room.run;
+    for(int team:{0,1})
+    {
+        run.flights[team]=5;run.barrages[team]=3;
+        run.airWait[team]=run.barrageWait[team]=0;
+    }
+    for(int i=0;i<4;++i)run.chargeUsed[i]=true;
+    run.orders=20;
+    for(int i=0;i<76;++i)
+        run.craters.push_back({{double(i%19)-9.,double(i/19)-2.,0.},i<40?3.11:ShellPits[0],0});
+    Snapshot(run,game);
+    const auto rejected=[&](){
+        Wire::Writer bytes;
+        Wire::Encode(bytes,game.state,{},{},&run);
+        Wire::Message frame;
+        return !Wire::Decode(bytes.data,frame);
+    };
+    run.craters.push_back(run.craters.front());
+    Check(rejected(),"reject a 77th crater");
+    run.craters.pop_back();
+    run.chargeUsed[0]=false;
+    Check(rejected(),"order total includes satchels and both support stocks");
+    ++run.barrages[1];
+    Check(rejected(),"reject fourth barrage");
+    --run.barrages[1];++run.flights[0];
+    Check(rejected(),"reject sixth air call");
+    room.Begin(game,53,63);
+    Snapshot(run,game);
+    run.airWait[0]=3001;
+    Check(rejected(),"reject excess warmup");
+    run.airWait[0]=0;run.barrageWait[1]=3001;
+    Check(rejected(),"reject excess battery cooldown");
+}
 void StreetcarTest(Field::StreetWorks& works)
 {
     Field::HouseRoom room(works);
@@ -110,6 +151,7 @@ void StreetcarTest(Field::StreetWorks& works)
     Check(run.tram==panel && !trace(works.Original()),"other rooms still have an intact tram");
     Check(!room.district.scene.Clear(road+Up*1.44,end+Up*1.44),"unbroken far panel stops bullet");
     Check(room.district.floor.Path(road,aisle) && room.district.floor.Path(aisle,road),"two-way ramp");
+    while(!run.AirReady(1))step();
     cmd[1].air=AirRequest::MapDive;cmd[1].mark=Tram::At(.33,-.38,0.);
     step();cmd={};
     Check(run.busy && run.failure.carriage.before==panel && run.author==1,"other leader can hit the same car");
@@ -148,6 +190,10 @@ void MatchTest(Field::StreetWorks& works,uint32_t seed,House expected)
     const auto loc=[&](Vec p){return Orient(expected,p);};
     cmd[0].air=AirRequest::MapPass;
     while(!state.Live())step();
+    Check(!run.orders && run.airWait[0]==60*TickRate && run.barrageWait[1]==60*TickRate,"muster never eats warmup");
+    cmd[1].air=AirRequest::MapArtillery;
+    step();
+    Check(!run.orders && !run.busy,"both support channels closed at the opening bell");
     cmd={};
     cmd[4].held=FitCharge;
     cmd[2].air=AirRequest::MapPass;
@@ -174,11 +220,15 @@ void MatchTest(Field::StreetWorks& works,uint32_t seed,House expected)
     Check(run.busy && run.author==3 && run.chargeUsed[3] && run.elapsed==-HouseTrial::Fuse,"arm exactly at 5s");
     cmd={};finish();
     Check(run.structures[expected].lost.any() && !run.structures[House(1-expected)].lost.any(),"localised satchel");
+    while(run.airWait[0]>1)step();
+    cmd[0].air=AirRequest::MapDive;cmd[1].air=AirRequest::MapMortars;
+    step();cmd={};
+    Check(!run.busy && run.orders==1 && run.AirReady(0) && run.BarrageReady(1),"early calls discarded on last warmup tick");
     auto& lead=state.men[0];
     lead.pos=loc({-8.36,-17.87,0.});lead.grounded=true;lead.protection=0.;
     cmd[0].air=AirRequest::MapDive;cmd[0].mark=-loc({0.,-13.58,0.});
     step();cmd={};
-    Check(run.flights[0]==1 && run.airWait[0]==HouseTrial::AirCooldown-1 && !run.flights[1],"indoor map order");
+    Check(run.flights[0]==1 && run.airWait[0]==HouseTrial::SupportDelay-1 && !run.flights[1],"indoor map order");
     finish();
     Check(run.structures[House(1-expected)].lost.any(),"opposite house");
     cmd[0].air=AirRequest::MapPass;
@@ -194,20 +244,20 @@ void MatchTest(Field::StreetWorks& works,uint32_t seed,House expected)
     const int remaining=run.airWait[0];
     cmd[0].air=AirRequest::MapMortars;cmd[0].mark={0.,-14.,0.};
     step();cmd={};
-    Check(run.barrageUsed[0] && !run.barrageUsed[1] && run.flights[0]==1 && run.airWait[0]==remaining-1,
+    Check(run.barrages[0]==1 && !run.barrages[1] && run.barrageWait[0]==60*TickRate-1 && run.flights[0]==1 && run.airWait[0]==remaining-1,
         "one mortar call during aircraft cooldown");
     Check(run.target.Count()==Shells && run.target.LastImpact()==375,"six rounds over 7.5 s");
     finish();
     cmd[0].air=AirRequest::MapMortars;step();cmd={};
-    Check(!run.busy && run.orders==4,"second barrage denied");
+    Check(!run.busy && run.orders==4,"second barrage denied during cooldown");
     cmd[0].air=AirRequest::MapArtillery;step();cmd={};
-    Check(!run.busy && run.orders==4,"mortars also consume the artillery slot");
+    Check(!run.busy && run.orders==4,"mortars also start the artillery timer");
     cmd[1].air=AirRequest::MapArtillery;cmd[1].mark={-4.,-3.,0.};step();cmd={};
     Check(run.busy && run.target.source==Source::Artillery && run.elapsed==1-HouseTrial::ArtilleryWarning &&
-        run.target.Count()==HeavyShells && run.flights[1]==1 && run.barrageUsed[1],"other squad can fire artillery");
+        run.target.Count()==HeavyShells && run.flights[1]==1 && run.barrages[1]==1,"other squad can fire artillery");
     finish();
     cmd[1].air=AirRequest::MapMortars;step();cmd={};
-    Check(!run.busy && run.orders==5,"artillery also consumes the mortar slot");
+    Check(!run.busy && run.orders==5,"artillery also starts the mortar timer");
     // At the whistle it is possession, including this last tick, that matters.
     for(auto& p:state.men)p.pos=Vec{-27.,0.,0.};
     auto& man=state.men[0];man.pos=loc({-8.36,-17.87,0.});man.grounded=true;man.hp=100;
@@ -223,6 +273,7 @@ int PrivateHouses()
     {
         Inputs();
         auto works=std::make_unique<Volga::Field::StreetWorks>();
+        FullStock(*works);
         StreetcarTest(*works);
         MatchTest(*works,14,West17);
         MatchTest(*works,8,East16);

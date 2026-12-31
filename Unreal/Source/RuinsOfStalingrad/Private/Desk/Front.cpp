@@ -58,7 +58,7 @@ void FPrint::Brush(bool wide)
     const float l=X+67,r=W-X-67;
     Rect(l,Y+53,5,20,Brass);
     Type(TEXT("OCTOBER 1942     /     VOLGA FRONT"),l+18,Y+54,17,Ivory,Label);
-    Type(TEXT("FIELD TEST    /    0.5.0"),r,Y+54,17,Ivory,Label,1.f,302,1.f,true);
+    Type(TEXT("FIELD TEST    /    0.5.1"),r,Y+54,17,Ivory,Label,1.f,302,1.f,true);
     if(G.Page==EPage::Front||G.Page==EPage::Join||G.Page==EPage::Host)
     {
         const float left=r-565.f,top=Y+38;

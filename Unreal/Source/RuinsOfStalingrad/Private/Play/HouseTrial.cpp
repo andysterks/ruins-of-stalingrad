@@ -31,6 +31,7 @@ void HouseTrial::Begin(Match& match,uint32_t roundSeed,bool combat,int life)
     structures=Structures(seed);
     house.goal=DrawHouse(seed);
     live=combat;
+    if(live)for(int team:{0,1})airWait[team]=barrageWait[team]=SupportDelay;
     match.Begin(seed,live?1:(1<<Players)-1,0.);
     match.state.refresh=1.; // The courier and his map marker are absent.
     match.state.bag=Orient(house.goal,{0.,-17.88,0.});
@@ -246,11 +247,15 @@ bool HouseTrial::Arm(Target aim,int from)
     planting={};
     sapper={};
     if(!bomb)chargeUsed[from]=true;
-    else if(live && barrage)barrageUsed[team]=true;
+    else if(live && barrage)
+    {
+        ++barrages[team];
+        if(BarrageLeft(team)>0)barrageWait[team]=SupportDelay;
+    }
     else if(live)
     {
         ++flights[team];
-        if(AirLeft(team)>0)airWait[team]=AirCooldown;
+        if(AirLeft(team)>0)airWait[team]=SupportDelay;
     }
     elapsed=barrage?-Warning(aim.source):bomb?-Lead:-Fuse;
     SeedBricks();
@@ -403,9 +408,12 @@ void HouseTrial::MoveBricks(const Arena& field,Match* authority)
 void HouseTrial::Step(Match& match)
 {
     auto& state=match.state;
-    // The cooldown uses the match clock. A confirmed mission starts it.
-    // Leaving the pause menu or spawning a replacement never changes it.
-    if(live)for(auto& wait:airWait)if(wait>0)--wait;
+    // One tick of active play advances both clocks, even during a strike.
+    if(live)for(int team:{0,1})
+    {
+        if(airWait[team]>0)--airWait[team];
+        if(barrageWait[team]>0)--barrageWait[team];
+    }
     if(busy)
     {
         if(live)Withdraw(match);

@@ -1,6 +1,6 @@
 # Ruins of Stalingrad
 
-**Twin Houses and Dispatch · October 1942 · Windows 0.5.0**
+**Twin Houses and Dispatch · October 1942 · Windows 0.5.1**
 
 [Windows download and map gallery](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/dispatch.mp4) · [Field guide](Field/Depot/controls.pdf) · [District maps and routes](Field/Depot/districts.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
 
@@ -26,14 +26,16 @@ For a solo round, choose **Twin Houses vs bots** or press **5** on the main menu
 
 Tram 17 breaks apart in five sections. A charge on the wall below a window opens a way in. A direct dive or a charge on the floor can open a crossing. The map shows what remains.
 
+Each squad gets **five air calls and three barrages** per round. Both unlock at **6:00** on the seven-minute clock. Each has its own 60-second cooldown. For example, a Stuka at 6:00 leaves the guns available as soon as the strike settles. Your next flight is ready at 5:00.
+
 Squad leads can call support from indoors or at spawn. Press **M**, choose a weapon, then click a target. Right-click or press **Esc** to cancel.
 
 | Key | Support | Allowance per squad |
 | --- | --- | --- |
-| **7** | Four-bomb run. All four can miss the circle. | Three air calls in any mix, 90 seconds apart |
-| **5** | Single dive. With the map closed it fires at the crosshair. | Shares the three air calls |
-| **8** | Six mortar shells within 12 m. First impact in four seconds. | One barrage, either mortars or artillery |
-| **9** | Four artillery shells within 16 m. First impact in six seconds. | Shares the barrage |
+| **7** | Four-bomb run. All four can miss the circle. | Five flights shared with single dives |
+| **5** | Single dive. With the map closed it fires at the crosshair. | Shares the five flights |
+| **8** | Six mortar shells within 12 m. First impact in four seconds. | Three barrages shared with artillery |
+| **9** | Four artillery shells within 16 m. First impact in six seconds. | Shares the three barrages |
 
 **M** shows the district even while rearming. **F7** switches between a fresh bot round and unlimited demolition offline. Online play continues while menus are open.
 

@@ -36,7 +36,7 @@ bell rings. Even if the building collapses, its footprint still counts.
          your crosshair immediately. Each flight takes six seconds.
 8        Mortars. Six light shells within 12 m after four seconds.
 9        Artillery. Four heavy shells within 16 m after six seconds.
-         Choose one barrage per squad per round. Click the map to call.
+         Mortars and artillery share three barrages. Click to confirm.
 RMB/Esc  Cancel the map for free. The round continues while it is open.
 Hold 6   Leaders and riflemen can plant a charge. Hold for five seconds.
          Get clear during the five-second fuse. Walk over rubble or use
@@ -44,8 +44,10 @@ Hold 6   Leaders and riflemen can plant a charge. Hold for five seconds.
 F7       Offline only. Switch between a fresh round and the sandbox.
 Esc, F1  Return to the main menu. Online rounds keep running.
 
-Each squad has three air calls with 90 seconds between them. Press M to
-check the map during the wait. The sandbox has unlimited calls.
+Each squad gets five flights and three barrages per round. Both unlock
+after one minute, at 6:00 on the clock. Each group rearms separately
+in 60 seconds. Press M to check both timers. Sandbox calls are unlimited
+and skip the warmup.
 
 THE DISPATCH
 

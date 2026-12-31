@@ -6,8 +6,9 @@ namespace Volga::Play::Wire
 using namespace Volga::Breakage;
 namespace
 {
-constexpr int MaxOrders=2*HouseTrial::AirLimit+4+2;
-constexpr int MaxHoles=2*(HouseTrial::AirLimit*Drops+Shells);
+constexpr int MaxOrders=2*(HouseTrial::AirLimit+HouseTrial::BarrageLimit)+4;
+constexpr int MaxHoles=2*(HouseTrial::AirLimit*Drops+HouseTrial::BarrageLimit*std::max(Shells,HeavyShells));
+static_assert(MaxOrders<=255 && MaxHoles<=255 && HouseTrial::SupportDelay<=65535);
 void Bits(Writer& out,const Mask& bits)
 {
     for(int j=0;j<Amount;j+=8)
@@ -90,10 +91,10 @@ void WriteHouses(Writer& out,const HouseTrial& run,const Round& state)
     for(int t=0;t<2;++t)
     {
         out.U8(area.bodies[t]);out.U8(run.flights[t]);out.U16(run.airWait[t]);
+        out.U8(run.barrages[t]);out.U16(run.barrageWait[t]);
     }
     int spent=0;
     for(int i=0;i<Players;++i)if(run.chargeUsed[i])spent|=1<<i;
-    for(int t=0;t<2;++t)if(run.barrageUsed[t])spent|=1<<(4+t);
     out.U8(spent);out.U8(run.releaseCharge);
     for(int i=0;i<Players;++i)
     {
@@ -147,13 +148,19 @@ bool ReadHouses(Reader& in,HouseFrame& frame,Round& state)
     area.owner=in.U8()-1;area.taking=in.U8()-1;area.ticks=in.U16();
     if(!frame.seed || goal>=HouseCount || area.owner>1 || area.taking>1 || area.ticks>=Occupation::Hold)return false;
     area.goal=House(goal);
+    int support=0;
     for(int t=0;t<2;++t)
     {
         area.bodies[t]=in.U8();frame.flights[t]=in.U8();frame.airWait[t]=in.U16();
-        if(area.bodies[t]>Players/2 || frame.flights[t]>HouseTrial::AirLimit || frame.airWait[t]>HouseTrial::AirCooldown)return false;
+        frame.barrages[t]=in.U8();frame.barrageWait[t]=in.U16();
+        if(area.bodies[t]>Players/2 || frame.flights[t]>HouseTrial::AirLimit || frame.barrages[t]>HouseTrial::BarrageLimit ||
+            frame.airWait[t]>HouseTrial::SupportDelay || frame.barrageWait[t]>HouseTrial::SupportDelay ||
+            (frame.flights[t]==HouseTrial::AirLimit && frame.airWait[t]) ||
+            (frame.barrages[t]==HouseTrial::BarrageLimit && frame.barrageWait[t]))return false;
+        support+=frame.flights[t]+frame.barrages[t];
     }
     frame.spent=in.U8();frame.release=in.U8();
-    if(frame.spent>=64 || frame.release>=64)return false;
+    if(frame.spent>=16 || frame.release>=64)return false;
     for(int i=0;i<Players;++i)
     {
         auto& p=state.men[i];
@@ -171,7 +178,7 @@ bool ReadHouses(Reader& in,HouseFrame& frame,Round& state)
         }
     }
     frame.orders=in.U8();
-    if(frame.orders>MaxOrders || int(std::popcount(frame.spent))+frame.flights[0]+frame.flights[1]!=frame.orders)return false;
+    if(frame.orders>MaxOrders || int(std::popcount(frame.spent))+support!=frame.orders)return false;
     frame.baseline=Structures(frame.seed);
     for(auto& home:frame.baseline)
     {
@@ -202,7 +209,7 @@ bool ReadHouses(Reader& in,HouseFrame& frame,Round& state)
     else if(Class(frame.author)!=Leader)return false;
     else if(IsBarrage(s.source))
     {
-        if(!(frame.spent&(16u<<Team(frame.author))) || frame.elapsed< -HouseTrial::Warning(s.source))return false;
+        if(!frame.barrages[Team(frame.author)] || frame.elapsed< -HouseTrial::Warning(s.source))return false;
     }
     else if(!frame.flights[Team(frame.author)])return false;
     s.point=in.Pos();s.normal=in.Pos(10000.);s.order=in.Pos();s.dive=in.Pos(10000.);
@@ -260,7 +267,7 @@ void HouseFrame::Restore(HouseTrial& replica,const Round& state) const
     }
     for(int t=0;t<2;++t)
     {
-        replica.barrageUsed[t]=(spent&(16u<<t))!=0;
+        replica.barrages[t]=barrages[t];replica.barrageWait[t]=barrageWait[t];
         replica.flights[t]=flights[t];replica.airWait[t]=airWait[t];
     }
     replica.structures=baseline;

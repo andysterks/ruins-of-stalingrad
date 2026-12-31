@@ -50,6 +50,14 @@ void FHouseSite::TestField(FGame& game)
         pc->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),k,
             down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
     };
+    // Run the full minute at the normal simulation rate, without rendering
+    // idle frames. Keep all six soldiers at spawn until the drill starts.
+    const auto warm=[&](){
+        auto& match=*game.Local;
+        match.Attendance(63);
+        for(int i=0;i<HouseTrial::SupportDelay;++i)match.Advance({},&Trial);
+        game.Picture->Intake(match.state,0);
+    };
     if(Frame==-36)
     {
         const bool battery=Take==28 || Take==32 || Take==33;
@@ -58,6 +66,7 @@ void FHouseSite::TestField(FGame& game)
         game.Clean=false;
         auto& match=*game.Local;
         auto& lead=match.state.men[0];
+        if(playing || bot)warm();
         if(Take==18 || Take==26)lead.pos={6.45,-2.63,0.};
         if(playing)
         {
@@ -69,7 +78,7 @@ void FHouseSite::TestField(FGame& game)
                 if(Take!=33)
                 {
                     Trial.flights[0]=1;
-                    Trial.airWait[0]=HouseTrial::AirCooldown;
+                    Trial.airWait[0]=HouseTrial::SupportDelay;
                 }
             }
             if(Take==27){lead.pos={-.44,17.91,0.};lead.yaw=0.;lead.pitch=.023;game.Aim={lead.yaw,lead.pitch};}
@@ -128,8 +137,8 @@ void FHouseSite::TestField(FGame& game)
             const int team=Team(runner);
             match.Attendance(63^(1<<runner));
             Trial.house.owner=Trial.defending=1-team;
-            match.state.tick=43*TickRate;
-            match.state.clock-=43.;
+            match.state.tick=90*TickRate;
+            match.state.clock=RoundTime-90.;
             Trial.since=17*TickRate;
             Trial.tryAgain=0;
             auto& actor=match.state.men[runner];
@@ -366,7 +375,7 @@ void FHouseSite::TestField(FGame& game)
         };
         Pointer=FStrikeChart::At(t<10.?Vec{-.62,-13.7,0.}:Vec{-5.22,-3.17,0.});
         press(1,EKeys::Seven);
-        if(Frame==Rate*2)test(Area && Valid && Trial.AirLeft(0)==3,TEXT("Preview is free"));
+        if(Frame==Rate*2)test(Area && Valid && Trial.AirLeft(0)==5,TEXT("Preview is free"));
         press(2,EKeys::RightMouseButton);
         if(Frame==Rate*3)test(!Area && !Trial.orders && Trial.AirReady(0),TEXT("Cancel keeps aircraft ready"));
         press(3,EKeys::Five);
@@ -374,26 +383,26 @@ void FHouseSite::TestField(FGame& game)
         // from the simulation tick that actually accepted the request.
         const auto timerMatches=[&](){
             const int age=Trial.elapsed+HouseTrial::Lead;
-            return age>=TickRate && age<2*TickRate && Trial.WaitSeconds(0)==89 &&
-                Trial.airWait[0]==HouseTrial::AirCooldown-age;
+            return age>=TickRate && age<2*TickRate && Trial.WaitSeconds(0)==59 &&
+                Trial.airWait[0]==HouseTrial::SupportDelay-age;
         };
         if(Frame==Rate*4+Rate/2)test(Trial.orders==1 && Trial.target.source==Source::Dive &&
-            Trial.AirLeft(0)==2 && timerMatches(),TEXT("Stuka starts shared countdown"));
+            Trial.AirLeft(0)==4 && timerMatches(),TEXT("Stuka starts shared countdown"));
         if(Frame==Rate*14)test(!Trial.busy && !Trial.AirReady(0) && Trial.AirReady(1),
             TEXT("Only the calling squad rearming"));
         press(14,EKeys::Seven);
         if(Frame==Rate*15+Rate/2)
         {
-            test(!Area && Trial.AirLeft(0)==2 && Trial.orders==1,TEXT("No bomber during Stuka cooldown"));
-            for(int tick=0;tick<TickRate*77;++tick)game.Local->Advance({},&Trial);
+            test(!Area && Trial.AirLeft(0)==4 && Trial.orders==1,TEXT("No bomber during Stuka cooldown"));
+            for(int tick=0;tick<TickRate*47;++tick)game.Local->Advance({},&Trial);
             game.Picture->Intake(game.Local->state,0);
             test(Trial.WaitSeconds(0)==1,TEXT("Last second before rearm"));
         }
-        if(Frame==Rate*17)test(Trial.AirReady(0),TEXT("Ready again after ninety seconds"));
+        if(Frame==Rate*17)test(Trial.AirReady(0),TEXT("Ready again after sixty seconds"));
         press(17,EKeys::Seven);
         press(18,EKeys::LeftMouseButton);
         if(Frame==Rate*19+Rate/2)test(!Area && Trial.orders==2 && Trial.target.source==Source::Pass &&
-            Trial.AirLeft(0)==1 && timerMatches() && Trial.AirLeft(1)==3,
+            Trial.AirLeft(0)==3 && timerMatches() && Trial.AirLeft(1)==5,
             TEXT("Four bombs cost one call and restart the timer"));
         press(20,EKeys::Escape);
         if(Frame==Rate*20+Rate/2)TestAmmo=Trial.airWait[0];
@@ -405,18 +414,18 @@ void FHouseSite::TestField(FGame& game)
         if(Frame==Rate*33)
         {
             test(!Trial.busy && !Pending && Trial.WaitSeconds(0)>0 && me.Alive(),
-                TEXT("Last call held back until the second mission clears"));
+                TEXT("Third call held back until the second mission clears"));
             const int remaining=Trial.airWait[0];
             if(!Trial.busy && !Pending)
                 for(int tick=0;tick<remaining;++tick)game.Local->Advance({},&Trial);
             game.Picture->Intake(game.Local->state,0);
         }
         press(34,EKeys::Five);
-        if(Frame==Rate*35)test(Trial.AirLeft(0)==0 && Trial.orders==3 && !Trial.AirReady(0) &&
-            Trial.WaitSeconds(0)==0,TEXT("Third mission exhausts squad aircraft"));
+        if(Frame==Rate*35)test(Trial.AirLeft(0)==2 && Trial.orders==3 && !Trial.AirReady(0) &&
+            Trial.WaitSeconds(0)>0 && Trial.BarrageReady(0),TEXT("Two air calls remain after the third, battery independent"));
         press(35,EKeys::Seven);
-        if(Frame==Rate*36)test(!Area && Trial.orders==3 && Trial.AirLeft(1)==3,
-            TEXT("No fourth mission or charge to the enemy"));
+        if(Frame==Rate*36)test(!Area && Trial.orders==3 && Trial.AirLeft(1)==5,
+            TEXT("No fourth mission during cooldown or charge to the enemy"));
     }
     else if(Take==34)
     {
@@ -502,7 +511,7 @@ void FHouseSite::TestField(FGame& game)
         {
             test(!Area && !game.Owner.bMenu && Trial.busy && Trial.orders==1 && Trial.target.source==type &&
                 (Trial.target.order-mark).FlatSq()<1.e-9 && me.ammo[Primary]==TestAmmo && !Trial.BarrageReady(0) &&
-                Trial.BarrageReady(1) && Trial.AirLeft(0)==2 && Trial.WaitSeconds(0)<90,TEXT("One call, no air or weapon use"));
+                Trial.BarrageReady(1) && Trial.AirLeft(0)==4 && Trial.WaitSeconds(0)<60 && Trial.BarrageLeft(0)==2 && Trial.BarrageSeconds(0)==60,TEXT("One call, no air or weapon use"));
             bool bounded=Trial.target.Count()==(heavy?HeavyShells:Shells);
             for(int i=0;i<Trial.target.Count();++i)
                 bounded&=(Trial.target.At(i)-mark).FlatSq()<=Square(ScatterRadius(type));
@@ -517,18 +526,18 @@ void FHouseSite::TestField(FGame& game)
                 Trial.structures[West17].Gone(1,Roof) && Trial.structures[East16].lost.none(),
                 TEXT("Three artillery craters and a single actual roof contact"));
             press(22.43,EKeys::Eight);
-            if(stamp(22.84))test(!Area && Trial.orders==1 && Trial.barrageUsed[0],TEXT("Mortars share the spent battery"));
+            if(stamp(22.84))test(!Area && Trial.orders==1 && Trial.BarrageLeft(0)==2 && Trial.BarrageSeconds(0)>0,TEXT("Mortars share the artillery cooldown"));
             press(23.04,EKeys::M);
-            if(stamp(24.1))test(Area && !Trial.BarrageReady(0),TEXT("Artillery and mortars spent on map"));
+            if(stamp(24.1))test(Area && !Trial.BarrageReady(0),TEXT("Guns rearming on map"));
             return;
         }
         if(stamp(15.32))test(Trial.busy && Trial.elapsed<Trial.target.LastImpact(),TEXT("No early end to barrage"));
         if(stamp(17.95))test(!Trial.busy && !Pending && Trial.structures[West17].lost.none() &&
             Trial.structures[East16].lost.none(),TEXT("Barrage settled, intact structures protected"));
         press(18.2,EKeys::Eight);
-        if(stamp(18.71))test(!Area && Trial.orders==1 && Trial.barrageUsed[0],TEXT("Second request blocked"));
+        if(stamp(18.71))test(!Area && Trial.orders==1 && Trial.BarrageLeft(0)==2 && Trial.BarrageSeconds(0)>0,TEXT("Second request blocked"));
         press(18.98,EKeys::M);
-        if(stamp(19.4))test(Area && !Trial.BarrageReady(0),TEXT("Spent barrage on squad map"));
+        if(stamp(19.4))test(Area && !Trial.BarrageReady(0),TEXT("Rearming barrage on squad map"));
     }
     else if(Take==27)
     {
@@ -572,7 +581,7 @@ void FHouseSite::TestField(FGame& game)
         if(t>=3.1)Pointer=FStrikeChart::At(Vec{-.51,1.25,0.}+(mark-Vec{-.51,1.25,0.})*Smooth(3.25,4.74,t));
         press(1.,EKeys::Seven);
         if(stamp(1.4))test(Area && Valid && game.Owner.bMenu && MapAircraft==Source::Pass &&
-            Trial.AirLeft(0)==3,TEXT("7 opens a free bombing map in cover"));
+            Trial.AirLeft(0)==5,TEXT("7 opens a free bombing map in cover"));
         press(2.,EKeys::LeftMouseButton);
         if(stamp(2.25))test(Area && !Valid && !Trial.orders,TEXT("Off chart click ignored"));
         press(2.65,EKeys::LeftMouseButton);
@@ -587,15 +596,15 @@ void FHouseSite::TestField(FGame& game)
         if(stamp(6.44))
         {
             test(!Area && !game.Owner.bMenu && Trial.busy && Trial.orders==1 && Trial.target.source==Source::Pass &&
-                Trial.target.side==West17 && (Trial.target.order-mark).FlatSq()<1.e-9 && Trial.WaitSeconds(0)==90,
+                Trial.target.side==West17 && (Trial.target.order-mark).FlatSq()<1.e-9 && Trial.WaitSeconds(0)==60,
                 TEXT("Send four bombs across the street from indoors"));
-            test(me.ammo[Primary]==TestAmmo && Trial.AirLeft(0)==2,TEXT("Held confirm never fires gun or sends again"));
+            test(me.ammo[Primary]==TestAmmo && Trial.AirLeft(0)==4,TEXT("Held confirm never fires gun or sends again"));
             key(EKeys::LeftMouseButton,false);
         }
         if(stamp(7.))test(!ReleaseMouse && !game.Controls.Down(HoldTrigger),TEXT("Mouse captured again after release"));
         press(7.14,EKeys::M);
         press(7.32,EKeys::LeftMouseButton);
-        if(stamp(7.5))test(Area && Trial.orders==1 && Trial.AirLeft(0)==2 && me.ammo[Primary]==TestAmmo,
+        if(stamp(7.5))test(Area && Trial.orders==1 && Trial.AirLeft(0)==4 && me.ammo[Primary]==TestAmmo,
             TEXT("Reopen in flight and inspect the live order without spending a second call"));
         press(7.58,EKeys::M);
         if(stamp(7.7))game.Clean=true;
@@ -609,7 +618,7 @@ void FHouseSite::TestField(FGame& game)
             test(!Trial.busy && !Pending && Trial.structures[West17].count==1 &&
                 Trial.structures[East16].count==0 && me.Alive(),TEXT("Confirmed flight resolved over marked house"));
             Reset(game,14u,true);
-            game.Local->Attendance(63);
+            warm();
         }
         press(18.,EKeys::M);
         press(18.45,EKeys::Escape);
@@ -621,7 +630,7 @@ void FHouseSite::TestField(FGame& game)
         press(19.82,EKeys::M);
         press(20.12,EKeys::Five);
         if(stamp(20.42))test(game.Local->state.InHome(0) && Area && MapAircraft==Source::Dive &&
-            Trial.AirLeft(0)==3,TEXT("M then 5 selects map dive from spawn"));
+            Trial.AirLeft(0)==5,TEXT("M then 5 selects map dive from spawn"));
         if(t>=20.42)Pointer=FStrikeChart::At({-7.96,21.75,0.});
         press(20.72,EKeys::LeftMouseButton);
         if(stamp(21.))
@@ -631,10 +640,10 @@ void FHouseSite::TestField(FGame& game)
             Reset(game,14u,true);
             game.Local->Attendance(63);
         }
-        press(21.32,EKeys::Seven);
+        press(21.32,EKeys::M);
         if(stamp(21.66))
         {
-            test(Area && game.Owner.bMenu,TEXT("Ready again after reset"));
+            test(Area && game.Owner.bMenu && !Trial.AirReady(0) && !Trial.BarrageReady(0),TEXT("Map available during fresh warmup"));
             auto& player=game.Local->state.men[0];
             player.hp=0;player.knocked=5.;
         }

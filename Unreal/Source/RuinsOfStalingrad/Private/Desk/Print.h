@@ -55,6 +55,8 @@ private:
     void MatchHud();
     void Casualty();
     void House();
+    void SupportRow(float left,float y,float width,bool battery,float alpha=1.f);
+    void SupportReport(float right,float y);
     void StrikeMap();
     void Combat();
     void Reticle();

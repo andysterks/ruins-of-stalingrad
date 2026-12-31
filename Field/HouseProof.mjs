@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { loopback } from './Loopback.mjs';
 
+const version = 6;
 const extended = process.argv[2] === '--endurance';
 const capacity = extended || process.argv[2] === '--capacity';
 const { target, gateway } = process.argv[2] && !capacity ? { target: process.argv[2] } : await loopback();
@@ -21,7 +22,7 @@ const wait = async (check, label, limit = 6000) => {
 // Skip general soldier, charge, smoke and event data. Check the same wire
 // format as the game, including frames with active climbers and prone players.
 function details(packet) {
-    assert.equal(packet[1], 5);
+    assert.equal(packet[1], version);
     assert.equal(packet[3], 1);
     assert.equal(packet[12], 0);
     let i = 25, prone = 0;
@@ -33,13 +34,22 @@ function details(packet) {
     for (let n = 0; n < 12; ++n) i += packet.readUInt16LE(i) ? 16 : 2;
     for (let n = 0; n < 8; ++n) i += packet.readUInt16LE(i) ? 8 : 2;
     i += 1 + 22 * packet[i];
-    const goal = packet[i + 4], calls = [packet[i + 10], packet[i + 14]];
-    const cooldown = packet.readUInt16LE(i + 11), barrages = packet[i + 17] >> 4;
-    assert(goal < 2 && calls.every(v => v <= 3) && cooldown <= 4500);
-    i += 19;
+    const goal = packet[i + 4], calls = [], airWait = [], barrages = [], gunWait = [];
+    i += 9;
+    for (let t = 0; t < 2; ++t, i += 7) {
+        calls.push(packet[i + 1]); airWait.push(packet.readUInt16LE(i + 2));
+        barrages.push(packet[i + 4]); gunWait.push(packet.readUInt16LE(i + 5));
+    }
+    assert(goal < 2 && calls.every(v => v <= 5) && barrages.every(v => v <= 3));
+    assert([...airWait, ...gunWait].every(v => v <= 3000));
+    const charges = packet[i];
+    assert(charges < 16);
+    i += 2;
     for (let seat = 0; seat < 6; ++seat) i += packet[i] ? 13 : 1;
     i += 6 * prone;
     const orders = packet[i++];
+    const satchels = [1, 2, 4, 8].filter(bit => charges & bit).length;
+    assert.equal(orders, calls[0] + calls[1] + barrages[0] + barrages[1] + satchels);
     const lost = [packet.subarray(i + 1, i + 16), packet.subarray(i + 17, i + 32)].map(b => b.some(Boolean));
     i += 32;
     const tram = packet.readUInt32LE(i);
@@ -48,10 +58,10 @@ function details(packet) {
     const craters = packet[i++];
     i += 17 * craters;
     const source = packet[i++] - 1;
-    assert(source >= -1 && source < 6 && craters <= 36, 'size=' + packet.length + ' tick=' + packet.readUInt32LE(4) +
+    assert(source >= -1 && source < 6 && craters <= 76, 'size=' + packet.length + ' tick=' + packet.readUInt32LE(4) +
         ' offset=' + i + ' orders=' + orders + ' craters=' + craters + ' prone=' + prone);
     if (source < 0) assert.equal(i, packet.length);
-    return { goal, calls, cooldown, barrages, orders, lost, tram, craters, source, kind: source >= 0 ? packet[i + 2] : -1 };
+    return { goal, calls, airWait, barrages, gunWait, orders, lost, tram, craters, source, kind: source >= 0 ? packet[i + 2] : -1 };
 }
 async function client() {
     const socket = new WebSocket(target, { perMessageDeflate: false, handshakeTimeout: 5000 });
@@ -75,7 +85,7 @@ async function client() {
     socket.on('message', bytes => {
         if (bytes[0] === 129) { c.rejection.push(bytes[1]); return; }
         if (bytes[0] === 128) {
-            assert.equal(bytes[1], 5);
+            assert.equal(bytes[1], version);
             c.seat = bytes[2]; c.host = bytes[3]; c.mask = bytes[5]; c.code = bytes.subarray(7, 13);
         } else if (bytes[0] === 130) {
             const now = performance.now();
@@ -105,13 +115,13 @@ async function testCapacity() {
         const squad = await Promise.all(Array.from({ length: 6 }, client));
         groups.push(squad);
         const host = squad[0];
-        host.send(1, 5, 1, 0);
+        host.send(1, version, 1, 0);
         await wait(() => host.code, 'local lobby');
-        for (let seat = 1; seat < 6; ++seat) squad[seat].send(2, 5, seat, ...host.code);
+        for (let seat = 1; seat < 6; ++seat) squad[seat].send(2, version, seat, ...host.code);
         await wait(() => squad.every((c, i) => c.mask === 63 && c.seat === i), 'all seats');
     }
     const overflow = await client();
-    overflow.send(1, 5, 1, 0);
+    overflow.send(1, version, 1, 0);
     await wait(() => overflow.rejection.includes(6), 'Twin Houses room limit');
     const connected = groups.flat();
     for (const [host] of groups) host.send(5);
@@ -119,31 +129,32 @@ async function testCapacity() {
     const start = performance.now();
     const tick = connected[0].tick;
     let orders = 0;
-    for (const [seat, type, x, y] of [[0, 2, 2, -14], [1, 3, -2, 3], [0, 4, 0, -3], [1, 5, -6, 0]]) {
+    // Spend both squads' stocks on real clocks. Each wave includes both
+    // sides. Later waves create fresh holes after the opening salvos.
+    const strike = async (seat, type, x, y) => {
+        const clock = type >= 4 ? 'gunWait' : 'airWait';
+        await wait(() => connected.every(c => c.latest[clock][seat] === 0), 'support warmup or rearm', 75000);
         for (const squad of groups) squad[seat].air(type, x, y);
         ++orders;
-        await wait(() => connected.every(c => c.latest.orders === orders && c.latest.source === -1), 'simultaneous order ' + orders, 20500);
+        await wait(() => connected.every(c => c.latest.orders === orders && c.latest.source === -1),
+            'simultaneous order ' + orders, 25500);
         groups.forEach(compare);
-    }
-    assert(connected.every(c => c.latest.barrages === 3 && c.latest.calls.join(',') === '1,1' &&
+    };
+    for (const order of [[0, 2, 2, -14], [1, 3, -2, 3], [0, 4, 0, -3], [1, 5, -6, 0]]) await strike(...order);
+    assert(connected.every(c => c.latest.barrages.join(',') === '1,1' && c.latest.calls.join(',') === '1,1' &&
         c.latest.craters >= 4 && c.latest.lost[0]));
-    // Spend both squads' remaining aircraft after real cooldowns. Late
-    // stages have to retain the first craters as well as the new ones.
     if (extended) {
-        for (const [wave, passes] of [
-            [[3, 9, -1], [3, 1, 0]],
-            [[3, -5, 1], [2, 0, 14]]
-        ].entries()) {
-            await wait(() => connected.every(c => c.tick >= tick + (wave + 1) * 5040), 'rearm', 115000);
-            for (const [seat, [type, x, y]] of passes.entries()) {
-                for (const squad of groups) squad[seat].air(type, x, y);
-                ++orders;
-                await wait(() => connected.every(c => c.latest.orders === orders && c.latest.source === -1),
-                    'late support ' + orders, 25500);
-                groups.forEach(compare);
-            }
-        }
-        assert(connected.every(c => c.latest.calls.join(',') === '3,3' && c.latest.orders === 8));
+        for (const wave of [
+            [[0, 3, 9, -1], [1, 3, 1, 0], [0, 5, 13, 1], [1, 4, -15, 0]],
+            [[0, 3, -5, 1], [1, 3, 0, -3], [0, 4, 12, 0], [1, 4, -9, -1]],
+            [[0, 3, -12, -4], [1, 3, 18, -2]],
+            [[0, 3, 1, 6], [1, 3, -8, 7]]
+        ]) for (const order of wave) await strike(...order);
+        assert(connected.every(c => c.latest.calls.join(',') === '5,5' && c.latest.barrages.join(',') === '3,3' &&
+            c.latest.orders === 16 && [...c.latest.airWait, ...c.latest.gunWait].every(v => !v)));
+        for (const [host, lead] of groups) { host.air(2, 0, -14); lead.air(5, 2, 3); }
+        await delay(400);
+        assert(connected.every(c => c.latest.orders === 16 && c.latest.source === -1));
         console.log('All support spent, craters per room', groups.map(([host]) => host.latest.craters));
     }
     const hz = (Math.min(...connected.map(c => c.tick)) - tick) * 1000 / (performance.now() - start);
@@ -167,18 +178,23 @@ async function testCapacity() {
 
 async function prove() {
     const health = await (await fetch(target.replace(/^ws/, 'http').replace('/play', '/healthz'))).json();
-    assert.equal(health.houses, 5);
+    assert.equal(health.houses, version);
     const group = await Promise.all(Array.from({ length: 8 }, client));
     const [host, lead, rifle, , , , control, spare] = group;
     const squad = group.slice(0, 6);
-    host.send(1, 5, 1, 0);
-    control.send(1, 5, 1, 1);
+    host.send(1, version, 1, 0);
+    control.send(1, version, 1, 1);
     await wait(() => host.code && control.code, 'create houses');
     spare.send(2, 4, 255, ...host.code);
+    spare.send(2, 5, 255, ...host.code);
     host.send(4, 2);
-    await wait(() => spare.rejection.includes(1) && host.rejection.includes(8), 'legacy and map guards');
-    for (let i = 1; i < 6; ++i) squad[i].send(2, 5, i, ...host.code);
+    await wait(() => spare.rejection.filter(n => n === 1).length === 2 && host.rejection.includes(8), 'legacy and map guards');
+    for (let i = 1; i < 6; ++i) squad[i].send(2, version, i, ...host.code);
     await wait(() => squad.every((c, i) => c.mask === 63 && c.seat === i), 'six seats');
+    // Keep the second street neutral during the longer warmup.
+    const idle = await Promise.all(Array.from({ length: 5 }, client));
+    for (const [k, c] of idle.entries()) c.send(2, version, [0,2,3,4,5][k], ...control.code);
+    await wait(() => control.mask === 63, 'second street seated');
     host.send(5); control.send(5);
     await wait(() => squad.every(c => c.phase === 2) && control.phase === 2, 'live', 11000);
     compare(squad);
@@ -188,14 +204,23 @@ async function prove() {
     host.air(2, 99, 80);
     await wait(() => host.voice === 2 && squad[4].voice === 2 && host.tick > 218, 'team radio');
     assert(lead.voice === undefined && !host.latest.orders);
+    assert(host.latest.airWait.every(v => v > 2700) && host.latest.gunWait.every(v => v > 2700));
+    host.air(2, 0, -14);
+    lead.air(4, 2, 0);
+    await wait(() => squad.every(c => !c.latest.airWait[0] && !c.latest.gunWait[1]), 'opening minute', 67500);
+    assert(squad.every(c => c.tick >= 3200 && c.latest.orders === 0));
+    rifle.air(3, 4, 1);
+    host.air(2, 99, 80);
+    await delay(250);
+    assert(!host.latest.orders);
     host.air(2, 0, -14);
     host.air(0, 0, 0);
     await wait(() => squad.every(c => c.latest.source === 0 && c.latest.kind === 0), 'Stuka');
-    assert(host.latest.cooldown > 4100);
+    assert(host.latest.airWait[0] > 2700 && host.latest.gunWait[0] === 0);
     compare(squad);
     host.socket.terminate();
     await wait(() => squad.slice(1).every(c => c.host === 1 && c.mask === 62), 'host migration');
-    spare.send(2, 5, 0, ...host.code);
+    spare.send(2, version, 0, ...host.code);
     squad[0] = spare;
     await wait(() => spare.latest?.source === 0 && spare.mask === 63, 'joining in flight');
     await wait(() => squad.every(c => c.latest.source === -1 && c.latest.lost[0]), 'collapse', 16500);
@@ -217,13 +242,14 @@ async function prove() {
     assert(!control.latest.craters && !control.latest.lost.some(Boolean));
     assert(lead.frames > 480);
     control.socket.terminate();
-    const remaining = spare.latest.cooldown;
-    assert(remaining > 0 && !spare.latest.barrages);
+    for (const c of idle) c.socket.terminate();
+    const remaining = spare.latest.airWait[0];
+    assert(remaining > 0 && !spare.latest.barrages[0]);
     spare.air(4, 0, 2);
     await wait(() => squad.every(c => c.latest.source === 0 && c.latest.kind === 3), 'mortars while rearming');
     compare(squad);
-    assert.equal(lead.latest.barrages, 1);
-    assert(lead.latest.cooldown <= remaining);
+    assert.deepEqual(lead.latest.barrages, [1, 0]);
+    assert(lead.latest.airWait[0] <= remaining && lead.latest.gunWait[0] > 2700);
     await wait(() => squad.every(c => c.latest.source === -1 && c.latest.orders === 3), 'six shells settled', 18500);
     compare(squad);
     assert.deepEqual(lead.latest.calls, [1, 1]);
@@ -231,7 +257,7 @@ async function prove() {
     rifle.air(4, 0, 14);
     await delay(330);
     assert.equal(lead.latest.orders, 3);
-    assert.equal(lead.latest.barrages, 1);
+    assert.deepEqual(lead.latest.barrages, [1, 0]);
     spare.air(5, -4, 0);
     await delay(250);
     assert.equal(lead.latest.orders, 3);
@@ -240,7 +266,7 @@ async function prove() {
     compare(squad);
     await wait(() => squad.every(c => c.latest.source === -1 && c.latest.orders === 4), 'heavy shells settled', 21000);
     compare(squad);
-    assert.equal(lead.latest.barrages, 3);
+    assert.deepEqual(lead.latest.barrages, [1, 1]);
     assert.deepEqual(lead.latest.calls, [1, 1]);
     console.log('PASS Twin Houses, six seats, team radio, host migration in flight, shared damage, independent air and barrage budgets, isolated tram damage, frames',
         lead.frames, 'down B/s', Math.round(25 * lead.bytes / lead.frames));

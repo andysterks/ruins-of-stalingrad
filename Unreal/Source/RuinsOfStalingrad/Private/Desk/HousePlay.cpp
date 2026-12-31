@@ -334,10 +334,12 @@ void FHouseSite::ReadControls(FGame& game,APlayerController& pc,double dt,bool e
         const bool radioLocked=(five||seven) && !Trial.AirReady(team);
         if(chart && playable && !External)PlotAir(game,pc,true);
         else if((five||seven||battery) && !officer)note(TEXT("Only squad leaders can request support"));
-        else if(battery && !Trial.BarrageReady(team))note(TEXT("Barrage already used this round"));
-        else if(radioLocked)
+        else if((battery && !Trial.BarrageReady(team)) || radioLocked)
         {
-            note(Trial.AirLeft(team)?TEXT("Both aircraft share the air timer"):TEXT("No air calls left this round"));
+            const int wait=battery?Trial.BarrageSeconds(team):Trial.WaitSeconds(team);
+            if(wait)note(*FString::Printf(TEXT("%s ready in %d:%02d    /    M  Map"),
+                battery?TEXT("Guns"):TEXT("Aircraft"),wait/60,wait%60));
+            else note(battery?TEXT("No barrages left this round"):TEXT("No air calls left this round"));
         }
         else if((five||six||seven||battery)&&Trial.busy)note(TEXT("Wait for the debris to settle"));
         else if(playable && !Trial.busy)

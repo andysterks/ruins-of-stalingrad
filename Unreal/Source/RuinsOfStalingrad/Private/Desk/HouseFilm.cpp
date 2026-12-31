@@ -245,8 +245,13 @@ void FHouseSite::Exercise(FGame& game)
         Reset(game,7,true);
         expect(Trial.house.goal==East16 && !Trial.structures[East16].lost.any(),TEXT("East objective on a fresh round"));
         expect(!open() && Trial.live && !Pending && !Ordered,TEXT("Mode change cancels in-flight work"));
+        expect(!order() && !Trial.busy && !Trial.orders && Trial.WaitSeconds(0)==60 &&
+            Trial.BarrageSeconds(0)==60,TEXT("Both radios warm up at spawn"));
+        game.Local->Attendance(63);
+        for(int i=0;i<60*TickRate;++i)game.Local->Advance({},&Trial);
+        game.Local->Attendance(1);
         expect(game.Local->state.InHome(0) && order() && Trial.busy && Trial.orders==1 &&
-            Trial.AirLeft(0)==2 && Trial.WaitSeconds(0)==90,TEXT("One dive from spawn starts the shared air timer"));
+            Trial.AirLeft(0)==4 && Trial.WaitSeconds(0)==60 && Trial.BarrageReady(0),TEXT("One dive from spawn starts the shared air timer"));
     }
     if(Frame==Rate*24)
     {
@@ -254,8 +259,8 @@ void FHouseSite::Exercise(FGame& game)
             TEXT("Fresh bot round keeps an intact house"));
         Reset(game,14,true);
         expect(Trial.house.goal==West17 && Trial.house.owner<0,TEXT("West objective starts neutral"));
-        expect(!Trial.busy && !Trial.orders && !Pending && !Ordered && Trial.AirReady(0) && Trial.AirLeft(0)==3,
-            TEXT("Round reset clears spawn strike and restores all three calls"));
+        expect(!Trial.busy && !Trial.orders && !Pending && !Ordered && !Trial.AirReady(0) && Trial.AirLeft(0)==5 &&
+            Trial.BarrageLeft(0)==3 && !Trial.BarrageReady(0),TEXT("Reset cancels strike, restores both stocks and starts warmup"));
         Reset(game,14,false);
         expect(!Trial.live && !open() && !Trial.busy,TEXT("Return to sandbox"));
         auto& p=game.Local->state.men[0];

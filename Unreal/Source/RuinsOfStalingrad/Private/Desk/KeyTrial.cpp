@@ -32,7 +32,10 @@ void FDispatchTest::Transit()
         if(Step==step+2)SendTrialKey(pc,k,false);
     };
     press(EKeys::Five,21);
-    press(EKeys::Seven,48);
+    press(EKeys::Five,43);
+    press(EKeys::M,48);
+    press(EKeys::Nine,53);
+    press(EKeys::LeftMouseButton,56);
     press(EKeys::Escape,66);
     press(EKeys::Five,80);
     press(EKeys::Escape,100);
@@ -47,16 +50,24 @@ void FDispatchTest::Transit()
     {
     case 16:Expect(G.Page==EPage::Front && !site,TEXT("Fresh main menu"));Photo();break;
     case 41:Expect(site && site->Trial.live && G.Local && G.Stage && G.Slot==0 && G.Local->humans==1 &&
-        site->Trial.AirLeft(0)==3 && !site->Trial.orders,TEXT("5 starts capture and hold with five bots"));Photo();break;
-    case 60:Expect(site && site->Area && G.Owner.bMenu,TEXT("Chart available after menu entry"));Photo();break;
+        site->Trial.AirLeft(0)==5 && site->Trial.BarrageLeft(0)==3 && !site->Trial.orders,TEXT("5 starts capture and hold with five bots"));Photo();break;
+    case 60:Expect(site && site->Area && G.Owner.bMenu && !site->Trial.orders && !site->Trial.AirReady(0) &&
+        !site->Trial.BarrageReady(0),TEXT("Chart available, both orders blocked during warmup"));Photo();break;
     case 73:Expect(site && !site->Area && !site->Paused && !G.Owner.bMenu,TEXT("Resume after cancel"));
+        if(site && G.Local)
+        {
+            G.Local->Attendance(63);
+            for(int i=0;i<60*TickRate;++i)G.Local->Advance({},&site->Trial);
+            G.Picture->Intake(G.Local->state,0);
+            G.Local->Attendance(1);
+        }
         G.Aim.pitch=-.4;break;
     case 92:Expect(site && site->Trial.busy && site->Trial.orders==1,TEXT("Stuka on the way"));break;
     case 117:Expect(site && site->Paused,TEXT("Pause during pending air order"));Photo();break;
     case 133:Expect(!site && G.Page==EPage::Front && !G.Local && !G.Stage && G.Owner.bMenu,
         TEXT("Return from active air mission"));Photo();break;
     case 160:Expect(G.Choice==4,TEXT("Keyboard navigation to Twin Houses"));Photo();break;
-    case 182:Expect(site && !site->Paused && !site->Trial.busy && site->Trial.AirLeft(0)==3 &&
+    case 182:Expect(site && !site->Paused && !site->Trial.busy && site->Trial.AirLeft(0)==5 && site->Trial.BarrageLeft(0)==3 &&
         site->Trial.structures[0].lost.none() && site->Trial.structures[1].lost.none(),
         TEXT("Reopen with fresh walls and air calls"));break;
     case 210:Expect(!site && G.Page==EPage::Front,TEXT("Second return to main menu"));break;
