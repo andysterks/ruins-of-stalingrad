@@ -8,6 +8,16 @@ struct Fabric
     Mesh main,solid,glow;
     void AppendTo(Works& dst) const;
 };
+// The desktop draws the street in one piece. The room server uses
+// the same two-metre cells in smaller rectangles so a new crater can
+// share unchanged collision surfaces with all earlier impacts.
+struct RoadTile
+{
+    int left,bottom,right,top;
+    static RoadTile Entire();
+    bool Affected(const Crater& hole) const;
+    Fabric Form(std::span<const Crater> holes) const;
+};
 struct Shard
 {
     int owner=0;
@@ -23,6 +33,7 @@ struct Structure
     Mesh pools;
     Mesh Water(std::span<const Crater> holes) const;
     Fabric Pavement(std::span<const Crater> holes) const;
+    void DressRoad(Fabric& terrain,std::span<const Crater> holes) const;
     // Extract parts directly from the district's authored geometry. The
     // exterior stair flights belong to the parts that carry their landings.
     void Split(Works& district);

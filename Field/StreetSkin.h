@@ -25,6 +25,17 @@ class StreetSkin
         Mesh solid;
         View scene;
     };
+    struct RoadSection
+    {
+        Breakage::RoadTile bounds;
+        Breakage::Craters cuts;
+        Surface surface;
+    };
+    static bool SameCuts(const Breakage::Craters& a,const Breakage::Craters& b)
+    {
+        return a.size()==b.size() && std::equal(a.begin(),a.end(),b.begin(),
+            [](const auto& u,const auto& v){return (u.spot-v.spot).Sq()==0. && u.radius==v.radius;});
+    }
 public:
     // A single worker processes an ordered burst of frames. Reuse the
     // current road and rubble only inside that burst. Jobs for a different
@@ -32,6 +43,7 @@ public:
     struct Burst
     {
         Surface road,debris[Breakage::HouseCount];
+        std::vector<RoadSection> sections;
         Breakage::Craters cuts;
         Breakage::Houses piles{};
     };
@@ -75,9 +87,39 @@ public:
             solid.Append(layer.solid,{});
             level.scene.Include(layer.scene);
         };
-        const bool different=burst && !std::equal(holes.begin(),holes.end(),burst->cuts.begin(),burst->cuts.end(),
-            [](const auto& a,const auto& b){return (a.spot-b.spot).Sq()==0. && a.radius==b.radius;});
-        include(burst?&burst->road:nullptr,different,[&]{return shell.Pavement(holes);});
+        const bool different=burst && !SameCuts(holes,burst->cuts);
+        if(burst && !holes.empty())
+        {
+            // Rebuild triangles and the bullet ray tree only for tiles
+            // within reach of a changed crater. The room owns its cache.
+            // Existing jobs keep immutable views of the previous street.
+            if(burst->sections.empty())
+            {
+                const auto box=Breakage::RoadTile::Entire();
+                constexpr int size=8;
+                for(int y=box.bottom;y<box.top;y+=size)for(int x=box.left;x<box.right;x+=size)
+                    burst->sections.push_back({{x,y,std::min(x+size,box.right),std::min(y+size,box.top)},{},{}});
+            }
+            Breakage::Craters local;
+            for(auto& tile:burst->sections)
+            {
+                bool dirty=false;
+                if(different || !tile.surface.scene)
+                {
+                    local.clear();
+                    for(const auto& c:holes)if(tile.bounds.Affected(c))local.push_back(c);
+                    dirty=!SameCuts(local,tile.cuts);
+                    if(dirty)tile.cuts=local;
+                }
+                include(&tile.surface,dirty,[&]{return tile.bounds.Form(tile.cuts);});
+            }
+            include(&burst->road,different,[&]{
+                Breakage::Fabric decor;
+                shell.DressRoad(decor,holes);
+                return decor;
+            });
+        }
+        else include(burst?&burst->road:nullptr,different,[&]{return shell.Pavement(holes);});
         if(different)burst->cuts=holes;
         shell.Standing(walls,tram,[&](const Breakage::Fabric& item){
             solid.Append(item.solid,{});

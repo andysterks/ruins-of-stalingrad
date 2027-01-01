@@ -126,11 +126,12 @@ void Coach()
     Craters holes;
     auto burst=std::make_shared<Field::StreetSkin::Burst>();
     bool moved=false;
-    for(int count:{1,24,24,1,1,0})
+    int groundRays=0;
+    for(int count:{1,24,24,48,1,1,0})
     {
         holes.clear();
         for(int n=0;n<count;++n)
-            holes.push_back({{-23.+6.*(n%8),-8.+9.*(n/8),0.},3.08,n});
+            holes.push_back({{-23.+6.*(n%8)+(n>=24?1.93:0.),-8.+9.*((n%24)/8),0.},n>=24?1.43:3.08,n});
         const auto mask=count?lost:0;
         if(count==1)
         {
@@ -146,9 +147,21 @@ void Coach()
         Check(patch.Cost()<4u*1024*1024,"floor patch exceeds budget");
         rebuilt.Apply(spare->Original().floor,patch);
         Check(client.floor.Difference(rebuilt).runs.empty(),"changed floor patch does not reproduce client collision");
+        // Aim on both sides of each cached road edge. A crater can
+        // overlap another cut even when they lie in different tiles.
+        const auto area=RoadTile::Entire();
+        for(int x=area.left+8;x<area.right;x+=8)for(int y=area.bottom+8;y<area.top;y+=8)
+        for(double dx:{-.011,.013})for(int j=-7;j<=7;++j)
+        {
+            const Vec from{x+dx,y+j*.47+.071,9.15};
+            Impact full{15.},tiled{15.};
+            const bool a=client.scene.Ray(from,-Up,full),b=stage->scene.Ray(from,-Up,tiled);
+            Check(a==b && std::abs(full.range-tiled.range)<.0001,"crater seam differs between server and desktop");
+            ++groundRays;
+        }
     }
     std::cout<<"Tram: 24 exact charge anchors, 5 roof marks, mixed pass, batteries, "<<rays
-        <<" shared ray checks, 5 two-way crossings after demolition\n";
+        <<" shared ray checks, "<<groundRays<<" road edge checks, 5 two-way crossings after demolition\n";
 }
 }
 int StreetCar()

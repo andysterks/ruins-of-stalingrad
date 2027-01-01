@@ -248,7 +248,9 @@ async function prove() {
     host.air(0, 0, 0);
     await wait(() => squad.every(c => c.latest.source === 0 && c.latest.kind === 0), 'Stuka');
     assert(host.tick < 700 && host.latest.airWait[0] > 2700 && host.latest.gunWait[0] === 0);
-    lead.air(3, -8, 4);
+    // Keep the full pattern (8.25 m drift plus up to 5.775 m of
+    // spacing) clear of the tram. Only the control room targets it.
+    lead.air(3, -17, 0);
     await wait(() => squad.every(c => c.latest.salvos.length === 2 &&
         c.latest.salvos[1].source === 1 && c.latest.salvos[1].kind === 2), 'counterstrike in flight');
     compare(squad);

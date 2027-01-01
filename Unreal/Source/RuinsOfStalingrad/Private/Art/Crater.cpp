@@ -6,13 +6,14 @@ namespace
 {
 // Radii are the bank-to-centre distances. Keep the surface continuous
 // across neighbouring bomb holes. A second pass can cut away an old lip.
+constexpr double CraterReach=1.51,CellMargin=1.43;
 struct Earth
 {
     std::span<const Crater> holes;
     bool Near(Vec p,double margin=0.) const
     {
         for(const auto& h:holes)
-            if((p-h.spot).FlatSq()<Square(h.radius*1.51+margin))return true;
+            if((p-h.spot).FlatSq()<Square(h.radius*CraterReach+margin))return true;
         return false;
     }
 
@@ -134,19 +135,41 @@ Fabric Structure::Pavement(std::span<const Crater> holes) const
         }
         return base;
     }
+    auto terrain=RoadTile::Entire().Form(holes);
+    DressRoad(terrain,holes);
+    return terrain;
+}
+
+RoadTile RoadTile::Entire()
+{
+    const auto& map=Block(Tenements,true);
+    return {int(map.west),int(-map.depth),int(map.east),int(map.depth)};
+}
+
+bool RoadTile::Affected(const Crater& hole) const
+{
+    // Bound every cell centre tested by Form, including the rim beyond
+    // the bowl. Keep exact cut coordinates for the shared edge vertices.
+    const auto& p=hole.spot;
+    const double dx=p.x-Clamp(p.x,left+1.,right-1.);
+    const double dy=p.y-Clamp(p.y,bottom+1.,top-1.);
+    return dx*dx+dy*dy<=Square(hole.radius*CraterReach+CellMargin);
+}
+
+Fabric RoadTile::Form(std::span<const Crater> holes) const
+{
     const Earth earth{holes};
     Fabric terrain;
     auto& view=terrain.main;
     auto& floor=terrain.solid;
-    const auto& map=Block(Tenements,true);
     constexpr Color original=0x71675f;
     // Rebuild on the existing background work queue, never per frame.
     // Undisturbed 2 m cells each need just two large triangles.
-    for(int y=int(-map.depth);y<int(map.depth);y+=2)
-    for(int x=int(map.west);x<int(map.east);x+=2)
+    for(int y=bottom;y<top;y+=2)
+    for(int x=left;x<right;x+=2)
     {
         const double l=x,b=y;
-        if(!earth.Near({l+1.,b+1.,0.},1.43))
+        if(!earth.Near({l+1.,b+1.,0.},CellMargin))
         {
             for(auto dest:{&view,&floor})dest->Quad({l,b,0.},{l+2.,b,0.},{l+2.,b+2.,0.},{l,b+2.,0.},original);
             continue;
@@ -182,6 +205,14 @@ Fabric Structure::Pavement(std::span<const Crater> holes) const
             else {tri(a,u,d);tri(u,v,d);}
         }
     }
+    return terrain;
+}
+
+void Structure::DressRoad(Fabric& terrain,std::span<const Crater> holes) const
+{
+    const Earth earth{holes};
+    auto& view=terrain.main;
+    auto& floor=terrain.solid;
     earth.Keep(view,grit.main);
     for(const auto& item:props)
     {
@@ -202,6 +233,5 @@ Fabric Structure::Pavement(std::span<const Crater> holes) const
     if(std::any_of(holes.begin(),holes.end(),[](const Crater& c){return std::abs(c.spot.y-3.42)<c.radius*1.51+1.38;}))
         earth.Rails(view);
     else view.Append(track.main,{});
-    return terrain;
 }
 }
