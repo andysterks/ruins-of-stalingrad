@@ -12,31 +12,40 @@ using namespace Volga::Breakage;
 
 void FHouseSite::UpdateSounds(FGame& game,double dt)
 {
+    const auto update=[&](FStrikeView& fx)
+    {
+        if(fx.Ordered)fx.PlayView(game,Trial.FindStrike(fx.Serial),dt,SincePacket,Viewer);
+    };
+    update(*this);
+    for(auto& view:ExtraViews)update(*view);
+    if(game.Online)SincePacket+=dt;
+}
+
+void FStrikeView::PlayView(FGame& game,const HouseStrike* shot,double dt,double since,FVector viewer)
+{
     if(!Ordered)return;
     const double passed=Printed;
-    if(game.Online && Trial.busy)
+    if(game.Online && shot)
     {
         // Interpolate the aircraft between 25 Hz frames. Never show a
         // breach or an impact before its authoritative collision tick.
-        const double now=Trial.Seconds();
+        const double now=shot->Seconds();
         double limit=now+.04;
         const auto fence=[&](double cutoff){if(now<cutoff)limit=FMath::Min(limit,cutoff-.0001);};
         for(int k=0;k<Fall.strike.Count();++k)fence(k*Fall.strike.Gap()*TickTime);
         for(int i=0;i<Amount;++i)if(Fall.changed[i])fence(Fall.detaches[i]*TickTime);
-        fence(FirstLanding);fence(FinalLanding);
-        Clock=FMath::Max(Clock,FMath::Min(now+SincePacket,limit));
-        SincePacket+=dt;
+        Clock=FMath::Max(Clock,FMath::Min(now+since,limit));
     }
-    else Clock=Trial.busy?Trial.Seconds()+game.Elapsed:Clock+dt;
+    else Clock=shot?shot->Seconds()+game.Elapsed:Clock+dt;
     Printed=Clock;
     const auto plays=[&](double at){return passed<at && Clock>=at;};
     const bool pair=Fall.strike.source==Source::Pass,bag=Fall.strike.source==Source::Charge;
-    const double distance=FVector::Distance(Viewer,Unreal(Fall.strike.point));
+    const double distance=FVector::Distance(viewer,Unreal(Fall.strike.point));
     const float gain=FMath::Clamp(float(1.-(distance-9.)*.016),.38f,1.f);
     const bool artillery=Fall.strike.source==Source::Artillery;
     const bool barrage=IsBarrage(Fall.strike.source);
     if(!bag && !barrage && plays(-3.))
-        game.Stage->Sound(pair || Team(Trial.author)==1?ECue::Engines:ECue::Siren,.557f);
+        game.Stage->Sound(pair || Team(Author)==1?ECue::Engines:ECue::Siren,.557f);
     if(bag && distance<8.)
         for(int n=1;n<=9;++n)if(plays(-.5*n))game.Stage->Sound(ECue::Score,.053f,1.43f);
     if(barrage)
@@ -71,7 +80,7 @@ void FHouseSite::UpdateSounds(FGame& game,double dt)
         constexpr float pitches[Drops]={1.18f,1.07f,1.21f,1.12f};
         for(int i=0;i<Drops;++i)if(plays(i*Interval*.02))
         {
-            const double d=FVector::Distance(Viewer,Unreal(Fall.strike.At(i)));
+            const double d=FVector::Distance(viewer,Unreal(Fall.strike.At(i)));
             const float volume=FMath::Clamp(float(1.-(d-9.)*.016),.38f,1.f);
             game.Stage->Sound(ECue::Rupture,.54f*volume,pitches[i]);
         }
@@ -108,21 +117,20 @@ void FHouseSite::UpdateSounds(FGame& game,double dt)
             if(plays(.02*Fall.last+.47))game.Stage->Sound(ECue::Masonry,.59f*gain,1.16f);
         }
     }
-    Show(Clock);
+    Show(Clock,viewer);
     // These are the actual swept projectiles, distinct from fine dust and grit.
     int j=0;
-    for(const auto& b:Trial.bricks)
+    if(shot)for(const auto& b:shot->bricks)
     {
-        if(b.spent || Trial.elapsed<b.launch)continue;
+        if(b.spent || shot->elapsed<b.launch)continue;
         const double angle=Clock*237.+b.launch*47.;
         Bricks.Set(j++,FTransform(FRotator(angle,angle*.6,angle*1.31),Unreal(b.pos),FVector(b.size)));
     }
     for(int n=j;n<LastBrick;++n)Bricks.Hide(n);
     LastBrick=j;Bricks.Flush();
-    if(!Trial.busy && Clock>FMath::Max(int(Fall.last),int(Fall.strike.LastImpact()))*.02+6.1)
+    if(!shot && Clock>FMath::Max(int(Fall.last),int(Fall.strike.LastImpact()))*.02+6.1)
     {
-        Ordered=false;
-        Shake=FVector::ZeroVector;
+        ClearView();
     }
 }
 
@@ -158,12 +166,15 @@ void FHouseSite::PlaceView(FGame& game)
         game.FOV=70.f;
     }
     else Viewer=game.Owner.Eye*.01;
-    if(Ordered)
-    {
-        const auto d=FVector::Dist(Viewer,Unreal(Fall.strike.point));
-        const auto intensity=game.Stage->MotionScale*(External?1.:.31)*(1.-Smooth(13.,52.,d));
-        game.Owner.Eye+=Shake*(100.*intensity);
-    }
+    FVector recoil{};
+    const auto accumulate=[&](const FStrikeView& fx){
+        if(!fx.Ordered)return;
+        const double d=FVector::Dist(Viewer,Unreal(fx.Fall.strike.point));
+        recoil+=fx.Shake*(1.-Smooth(13.,52.,d));
+    };
+    accumulate(*this);
+    for(const auto& fx:ExtraViews)accumulate(*fx);
+    game.Owner.Eye+=recoil.GetClampedToMaxSize(.23)*(100.*game.Stage->MotionScale*(External?1.:.31));
 }
 
 void FHouseSite::CrossStreet(FGame& game)
@@ -239,7 +250,7 @@ void FHouseSite::PlotAir(FGame& game,APlayerController& pc,bool opening)
     }
     // M also works as a reference map between calls. A rejected click
     // cannot carry over into a strike when the countdown reaches zero.
-    if(Trial.busy || Class(game.Slot)!=Leader)return;
+    if(Class(game.Slot)!=Leader)return;
     if(tap(EKeys::Nine)){MapAircraft=Source::Artillery;return;}
     if(tap(EKeys::Eight)){MapAircraft=Source::Mortars;return;}
     if(tap(EKeys::Five)){MapAircraft=Source::Dive;return;}
@@ -341,8 +352,7 @@ void FHouseSite::ReadControls(FGame& game,APlayerController& pc,double dt,bool e
                 battery?TEXT("Guns"):TEXT("Aircraft"),wait/60,wait%60));
             else note(battery?TEXT("No barrages left this round"):TEXT("No air calls left this round"));
         }
-        else if((five||six||seven||battery)&&Trial.busy)note(TEXT("Wait for the debris to settle"));
-        else if(playable && !Trial.busy)
+        else if(playable)
         {
             if(seven||battery)
             {
@@ -380,8 +390,8 @@ void FHouseSite::ReadControls(FGame& game,APlayerController& pc,double dt,bool e
 
 void FHouseSite::Play(FGame& game,APlayerController& pc,double dt)
 {
-    const bool testKeys=(Take==14 && Frame>=Rate*24) || Take==18 || Take==31 || Take==23 || Take==26 || Take==27 || Take==28 || Take==32;
-    const bool checksPause=Take==23 || Take==26 || Take==27 || Take==28 || Take==32;
+    const bool testKeys=(Take==14 && Frame>=Rate*24) || Take==18 || Take==31 || Take==23 || Take==26 || Take==27 || Take==28 || Take==32 || Take==42;
+    const bool checksPause=Take==23 || Take==26 || Take==27 || Take==28 || Take==32 || Take==42;
     if(checksPause)TestField(game);
     const auto tap=[&](const FKey& key){return (!Take||testKeys) && pc.WasInputKeyJustPressed(key);};
     const auto note=[&](const TCHAR* msg){Status=msg;Hint=2.3;};

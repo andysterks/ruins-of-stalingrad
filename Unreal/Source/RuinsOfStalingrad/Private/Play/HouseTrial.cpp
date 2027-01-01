@@ -31,7 +31,6 @@ void HouseTrial::Begin(Match& match,uint32_t roundSeed,bool combat,int life)
     structures=Structures(seed);
     house.goal=DrawHouse(seed);
     live=combat;
-    if(live)for(int team:{0,1})airWait[team]=barrageWait[team]=SupportDelay;
     match.Begin(seed,live?1:(1<<Players)-1,0.);
     match.state.refresh=1.; // The courier and his map marker are absent.
     match.state.bag=Orient(house.goal,{0.,-17.88,0.});
@@ -57,8 +56,7 @@ void HouseTrial::AdvanceRoom(Match& match,Orders inputs)
     const auto& state=match.state;
     if(!state.Live()){match.Advance({},this);return;}
     unsigned working=0;
-    // Only one demolition timeline runs at once. Rotate the first seat in
-    // case several requests reach the server in the same 20 ms window.
+    // Accept every valid radio call this tick. Rotate ties for shared surfaces.
     for(int j=0;j<Players;++j)
     {
         const int i=(j+int(state.tick%Players))%Players;
@@ -74,7 +72,7 @@ void HouseTrial::AdvanceRoom(Match& match,Orders inputs)
         }
         else if(!(releaseCharge&bit))
         {
-            if(Carries(i) && !busy && !chargeUsed[i] && p.Alive() && !state.InHome(i))
+            if(Carries(i) && !chargeUsed[i] && p.Alive() && !state.InHome(i))
             {
                 working|=bit;
                 input.held&=~uint16_t(HoldTrigger|ShortLob|AimIn|Dress|Sprint);
@@ -83,7 +81,7 @@ void HouseTrial::AdvanceRoom(Match& match,Orders inputs)
             else {releaseCharge|=bit;Cancel(i);}
         }
         if(input.air==AirRequest::None || input.Down(FitCharge) || !p.Alive() || p.Climbing() ||
-            p.throwing || busy || Class(i)!=Leader)continue;
+            p.throwing || Class(i)!=Leader)continue;
         const auto kind=input.air==AirRequest::MapArtillery?Source::Artillery:
             input.air==AirRequest::MapMortars?Source::Mortars:input.air==AirRequest::MapPass?Source::Pass:Source::Dive;
         if(IsBarrage(kind)?!BarrageReady(Team(i)):!AirReady(Team(i)))continue;
@@ -211,7 +209,7 @@ Placement HouseTrial::Plant(const Match& match,int slot,Vec aim)
         Cancel(slot);
         return started?Placement::Interrupted:Placement::Invalid;
     };
-    if(busy||!match.state.Live()||
+    if(!match.state.Live()||
         (live && (chargeUsed[slot] || match.state.InHome(slot))))return stop();
     const auto& p=match.state.men[slot];
     if(!p.Alive()||!p.grounded||p.throwing||p.Climbing()||p.load>0.||p.aid>0.)return stop();
@@ -224,28 +222,128 @@ Placement HouseTrial::Plant(const Match& match,int slot,Vec aim)
         (hold.mark.side!=wall.side && OnBuilding(hold.mark.side,hold.mark.point)))return stop();
     return ++hold.ticks>=Planting::Duration?Placement::Ready:Placement::Working;
 }
+const HouseStrike* HouseTrial::FindStrike(int id) const
+{
+    for(int i=0;i<Active();++i)if(StrikeAt(i).number==id)return &StrikeAt(i);
+    return nullptr;
+}
+
+Houses HouseTrial::Ground() const
+{
+    auto ground=structures;
+    for(int i=0;i<Active();++i)
+    {
+        const auto& shot=StrikeAt(i);
+        auto& lost=ground[shot.target.side].lost;
+        lost&=~(shot.failure.changed&~shot.failure.Landed(shot.elapsed));
+    }
+    return ground;
+}
+
+// Merge the independent detachment and landing schedules. At a shared
+// deadline there is one collision swap, with both houses and every hole.
+// Run only on a new order / join, never in the regular 50 Hz step.
+std::vector<StreetFrame> HouseTrial::Timeline() const
+{
+    struct Change {int tick;int index;StepChange frame;};
+    std::vector<Change> changes;
+    for(int i=0;i<Active();++i)
+    {
+        const auto& shot=StrikeAt(i);
+        for(const auto& frame:shot.failure.Timeline())if(frame.tick>shot.elapsed)
+            changes.push_back({time+frame.tick-shot.elapsed,i,frame});
+    }
+    std::stable_sort(changes.begin(),changes.end(),[](const Change& a,const Change& b){return a.tick<b.tick;});
+    StreetFrame next{time,structures,Ground(),craters,tram};
+    std::vector<StreetFrame> result;
+    for(size_t j=0;j<changes.size();++j)
+    {
+        const auto& change=changes[j];
+        const auto& frame=change.frame;
+        const auto& hit=StrikeAt(change.index).failure;
+        const auto side=hit.strike.side;
+        next.tick=change.tick;
+        next.walls[side].lost|=frame.walls.lost&hit.changed;
+        next.ground[side].lost|=frame.ground.lost&hit.changed;
+        next.tram|=frame.tram&hit.carriage.added;
+        if(frame.paving)
+        {
+            next.paving=true;
+            for(const auto& c:hit.cuts)if(c.tick==frame.tick)next.holes.push_back(c);
+        }
+        if(j+1==changes.size() || changes[j+1].tick!=next.tick)
+        {
+            result.push_back(next);
+            next.paving=false;
+        }
+    }
+    return result;
+}
+
+namespace
+{
+// A beam can fall only once. If a later order gets there sooner, ownership
+// of its future damage transfers, without replaying any earlier impacts.
+void RemovePiece(HouseStrike& shot,int id)
+{
+    shot.failure.changed.reset(id);
+    shot.failure.detaches[id]=0;
+    for(auto& b:shot.bricks)if(b.piece==id)b.spent=true;
+}
+}
+
 bool HouseTrial::Arm(Target aim,int from)
 {
     const bool barrage=IsBarrage(aim.source);
     const bool bomb=aim.source!=Source::Charge;
-    if(busy || from<0 || from>=Players || (bomb&&Class(from)!=Leader))return false;
+    if(Active()>=MaxActive || from<0 || from>=Players || (bomb && Class(from)!=Leader))return false;
     const int team=Team(from);
     if(barrage?!BarrageReady(team):(bomb && !AirReady(team)))return false;
     if(!bomb && (!Carries(from) || (live && chargeUsed[from])))return false;
     const auto& hold=planting[from];
     if(!bomb && (hold.ticks<Planting::Duration || hold.slot!=from ||
         (hold.mark.point-aim.point).Sq()>.000001 || hold.mark.side!=aim.side))return false;
-    const auto& structure=structures[aim.side];
-    beforeCount=structure.count;
-    failure=Resolve(structure,aim,tram);
-    busy=true;
-    author=from;
-    injuries=buried=0;
-    wounded=0;
-    target=aim;
-    ++orders;
-    planting={};
-    sapper={};
+
+    HouseStrike next;
+    next.elapsed=barrage?-Warning(aim.source):bomb?-Lead:-Fuse;
+    next.busy=true;
+    next.author=from;
+    next.target=aim;
+    next.number=++orders;
+    // Evaluate supports at the first contact, using only changes already
+    // committed before that moment. Do not remove a future floor early.
+    auto walls=structures[aim.side];
+    auto car=tram;
+    for(int i=0;i<Active();++i)
+    {
+        const auto& older=StrikeAt(i);
+        const int contact=older.elapsed-next.elapsed;
+        car|=older.failure.carriage.At(contact)&older.failure.carriage.added;
+        if(older.target.side!=aim.side)continue;
+        walls.lost|=older.failure.At(contact);
+        if(older.elapsed<0)++walls.count;
+    }
+    auto& hit=next.failure;
+    hit=Resolve(walls,aim,car);
+    for(int i=0;i<Active();++i)
+    {
+        auto& other=StrikeAt(i);
+        auto& old=other.failure;
+        for(int j=0;j<Tram::Count;++j)if(Tram::Gone(hit.carriage.added&old.carriage.added,j))
+        {
+            auto& late=hit.carriage.tick[j]-next.elapsed<old.carriage.tick[j]-other.elapsed?old:hit;
+            late.carriage.added&=~Tram::Bit(j);
+            late.carriage.tick[j]=0;
+        }
+        if(other.target.side!=aim.side)continue;
+        for(int j=0;j<Amount;++j)if(hit.changed[j] && old.changed[j])
+            RemovePiece(hit.detaches[j]-next.elapsed<old.detaches[j]-other.elapsed?other:next,j);
+    }
+    next.SeedBricks();
+    if(busy)concurrent.push_back(std::move(next));
+    else static_cast<HouseStrike&>(*this)=std::move(next);
+    Cancel(from);
+    if(sapper.slot==from)sapper={};
     if(!bomb)chargeUsed[from]=true;
     else if(live && barrage)
     {
@@ -257,14 +355,12 @@ bool HouseTrial::Arm(Target aim,int from)
         ++flights[team];
         if(AirLeft(team)>0)airWait[team]=SupportDelay;
     }
-    elapsed=barrage?-Warning(aim.source):bomb?-Lead:-Fuse;
-    SeedBricks();
     return true;
 }
-void HouseTrial::SeedBricks()
+void HouseStrike::SeedBricks()
 {
     const auto& aim=target;
-    const auto& structure=structures[aim.side];
+    const auto& structure=failure.end;
     bricks.clear();
     Random dice{(structure.seed*0xbebba371u+failure.end.count*0x09ee78c1u)|1u};
     for(int i=0;i<Amount;++i)
@@ -278,11 +374,11 @@ void HouseTrial::SeedBricks()
             const bool outside=k<6;
             const Vec spot{Bay(i)*Width+dice.Range(-1.87,1.87),face+out*(outside?.582:-1.09),h+dice.Range(-.48,.792)};
             const Vec velocity{dice.Range(-2.66,2.66),out*(outside?dice.Range(.86,4.38):dice.Range(-1.76,.06)),dice.Range(-2.,1.64)};
-            bricks.push_back({Orient(aim.side,spot),Orient(aim.side,velocity),dice.Range(.081,.217),failure.detaches[i]+int(dice.Unit()*11.)});
+            bricks.push_back({Orient(aim.side,spot),Orient(aim.side,velocity),dice.Range(.081,.217),failure.detaches[i]+int(dice.Unit()*11.),false,i});
         }
     }
 }
-void HouseTrial::Harm(Match& match,int i,int power,Vec where,Vec push,double force,int exposed)
+void HouseStrike::Harm(Match& match,int i,int power,Vec where,Vec push,double force,int exposed)
 {
     // A friendly collapse is an environmental death. It must never award
     // points for hitting a teammate or hit that same life twice.
@@ -305,7 +401,7 @@ void HouseTrial::Harm(Match& match,int i,int power,Vec where,Vec push,double for
         }
     }
 }
-void HouseTrial::Blast(Match& match,Vec p,double reach)
+void HouseStrike::Blast(Match& match,Vec p,double reach)
 {
     const int enemy=1-Team(author);
     const auto& wire=match.state.teams[enemy].wire;
@@ -371,7 +467,7 @@ void HouseTrial::Blast(Match& match,Vec p,double reach)
         Harm(match,i,damage,origin,Unit(mid-origin+Up*.23),pressure*1.12,limbs);
     }
 }
-void HouseTrial::MoveBricks(const Arena& field,Match* authority)
+void HouseStrike::MoveBricks(const Arena& field,Match* authority)
 {
     for(auto& brick:bricks)
     {
@@ -405,6 +501,72 @@ void HouseTrial::MoveBricks(const Arena& field,Match* authority)
         if(stopped)brick.spent=true;
     }
 }
+void HouseStrike::AdvanceStrike(Match& match,HouseTrial& street)
+{
+    auto& state=match.state;
+    if(street.live)Withdraw(match);
+    ++elapsed;
+    for(const auto& cut:failure.cuts)if(cut.tick==elapsed)street.craters.push_back(cut);
+    if(elapsed==0)
+    {
+        ++street.structures[target.side].count;
+        if(street.live && OnBuilding(street.house.goal,target.point))
+        {
+            const auto p=Orient(street.house.goal,target.point);
+            const auto row=RowAt(p.y);
+            const int n=Nearest(p.x);
+            if(row!=Hall && failure.New(n,Lower,row))
+            {
+                street.breach=Orient(street.house.goal,{Width*n,Center(row)-1.96*Outward(row),0.});
+                street.breachedBy=Team(author);
+                street.breachUntil=state.tick+18*TickRate;
+            }
+        }
+        if(!IsBarrage(target.source))
+        {
+            const double r=target.source==Source::Dive?5.4:target.source==Source::Charge?3.57:3.23;
+            Blast(match,target.point+target.normal*.24,r);
+        }
+    }
+    if(IsBarrage(target.source))
+    {
+        if(elapsed>=0 && elapsed<=target.LastImpact() && elapsed%target.Gap()==0)
+        {
+            const auto at=target.At(elapsed/target.Gap())+Up*.19;
+            const bool heavy=target.source==Source::Artillery;
+            const double shock=heavy?11.5:9.;
+            Blast(match,at,heavy?4.7:3.5);
+            for(int i=0;i<Players;++i)
+            {
+                auto& man=state.men[i];
+                if(!man.Alive() || man.Safe() || state.InHome(i))continue;
+                const double distance=(man.Eye()-at).Length();
+                if(distance>shock || !match.field.scene.Clear(at,man.Eye(),.08))continue;
+                man.suppressed=Clamp(man.suppressed+(heavy?.95:.71)*(1.-Smooth(1.5,shock,distance)));
+            }
+        }
+    }
+    else for(int i=1;i<target.Count();++i)
+        if(elapsed==i*Interval)Blast(match,target.At(i)+Up*.24,3.23);
+    if(elapsed>=0)
+    {
+        // A delayed support failure or a later bomb changes the building
+        // only when the matching section actually leaves its supports.
+        if(elapsed<=failure.last)
+        {
+            street.structures[target.side].lost|=failure.At(elapsed);
+            street.tram|=failure.carriage.At(elapsed)&failure.carriage.added;
+        }
+        for(int i=0;i<Players;++i)
+        {
+            const auto& p=state.men[i];
+            if(p.Alive()&&failure.Crushes(p.pos,elapsed))Harm(match,i,200,p.Eye(),-Up);
+        }
+        MoveBricks(match);
+    }
+    if(elapsed>=failure.FinishTick())busy=false;
+}
+
 void HouseTrial::Step(Match& match)
 {
     auto& state=match.state;
@@ -414,69 +576,17 @@ void HouseTrial::Step(Match& match)
         if(airWait[team]>0)--airWait[team];
         if(barrageWait[team]>0)--barrageWait[team];
     }
+    time=int(state.tick);
     if(busy)
     {
-        if(live)Withdraw(match);
-        ++elapsed;
-        for(const auto& cut:failure.cuts)if(cut.tick==elapsed)craters.push_back(cut);
-        if(elapsed==0)
+        AdvanceStrike(match,*this);
+        for(auto& shot:concurrent)shot.AdvanceStrike(match,*this);
+        std::erase_if(concurrent,[](const HouseStrike& shot){return !shot.busy;});
+        if(!busy && !concurrent.empty())
         {
-            structures[target.side].count=failure.end.count;
-            if(live && OnBuilding(house.goal,target.point))
-            {
-                const auto p=Orient(house.goal,target.point);
-                const auto row=RowAt(p.y);
-                const int n=Nearest(p.x);
-                if(row!=Hall && failure.New(n,Lower,row))
-                {
-                    breach=Orient(house.goal,{Width*n,Center(row)-1.96*Outward(row),0.});
-                    breachedBy=Team(author);
-                    breachUntil=state.tick+18*TickRate;
-                }
-            }
-            if(!IsBarrage(target.source))
-            {
-                const double r=target.source==Source::Dive?5.4:target.source==Source::Charge?3.57:3.23;
-                Blast(match,target.point+target.normal*.24,r);
-            }
+            static_cast<HouseStrike&>(*this)=std::move(concurrent.front());
+            concurrent.erase(concurrent.begin());
         }
-        if(IsBarrage(target.source))
-        {
-            if(elapsed>=0 && elapsed<=target.LastImpact() && elapsed%target.Gap()==0)
-            {
-                const auto at=target.At(elapsed/target.Gap())+Up*.19;
-                const bool heavy=target.source==Source::Artillery;
-                const double shock=heavy?11.5:9.;
-                Blast(match,at,heavy?4.7:3.5);
-                for(int i=0;i<Players;++i)
-                {
-                    auto& man=state.men[i];
-                    if(!man.Alive() || man.Safe() || state.InHome(i))continue;
-                    const double distance=(man.Eye()-at).Length();
-                    if(distance>shock || !match.field.scene.Clear(at,man.Eye(),.08))continue;
-                    man.suppressed=Clamp(man.suppressed+(heavy?.95:.71)*(1.-Smooth(1.5,shock,distance)));
-                }
-            }
-        }
-        else for(int i=1;i<target.Count();++i)
-            if(elapsed==i*Interval)Blast(match,target.At(i)+Up*.24,3.23);
-        if(elapsed>=0)
-        {
-            // A delayed support failure or a later bomb changes the building
-            // only when the matching section actually leaves its supports.
-            if(elapsed<=failure.last)
-            {
-                structures[target.side].lost|=failure.At(elapsed);
-                tram=failure.carriage.At(elapsed);
-            }
-            for(int i=0;i<Players;++i)
-            {
-                const auto& p=state.men[i];
-                if(p.Alive()&&failure.Crushes(p.pos,elapsed))Harm(match,i,200,p.Eye(),-Up);
-            }
-            MoveBricks(match);
-        }
-        if(elapsed>=failure.FinishTick())busy=false;
     }
     for(auto& p:state.men) if(p.Alive())Support(p,match.field.floor);
     if(!live){state.clock=RoundTime;return;}

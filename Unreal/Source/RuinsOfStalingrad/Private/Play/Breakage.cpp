@@ -30,9 +30,7 @@ std::vector<StepChange> Failure::Timeline() const
     State walls=end;
     walls.lost&=~changed;
     auto ground=walls;
-    const bool barrage=IsBarrage(strike.source);
-    const int first=barrage?last+27:strike.LastImpact()+27;
-    const int final=std::max(strike.LastImpact(),last>=first?last+27:first);
+    const int first=FirstLanding(),final=FinalLanding();
     for(int tick=0;tick<=final;++tick)
     {
         auto before=walls.lost;

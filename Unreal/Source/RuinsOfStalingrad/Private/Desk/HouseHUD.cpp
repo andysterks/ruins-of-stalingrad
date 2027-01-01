@@ -14,9 +14,9 @@ void FPrint::SupportRow(float left,float y,float width,bool battery,float alpha)
     const int limit=battery?HouseTrial::BarrageLimit:HouseTrial::AirLimit;
     const int count=battery?trial.BarrageLeft(team):trial.AirLeft(team);
     const int time=battery?trial.BarrageSeconds(team):trial.WaitSeconds(team);
-    const auto shade=!count?Soft:time?Brass:trial.busy?Fade:Ally;
-    const FString status=time?FString::Printf(TEXT("%s %d:%02d"),count==limit?TEXT("WARMUP"):TEXT("REARM"),time/60,time%60):
-        FString(!count?TEXT("SPENT"):trial.busy?TEXT("ON HOLD"):TEXT("READY"));
+    const auto shade=!count?Soft:time?Brass:Ally;
+    const FString status=time?FString::Printf(TEXT("REARM %d:%02d"),time/60,time%60):
+        FString(!count?TEXT("SPENT"):TEXT("READY"));
     const float pitch=width>=350?18.f:14.f;
     Type(battery?TEXT("BARRAGES"):TEXT("AIR"),left,y,17,count?Ivory:Fade,Mono,0,80,alpha);
     for(int k=0;k<limit;++k)
@@ -136,10 +136,6 @@ void FPrint::House()
     }
     const bool locked=!trial.AirReady(squad);
     const bool spent=!HouseTrial::Carries(G.Slot) || (trial.live && trial.chargeUsed[G.Slot]);
-    const bool barrage=Volga::Breakage::IsBarrage(trial.target.source);
-    const bool heavy=trial.target.source==Volga::Breakage::Source::Artillery;
-    const auto* guns=heavy?TEXT("ARTILLERY"):TEXT("MORTARS");
-    const double spread=Volga::Breakage::ScatterRadius(trial.target.source);
     if(trial.live && !end)
     {
         const float x=right-397;
@@ -157,43 +153,53 @@ void FPrint::House()
         Rect(CX-162,CY+186,324,5,Bar);
         Rect(CX-162,CY+186,324*fraction,5,Brass);
     }
-    else if(trial.busy)
+    float nextLine=line;
+    const auto alert=[&](const FString& message,uint32 ink){
+        ribbon(right-397,nextLine,397,message,ink);
+        nextLine+=43;
+    };
+    for(int i=0;i<trial.Active();++i)
     {
-        const bool charge=trial.target.source==Volga::Breakage::Source::Charge;
-        const bool dive=trial.target.source==Volga::Breakage::Source::Dive;
-        const bool ours=Team(trial.author)==Team(G.Slot);
-        const bool near=(p.Eye()-trial.target.point).Sq()<64.;
-        const bool building=Volga::Breakage::OnBuilding(trial.target.side,trial.target.order);
-        const double remains=FMath::Max(0.,-lab.Clock);
-        const FString address=building?FString::Printf(TEXT("HOUSE %d"),Volga::Breakage::Number(trial.target.side)):
-            trial.failure.carriage.added?FString(TEXT("TRAM 17")):FString(TEXT("STREET"));
-        const FString source=charge?trial.author==G.Slot?FString(TEXT("FUSE")):
-            G.DisplayName(trial.author).ToUpper()+TEXT("   /   FUSE"):dive?FString(squad?TEXT("DIVE"):TEXT("STUKA")):FString(TEXT("BOMBER"));
+        const auto& shot=trial.StrikeAt(i);
+        const bool barrage=Volga::Breakage::IsBarrage(shot.target.source);
+        const bool heavy=shot.target.source==Volga::Breakage::Source::Artillery;
+        const auto* guns=heavy?TEXT("ARTILLERY"):TEXT("MORTARS");
+        const double spread=Volga::Breakage::ScatterRadius(shot.target.source);
+        const bool charge=shot.target.source==Volga::Breakage::Source::Charge;
+        const bool dive=shot.target.source==Volga::Breakage::Source::Dive;
+        const bool ours=Team(shot.author)==Team(G.Slot);
+        const bool near=(p.Eye()-shot.target.point).Sq()<64.;
+        const bool building=Volga::Breakage::OnBuilding(shot.target.side,shot.target.order);
+        const double remains=FMath::Max(0.,-shot.Seconds());
+        const FString address=building?FString::Printf(TEXT("HOUSE %d"),Volga::Breakage::Number(shot.target.side)):
+            shot.failure.carriage.added?FString(TEXT("TRAM 17")):FString(TEXT("STREET"));
+        const FString source=charge?shot.author==G.Slot?FString(TEXT("FUSE")):
+            G.DisplayName(shot.author).ToUpper()+TEXT("   /   FUSE"):dive?FString(squad?TEXT("DIVE"):TEXT("STUKA")):FString(TEXT("BOMBER"));
         if(barrage)
         {
-            const bool threatened=(p.pos-trial.target.order).FlatSq()<Volga::Square(spread+6.);
+            const bool threatened=(p.pos-shot.target.order).FlatSq()<Volga::Square(spread+6.);
             if(ours && remains>0.)
-                ribbon(right-397,line,397,FString::Printf(TEXT("%s    /    %.1f s"),guns,remains),Brass);
-            else if((ours || (threatened && remains<=(heavy?2.9:1.75))) && lab.Clock<trial.target.LastImpact()*TickTime+.6)
-                ribbon(right-397,line,397,FString::Printf(TEXT("%s   /   %s"),guns,threatened?TEXT("TAKE COVER"):TEXT("FIRING")),threatened?Foe:Brass);
+                alert(FString::Printf(TEXT("%s    /    %.1f s"),guns,remains),Brass);
+            else if((ours || (threatened && remains<=(heavy?2.9:1.75))) && shot.Seconds()<shot.target.LastImpact()*TickTime+.6)
+                alert(FString::Printf(TEXT("%s   /   %s"),guns,threatened?TEXT("TAKE COVER"):TEXT("FIRING")),threatened?Foe:Brass);
         }
         else if(!ours)
         {
             if(charge && near && remains>0.)
-                ribbon(right-397,line,397,FString::Printf(TEXT("SATCHEL NEARBY    /    %.1f s"),remains),Foe);
-            else if(!charge && remains<=3. && lab.Clock<.55)
-                ribbon(right-397,line,397,TEXT("ENEMY AIRCRAFT    /    TAKE COVER"),Foe);
+                alert(FString::Printf(TEXT("SATCHEL NEARBY    /    %.1f s"),remains),Foe);
+            else if(!charge && remains<=3. && shot.Seconds()<.55)
+                alert(TEXT("ENEMY AIRCRAFT    /    TAKE COVER"),Foe);
         }
         else
         {
-            ribbon(right-397,line,397,remains>0.?FString::Printf(TEXT("%s   /   %s    %.1f s"),*source,*address,remains):
-                FString::Printf(TEXT("%s   /   %s"),*address,trial.failure.Broke()?TEXT("DEBRIS FALLING"):TEXT("IMPACT")),
+            alert(remains>0.?FString::Printf(TEXT("%s   /   %s    %.1f s"),*source,*address,remains):
+                FString::Printf(TEXT("%s   /   %s"),*address,shot.failure.Broke()?TEXT("DEBRIS FALLING"):TEXT("IMPACT")),
                 remains<2.?Foe:Brass);
             if(!trial.live)
-                ribbon(right-397,79,397,FString::Printf(TEXT("%d WOUNDED    %d KILLED"),trial.injuries,trial.buried),Silver);
+                alert(FString::Printf(TEXT("%d WOUNDED    %d KILLED"),shot.injuries,shot.buried),Silver);
         }
     }
-    else if((seated || !trial.live) && p.aim<.38)
+    if(!lab.Holding && !trial.busy && (seated || !trial.live) && p.aim<.38)
     {
         float y=line;
         if(leader && !locked)
@@ -211,14 +217,19 @@ void FPrint::House()
     for(int worker=squad;worker<Players;worker+=2)
     {
         if(worker==G.Slot || !trial.planting[worker].ticks)continue;
-        ribbon(right-397,212,397,FString::Printf(TEXT("%s   /   PLANTING   %.1f s"),*G.DisplayName(worker).ToUpper(),
+        alert(FString::Printf(TEXT("%s   /   PLANTING   %.1f s"),*G.DisplayName(worker).ToUpper(),
             (Planting::Duration-trial.planting[worker].ticks)*TickTime),Ally);
     }
-    if(seated && !lab.Holding && trial.busy && Team(trial.author)==squad &&
-        (barrage?lab.Clock<trial.target.LastImpact()*TickTime:lab.Clock<0. && trial.target.source==Volga::Breakage::Source::Pass))
+    if(seated && !lab.Holding)for(int i=0;i<trial.Active();++i)
     {
-        const auto center=trial.target.order;
-        const double radius=barrage?spread:Volga::Breakage::MarkRadius;
+        const auto& shot=trial.StrikeAt(i);
+        if(Team(shot.author)!=squad)continue;
+        const auto kind=shot.target.source;
+        const bool barrage=Volga::Breakage::IsBarrage(kind);
+        const bool heavy=kind==Volga::Breakage::Source::Artillery;
+        if(barrage?shot.elapsed>=shot.target.LastImpact():shot.elapsed>=0 || kind!=Volga::Breakage::Source::Pass)continue;
+        const auto center=shot.target.order;
+        const double radius=barrage?Volga::Breakage::ScatterRadius(kind):Volga::Breakage::MarkRadius;
         FVector2D prev{},now{};
         bool front=false;
         for(int k=0;k<=72;++k)

@@ -49,6 +49,7 @@ public:
 private:
     friend struct TestBed;
     friend struct HouseTrial;
+    friend struct HouseStrike;
     void Emit(Event e);
     void Spawn(int i,bool initial);
     void Drop(int i);

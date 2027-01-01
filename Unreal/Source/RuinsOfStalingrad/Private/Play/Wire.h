@@ -6,7 +6,7 @@ namespace Volga::Play { struct HouseTrial; }
 
 namespace Volga::Play::Wire
 {
-constexpr int Version=4, HouseVersion=6, Invite=6, TagLength=8, MaxFrame=8192, InputSize=19;
+constexpr int Version=4, HouseVersion=7, Invite=6, TagLength=8, MaxFrame=9216, InputSize=19;
 constexpr int HouseInputSize=InputSize+5;
 struct HouseFrame;
 inline bool TagLetter(int c) {return (c>='A'&&c<='Z')||(c>='0'&&c<='9');}

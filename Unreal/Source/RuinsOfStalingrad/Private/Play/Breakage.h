@@ -116,6 +116,9 @@ struct Failure
     int FinishTick() const {return std::max(last+188,strike.LastImpact()+55);}
     bool New(int n,Tier l,Row row=Street) const {return InBlock(n) && (l!=Balcony || row==Street) && changed[Id(n,l,row)];}
     Mask At(int tick) const;
+    int FirstLanding() const {return (IsBarrage(strike.source)?last:strike.LastImpact())+27;}
+    int FinalLanding() const {return std::max(strike.LastImpact(),last>=FirstLanding()?last+27:FirstLanding());}
+    Mask Landed(int tick) const {return tick<FirstLanding()?Mask{}:tick<FinalLanding()?At(FirstLanding()):changed;}
     std::vector<StepChange> Timeline() const;
     // A collapse is local. A survivor under an intact floor next door stays safe.
     bool Crushes(Vec feet,int tick) const;

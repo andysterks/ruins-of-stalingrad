@@ -46,16 +46,30 @@ void Snapshot(const HouseTrial& run,const Match& game)
         const auto& b=run.craters[i];
         Check((a.spot-b.spot).Sq()==0. && a.radius==b.radius && a.tick==b.tick,"exact hole");
     }
-    if(run.busy)
+    Check(copy.Active()==run.Active(),"simultaneous calls");
+    for(int n=0;n<run.Active();++n)
     {
-        Check(copy.elapsed==run.elapsed && copy.author==run.author && copy.target.source==run.target.source &&
-            copy.target.side==run.target.side && copy.failure.end.lost==run.failure.end.lost &&
-            copy.failure.last==run.failure.last && copy.failure.Timeline().size()==run.failure.Timeline().size(),"active failure");
-        Check(copy.failure.carriage.before==run.failure.carriage.before &&
-            copy.failure.carriage.added==run.failure.carriage.added &&
-            copy.failure.carriage.tick==run.failure.carriage.tick,"tram release schedule");
-        for(int i=0;i<Amount;++i)if(run.failure.changed[i])
-            Check(copy.failure.detaches[i]==run.failure.detaches[i],"detachment time");
+        const auto& a=run.StrikeAt(n);
+        const auto& b=copy.StrikeAt(n);
+        Check(a.number==b.number && a.elapsed==b.elapsed && a.author==b.author && a.target.source==b.target.source &&
+            a.target.side==b.target.side && a.failure.end.lost==b.failure.end.lost && a.failure.changed==b.failure.changed &&
+            a.failure.last==b.failure.last && a.failure.Timeline().size()==b.failure.Timeline().size(),"active failure");
+        Check(a.failure.carriage.before==b.failure.carriage.before && a.failure.carriage.added==b.failure.carriage.added &&
+            a.failure.carriage.tick==b.failure.carriage.tick,"tram release schedule");
+        for(int i=0;i<Amount;++i)if(a.failure.changed[i])
+            Check(b.failure.detaches[i]==a.failure.detaches[i],"detachment time");
+    }
+    if(run.Active()>1 && (run.time%41==0 || run.time==201))
+    {
+        const auto a=run.Timeline(),b=copy.Timeline();
+        Check(a.size()==b.size(),"late join stage count");
+        for(size_t i=0;i<a.size();++i)
+        {
+            Check(a[i].tick==b[i].tick && a[i].tram==b[i].tram && a[i].holes.size()==b[i].holes.size() &&
+                (!i || a[i-1].tick<a[i].tick),"one combined geometry update per tick");
+            for(auto h:Both)Check(a[i].walls[h].lost==b[i].walls[h].lost &&
+                a[i].ground[h].lost==b[i].ground[h].lost,"late join collision plan");
+        }
     }
     ++samples;
     largest=std::max(largest,bytes.data.size());
@@ -88,7 +102,6 @@ void FullStock(Field::StreetWorks& works)
     for(int team:{0,1})
     {
         run.flights[team]=5;run.barrages[team]=3;
-        run.airWait[team]=run.barrageWait[team]=0;
     }
     for(int i=0;i<4;++i)run.chargeUsed[i]=true;
     run.orders=20;
@@ -113,7 +126,7 @@ void FullStock(Field::StreetWorks& works)
     room.Begin(game,53,63);
     Snapshot(run,game);
     run.airWait[0]=3001;
-    Check(rejected(),"reject excess warmup");
+    Check(rejected(),"reject excess air cooldown");
     run.airWait[0]=0;run.barrageWait[1]=3001;
     Check(rejected(),"reject excess battery cooldown");
 }
@@ -170,6 +183,77 @@ void StreetcarTest(Field::StreetWorks& works)
     Check(!run.tram && !trace(room.district),"room reset clears wreckage");
 }
 
+void Crossfire(Field::StreetWorks& works,Vec point)
+{
+    Field::HouseRoom room(works);
+    Match game(room.district);
+    room.Begin(game,14,63);
+    auto& run=room.run;
+    auto& state=game.state;
+    Orders cmd{};
+    const auto step=[&](){
+        while(!room.Step(game,cmd))std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        Snapshot(run,game);
+        cmd={};
+    };
+    while(!state.Live())step();
+    const auto fire=[&](int seat,AirRequest kind,Vec at){
+        cmd[seat].air=kind;
+        cmd[seat].mark=at;
+    };
+    // Same simulation tick, same mark. No first-seat advantage.
+    for(int team:{0,1})fire(team,AirRequest::MapDive,point);
+    step();
+    Check(run.Active()==2 && run.orders==2 && run.flights[0]==1 && run.flights[1]==1 &&
+        run.BarrageReady(0) && run.BarrageReady(1),"both squad leads can call at the bell");
+    const auto& first=run.failure;
+    const auto& second=run.StrikeAt(1).failure;
+    Check(!(first.changed&second.changed).any() && !(first.carriage.added&second.carriage.added),
+        "a panel or floor detaches only once");
+    const auto facade=first.changed|second.changed;
+    const auto coach=first.carriage.added|second.carriage.added;
+    for(int i=1;i<HouseTrial::Lead-1;++i)step();
+    Check(run.elapsed==-1 && !run.tram && run.structures[West17].lost.none(),"no premature impact");
+    step();
+    Check(run.elapsed==0 && run.StrikeAt(1).elapsed==0 && run.structures[SideOf(point)].count==2,
+        "both impacts on time without a queue");
+    for(int i=0;i<8;++i)step();
+    fire(0,AirRequest::MapMortars,{-6.,-1.,0.});
+    fire(1,AirRequest::MapArtillery,{5.,3.,0.});
+    step();
+    Check(run.Active()==4 && run.orders==4 && run.airWait[0]==HouseTrial::SupportDelay-HouseTrial::Lead-9 &&
+        run.barrageWait[1]==HouseTrial::SupportDelay-1,"guns while debris is falling");
+    fire(1,AirRequest::MapMortars,point);
+    fire(0,AirRequest::MapPass,point);
+    step();
+    Check(run.orders==4,"other key cannot bypass either cooldown");
+    const auto plan=run.Timeline();
+    Check(!plan.empty(),"future changes after counterfire");
+    size_t stage=0;
+    while(run.busy)
+    {
+        step();
+        if(stage<plan.size() && plan[stage].tick==run.time)
+        {
+            const auto& frame=plan[stage++];
+            Check(frame.tram==run.tram && frame.holes.size()==run.craters.size(),"combined street on schedule");
+            for(auto h:Both)Check(frame.walls[h].lost==run.structures[h].lost &&
+                frame.ground[h].lost==run.Ground()[h].lost,"debris and wall masks match collision");
+        }
+    }
+    Check(stage==plan.size() && (facade&run.structures[West17].lost)==facade && (coach&run.tram)==coach &&
+        (coach || facade.any()) && !run.craters.empty(),"no rollback after last order clears");
+    while(run.airWait[0]>1)step();
+    fire(0,AirRequest::MapPass,point);step();
+    Check(run.orders==4 && run.AirReady(0) && !run.BarrageReady(0),"one tick early is rejected");
+    fire(0,AirRequest::MapPass,point);step();
+    Check(run.orders==5 && run.author==0 && run.flights[0]==2 && run.AirReady(1) &&
+        !run.BarrageReady(0),"next flight exactly one minute from confirmation");
+    room.Begin(game,14,63);
+    Check(!run.Active() && !run.orders && !run.tram && run.craters.empty() && run.AirReady(0) && run.BarrageReady(1),
+        "new round cancels pending damage and clears cooldowns");
+}
+
 void MatchTest(Field::StreetWorks& works,uint32_t seed,House expected)
 {
     Field::HouseRoom room(works);
@@ -190,10 +274,8 @@ void MatchTest(Field::StreetWorks& works,uint32_t seed,House expected)
     const auto loc=[&](Vec p){return Orient(expected,p);};
     cmd[0].air=AirRequest::MapPass;
     while(!state.Live())step();
-    Check(!run.orders && run.airWait[0]==60*TickRate && run.barrageWait[1]==60*TickRate,"muster never eats warmup");
-    cmd[1].air=AirRequest::MapArtillery;
-    step();
-    Check(!run.orders && !run.busy,"both support channels closed at the opening bell");
+    Check(!run.orders && run.AirReady(0) && run.BarrageReady(0) && run.AirReady(1) && run.BarrageReady(1),
+        "muster ignores orders, live round starts ready");
     cmd={};
     cmd[4].held=FitCharge;
     cmd[2].air=AirRequest::MapPass;
@@ -220,10 +302,7 @@ void MatchTest(Field::StreetWorks& works,uint32_t seed,House expected)
     Check(run.busy && run.author==3 && run.chargeUsed[3] && run.elapsed==-HouseTrial::Fuse,"arm exactly at 5s");
     cmd={};finish();
     Check(run.structures[expected].lost.any() && !run.structures[House(1-expected)].lost.any(),"localised satchel");
-    while(run.airWait[0]>1)step();
-    cmd[0].air=AirRequest::MapDive;cmd[1].air=AirRequest::MapMortars;
-    step();cmd={};
-    Check(!run.busy && run.orders==1 && run.AirReady(0) && run.BarrageReady(1),"early calls discarded on last warmup tick");
+    Check(!run.busy && run.orders==1 && run.AirReady(0) && run.BarrageReady(1),"satchel leaves radios ready");
     auto& lead=state.men[0];
     lead.pos=loc({-8.36,-17.87,0.});lead.grounded=true;lead.protection=0.;
     cmd[0].air=AirRequest::MapDive;cmd[0].mark=-loc({0.,-13.58,0.});
@@ -275,6 +354,8 @@ int PrivateHouses()
         auto works=std::make_unique<Volga::Field::StreetWorks>();
         FullStock(*works);
         StreetcarTest(*works);
+        Crossfire(*works,{0.,-13.63,0.});
+        Crossfire(*works,Tram::At(.33,-.38,0.));
         MatchTest(*works,14,West17);
         MatchTest(*works,8,East16);
         std::cout<<"Private Twin Houses: both goals, seats, indoor orders, craters, damage, final capture. "

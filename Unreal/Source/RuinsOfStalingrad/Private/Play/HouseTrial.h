@@ -12,6 +12,7 @@ struct Brick
     double size=.125;
     int launch=0;
     bool spent=false;
+    int piece=-1;
 };
 struct Occupation
 {
@@ -29,17 +30,60 @@ struct Planting
     int ticks=0,slot=-1,life=0,health=0;
     static constexpr int Duration=5*TickRate;
 };
-struct HouseTrial
+// One authoritative timeline per call. A strike owns its own fuse, damage,
+// feedback, and last warning, even if another call lands on the same tick.
+struct HouseStrike
+{
+    int number=0,elapsed=0,injuries=0,buried=0,author=0;
+    unsigned wounded=0;
+    bool busy=false;
+    Breakage::Target target;
+    Breakage::Failure failure;
+    std::vector<Brick> bricks;
+    uint32_t warned[Players]{};
+    double Seconds() const {return elapsed*TickTime;}
+    void SeedBricks();
+    void MoveBricks(const Arena& field,Match* authority);
+    void MoveBricks(Match& match){MoveBricks(match.field,&match);}
+    void AdvanceStrike(Match& match,struct HouseTrial& street);
+    void Withdraw(Match& match);
+    void Blast(Match& match,Vec at,double radius);
+    void Harm(Match& match,int slot,int damage,Vec here,Vec dir,double force=0.,int exposed=0);
+};
+struct StreetFrame
+{
+    int tick=0;
+    Breakage::Houses walls,ground;
+    Breakage::Craters holes;
+    Tram::Mask tram=0;
+    bool paving=false;
+};
+// The primary timeline stays inline for the common single-strike case.
+// Additional calls run in acceptance order. Their serials survive promotion.
+struct HouseTrial : HouseStrike
 {
     std::array<Planting,Players> planting{};
     Placement Plant(const Match& match,int slot,Vec aim);
     void Cancel(int slot=0){planting[slot]={};}
-    uint32_t seed=1,beforeCount=0;
+    uint32_t seed=1;
+    int time=0;
+    static constexpr int MaxActive=8; // two radios per team and four independent sappers
+    std::vector<HouseStrike> concurrent;
+    int Active() const {return busy?1+int(concurrent.size()):0;}
+    HouseStrike& StrikeAt(int i){return i?concurrent[i-1]:*this;}
+    const HouseStrike& StrikeAt(int i) const {return i?concurrent[i-1]:*this;}
+    const HouseStrike* FindStrike(int id) const;
+    int FirstImpactAfter(int serial) const
+    {
+        int cut=time+Lead;
+        for(int i=0;i<Active();++i)
+            if(StrikeAt(i).number>serial)cut=std::min(cut,time-StrikeAt(i).elapsed);
+        return cut;
+    }
+    Breakage::Houses Ground() const;
+    std::vector<StreetFrame> Timeline() const;
     Breakage::Houses structures;
-    Breakage::Target target;
-    Breakage::Failure failure;
     Occupation house;
-    std::vector<Brick> bricks;
     Breakage::Craters craters;
     Tram::Mask tram=0;
     // Local tactical state only. A bot can enter a hole, hunker below
@@ -52,11 +96,8 @@ struct HouseTrial
         bool low=false;
     };
     std::array<Refuge,Players> refuge{};
-    int elapsed=0,injuries=0,buried=0,author=0;
-    unsigned wounded=0;
-    bool live=false,busy=false;
-    // The two radios have independent stocks and clocks. Both warm up
-    // from the start of active play, never during the deployment countdown.
+    bool live=false;
+    // Both radios start ready. A confirmed order rearms only its squad's radio.
     static constexpr int AirLimit=5,BarrageLimit=3;
     static constexpr int SupportDelay=60*TickRate;
     int flights[2]{},airWait[2]{},barrages[2]{},barrageWait[2]{};
@@ -94,7 +135,6 @@ struct HouseTrial
     // A sighting times out. No access to a hidden defender's position.
     Vec sight[2];
     uint32_t sightUntil[2]{};
-    uint32_t warned[Players]{};
     Vec breach;
     int breachedBy=-1;
     uint32_t breachUntil=0;
@@ -107,18 +147,11 @@ struct HouseTrial
     void Support(Man& p,const Paving& floor) const;
     static constexpr int Lead=6*TickRate;
     static constexpr int Fuse=5*TickRate;
-    double Seconds() const {return elapsed*TickTime;}
-    void SeedBricks();
-    void MoveBricks(const Arena& field,Match* authority);
-    void MoveBricks(Match& match){MoveBricks(match.field,&match);}
 private:
     void Assault(Match& match);
     bool SendPlane(Match& match,int team);
     bool SendSapper(Match& match,int team);
-    void Withdraw(Match& match);
     void IncomingFire(const Match& match);
     bool TakeCover(Match& match,int slot,Input& input);
-    void Blast(Match& match,Vec at,double radius);
-    void Harm(Match& match,int slot,int damage,Vec here,Vec dir,double force=0.,int exposed=0);
 };
 }

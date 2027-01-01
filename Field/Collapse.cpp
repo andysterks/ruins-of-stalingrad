@@ -451,7 +451,7 @@ int Collapse()
         safe.pos={5.31,-17.71,0.};
         Check(run.Arm(bomb),"air strike ordered");
         Check(!run.injuries && !run.buried,"new order clears the casualty report");
-        Check(!run.Arm(bag),"no overlapping charges");
+        Check(!run.Arm(bag),"no unplanted charges");
         for(int n=0;n<HouseTrial::Lead+90;++n)
         {
             session.Advance({},&run);
@@ -502,7 +502,6 @@ int Collapse()
         int called=-1;
         for(int n=0;n<(RoundTime+120)*TickRate && game.state.phase!=Victory;++n)
         {
-            if(n==TickRate*33)Check(!run.Arm(hit,0),"no plane before warmup");
             if(called<0 && run.AirReady(0) && !run.busy)
             {
                 Check(!run.Arm(hit,2),"non-leader cannot request a plane");
@@ -520,7 +519,7 @@ int Collapse()
         std::cout<<"House "<<Number(objective)<<" bot battle arrivals "<<first[0]*TickTime<<" s / "<<first[1]*TickTime
             <<" s, ownership changes "<<flips<<", losses "<<casualties<<", winner "<<game.state.winner
             <<", round "<<game.state.tick*TickTime<<" s\n";
-        Check(called>=60*TickRate && called<=90*TickRate,"first air order after warmup");
+        Check(called==0,"air support available at opening");
         Check(first[0]>=0 && first[1]>=0,"both teams reach house");
         Check(film.first>1 && film.missed==0 && film.next==film.stages.size(),"complete staged live collision");
         Check(game.state.phase==Victory && game.state.winner==run.house.owner &&

@@ -187,7 +187,7 @@ void FDispatchTest::Network()
         if(!Peer&&round.tick>=267 && !Shots)Photo();
         if(!Peer&&round.tick>=412 && Shots==1)Photo();
         if(!Peer&&round.tick>=551 && Shots==2)Photo();
-        if(!duo && !CompleteRound && !Peer && Phase==InPlay && round.tick>=(room.Houses?3400u:620u))
+        if(!duo && !CompleteRound && !Peer && Phase==InPlay && round.tick>=(room.Houses?450u:620u))
         {
             Proof();
             Expect(G.Host(),TEXT("Host is still in control"));
@@ -196,7 +196,7 @@ void FDispatchTest::Network()
             G.Front();
             phase(Gone);return;
         }
-        if(!duo&&!CompleteRound&&round.tick>(room.Houses?5800u:967u))
+        if(!duo&&!CompleteRound&&round.tick>(room.Houses?1700u:967u))
         {
             if(Peer!=0)Proof();
             if(room.Houses)CheckHouses();
@@ -297,7 +297,6 @@ void FDispatchTest::SupportDrill()
     const auto* lab=G.Owner.Site->House.Get();
     if(!lab || Class(G.Slot)!=Leader || Tick<312 || !G.Picture->authority.men[G.Slot].Alive())return;
     const auto& t=lab->Trial;
-    if(t.busy)return;
     auto& order=G.Controls;
     const int squad=Team(G.Slot);
     // Wait for the actual replicated timers. The handover test changes

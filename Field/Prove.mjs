@@ -61,7 +61,7 @@ function pct(samples, n) {
 }
 try {
     const health = await (await fetch(target.replace(/^ws/, 'http').replace('/play', '/healthz'))).json();
-    assert.deepEqual(health, { ready: true, protocol: 4, districts: 5, houses: 6 });
+    assert.deepEqual(health, { ready: true, protocol: 4, districts: 5, houses: 7 });
     const [host, second, third, fourth, fifth, sixth, spare] = await Promise.all(Array.from({ length: 7 }, client));
     spare.send(1, 3, 1, 1);
     host.send(1, 4, 1, 0, ...Buffer.from('NEVA'));

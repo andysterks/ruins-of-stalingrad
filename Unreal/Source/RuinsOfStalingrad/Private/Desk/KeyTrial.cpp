@@ -32,10 +32,8 @@ void FDispatchTest::Transit()
         if(Step==step+2)SendTrialKey(pc,k,false);
     };
     press(EKeys::Enter,21);
-    press(EKeys::Five,43);
     press(EKeys::M,48);
     press(EKeys::Nine,53);
-    press(EKeys::LeftMouseButton,56);
     press(EKeys::Escape,66);
     press(EKeys::Five,80);
     press(EKeys::Escape,100);
@@ -60,18 +58,11 @@ void FDispatchTest::Transit()
     case 16:Expect(G.Page==EPage::Front && !site && G.HoldMode && G.Map==Tenements && G.Choice==0,TEXT("Twin Houses main menu"));Photo();break;
     case 41:Expect(site && site->Trial.live && G.Local && G.Stage && G.Slot==0 && G.Local->humans==1 &&
         site->Trial.AirLeft(0)==5 && site->Trial.BarrageLeft(0)==3 && !site->Trial.orders,TEXT("Enter starts capture and hold with five bots"));Photo();break;
-    case 60:Expect(site && site->Area && G.Owner.bMenu && !site->Trial.orders && !site->Trial.AirReady(0) &&
-        !site->Trial.BarrageReady(0),TEXT("Chart available, both orders blocked during warmup"));Photo();break;
+    case 60:Expect(site && site->Area && G.Owner.bMenu && !site->Trial.orders && site->Trial.AirReady(0) &&
+        site->Trial.BarrageReady(0),TEXT("Both radios ready, preview spends nothing"));Photo();break;
     case 73:Expect(site && !site->Area && !site->Paused && !G.Owner.bMenu,TEXT("Resume after cancel"));
-        if(site && G.Local)
-        {
-            G.Local->Attendance(63);
-            for(int i=0;i<60*TickRate;++i)G.Local->Advance({},&site->Trial);
-            G.Picture->Intake(G.Local->state,0);
-            G.Local->Attendance(1);
-        }
         G.Aim.pitch=-.4;break;
-    case 92:Expect(site && site->Trial.busy && site->Trial.orders==1,TEXT("Stuka on the way"));break;
+    case 92:Expect(site && site->Trial.busy && site->Trial.orders==1 && !site->Trial.AirReady(0) && site->Trial.BarrageReady(0),TEXT("Stuka on the way"));break;
     case 117:Expect(site && site->Paused,TEXT("Pause during pending air order"));Photo();break;
     case 133:Expect(!site && G.Page==EPage::Front && !G.Local && !G.Stage && G.Owner.bMenu,
         TEXT("Return from active air mission"));Photo();break;
@@ -83,9 +74,9 @@ void FDispatchTest::Transit()
     case 241:Expect(!site && !G.Local && G.Page==EPage::Host && G.Slot==5 &&
         G.HoldMode && G.Map==Tenements,TEXT("Host locks Twin Houses and allows kit choice"));Photo();break;
     case 263:Expect(site && G.Local && G.Picture && site->Trial.live && G.Slot==0 && G.Map==Tenements &&
-        site->Trial.AirLeft(0)==5 && site->Trial.BarrageLeft(0)==3 && !site->Trial.AirReady(0) &&
+        site->Trial.AirLeft(0)==5 && site->Trial.BarrageLeft(0)==3 && site->Trial.AirReady(0) && site->Trial.BarrageReady(0) &&
         site->Trial.structures[0].lost.none() && site->Trial.structures[1].lost.none(),
-        TEXT("1 starts a fresh round with full stocks and warmup"));Photo();break;
+        TEXT("1 starts a fresh round with both radios ready"));Photo();break;
     case 301:Expect(site && G.HoldMode && !site->Trial.live && site->Trial.AirReady(0) &&
         site->Trial.BarrageReady(0),TEXT("4 opens unlimited Twin Houses sandbox"));Photo();break;
     case 307:Finish();break;

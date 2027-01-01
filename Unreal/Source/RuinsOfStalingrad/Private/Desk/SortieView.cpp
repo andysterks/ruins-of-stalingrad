@@ -6,12 +6,12 @@ namespace Dispatch
 using namespace Volga;
 using namespace Volga::Breakage;
 
-void FHouseSite::Sortie(double t)
+void FStrikeView::Sortie(double t)
 {
     const auto p=Unreal(Fall.strike.point);
     const FVector g(0.,0.,-4.905);
     const auto twin=[&](){
-        (Volga::Play::Team(Trial.author)==1?Soviet:Pair).Set(0,FTransform(Heading,Craft));
+        (Volga::Play::Team(Author)==1?Soviet:Pair).Set(0,FTransform(Heading,Craft));
         const auto r=Heading.Quaternion();
         for(int i=0;i<2;++i)
             Prop.Set(i,FTransform(r*FQuat(FVector::ForwardVector,t*(98.+i*13.)),
@@ -37,7 +37,7 @@ void FHouseSite::Sortie(double t)
             const double dt=t-i*Fall.strike.Gap()*.02;
             if(dt>=0. || dt<-.48)continue;
             const double approach=heavy?18.:4.;
-            const FVector v(Volga::Play::Team(Trial.author)?-approach:approach,.64,heavy?-61.:-46.);
+            const FVector v(Volga::Play::Team(Author)?-approach:approach,.64,heavy?-61.:-46.);
             const auto end=Unreal(Fall.strike.At(i));
             Bomb.Set(0,FTransform((v+2.*g*dt).Rotation(),end+v*dt+g*dt*dt,FVector(heavy?.44:.274)));
         }
@@ -82,7 +82,7 @@ void FHouseSite::Sortie(double t)
         Heading.Roll=-11.-24.*alpha;
         const auto mount=Heading.Quaternion();
         Craft+=mount.RotateVector({0.,0.,1.22});
-        if(t<2.41 && Volga::Play::Team(Trial.author)==1)twin();
+        if(t<2.41 && Volga::Play::Team(Author)==1)twin();
         else if(t<2.41)
         {
             Plane.Set(0,FTransform(mount,Craft));

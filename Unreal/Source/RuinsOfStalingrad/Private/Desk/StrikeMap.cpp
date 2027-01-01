@@ -23,9 +23,16 @@ void FPrint::StrikeMap()
     const bool heavy=lab.MapAircraft==Source::Artillery;
     const double spread=ScatterRadius(lab.MapAircraft);
     const bool leader=Class(G.Slot)==Leader;
-    const bool ready=leader && !trial.busy && (barrage?trial.BarrageReady(team):trial.AirReady(team));
-    const bool inbound=trial.busy && Team(trial.author)==team &&
-        trial.target.source!=Source::Charge && lab.Clock<trial.target.LastImpact()*TickTime;
+    const bool ready=leader && (barrage?trial.BarrageReady(team):trial.AirReady(team));
+    const HouseStrike* inbound=nullptr;
+    const auto inFlight=[&](const HouseStrike& shot){
+        return Team(shot.author)==team && shot.target.source!=Source::Charge && shot.elapsed<shot.target.LastImpact();
+    };
+    for(int i=0;i<trial.Active();++i)
+    {
+        const auto& shot=trial.StrikeAt(i);
+        if(!ready && inFlight(shot) && IsBarrage(shot.target.source)==barrage)inbound=&shot;
+    }
     const auto& map=lab.Site->Land->Info();
     const auto at=[&](Volga::Vec p){return FVector2D(CX,CY)+Chart::At(p);};
     const float unit=Chart::Meter;
@@ -232,10 +239,13 @@ void FPrint::StrikeMap()
         Diamond(aim.X,aim.Y,7.f,Ivory,2.7f);
     }
 
-    if(inbound)
+    for(int i=0;i<trial.Active();++i)
     {
-        const auto p=at(trial.target.order);
-        const float r=IsBarrage(trial.target.source)?unit*ScatterRadius(trial.target.source):trial.target.source==Source::Pass?unit*MarkRadius:17.f;
+        const auto& shot=trial.StrikeAt(i);
+        if(!inFlight(shot))continue;
+        const auto p=at(shot.target.order);
+        const auto kind=shot.target.source;
+        const float r=IsBarrage(kind)?unit*ScatterRadius(kind):kind==Source::Pass?unit*MarkRadius:17.f;
         circle(p,r,Ink,5.f,true);circle(p,r,Brass,2.6f,true);
         Diamond(p.X,p.Y,7.f,Brass,3.f);
     }
@@ -284,7 +294,7 @@ void FPrint::StrikeMap()
     FString address=TEXT("Choose a location");
     if(lab.Valid || inbound)
     {
-        const auto q=inbound?trial.target.order.Flat():lab.Spot;
+        const auto q=inbound?inbound->target.order.Flat():lab.Spot;
         const auto side=SideOf(q);
         const auto local=Orient(side,q);
         if(OnBuilding(side,q))
@@ -308,9 +318,8 @@ void FPrint::StrikeMap()
     if(ready)Type(near?TEXT("Danger close to your squad"):barrage?TEXT("Random hits inside the circle."):
         bomb?TEXT("Bombs may miss the circle."):TEXT("Roofs can intercept the dive."),left,CY+192,20,near?Foe:Silver,Regular,0,Chart::Width);
     else if(inbound)
-        Type(lab.Clock<0.?FString::Printf(TEXT("IMPACT IN %.1f s"),-lab.Clock):FString(TEXT("TAKE COVER")),
+        Type(inbound->elapsed<0?FString::Printf(TEXT("IMPACT IN %.1f s"),-inbound->Seconds()):FString(TEXT("TAKE COVER")),
             left,CY+192,20,Brass,Mono);
-    else if(trial.busy)Type(TEXT("Waiting for debris to settle"),left,CY+192,19,Silver,Regular,0,Chart::Width);
     else if(leader)
     {
         const int wait=barrage?trial.BarrageSeconds(team):trial.WaitSeconds(team);

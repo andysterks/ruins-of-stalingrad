@@ -65,13 +65,14 @@ int Siege(const std::string& argument)
             ++survived[Team(run.author)];
         if(order!=run.orders)
         {
-            const int slot=run.author,team=Team(slot);
-            const auto& mark=run.target;
+            const auto& shot=run.StrikeAt(run.Active()-1);
+            const int slot=shot.author,team=Team(slot);
+            const auto& mark=shot.target;
             const auto& who=game.state.men[slot];
             const bool plantedHere=mark.source==Source::Charge;
             std::cout<<"  at "<<game.state.tick*TickTime<<" s "<<Names[slot]<<" "<<(plantedHere?"charge":mark.source==Source::Artillery?"artillery":mark.source==Source::Mortars?"mortars":mark.source==Source::Pass?"bomber":team?"dive":"Stuka")
                 <<" mark ("<<mark.order.x<<","<<mark.order.y<<","<<mark.order.z<<") damage "
-                <<run.failure.changed.count()<<" pits "<<run.failure.cuts.size()<<"\n";
+                <<shot.failure.changed.count()<<" pits "<<shot.failure.cuts.size()<<"\n";
             check(owner==1-team,"only attackers demolish");
             check(mark.side==run.house.goal,"active objective");
             check(who.Alive()&&!game.state.InHome(slot),"active soldier outside spawn");
@@ -87,7 +88,7 @@ int Siege(const std::string& argument)
             {
                 ++barrages[team];
                 check(slot==team && barrages[team]<=3 && run.BarrageLeft(team)==3-barrages[team],"barrage budget");
-                check(game.state.tick-lastBarrage[team]>=60*TickRate,"battery warmup and spacing");
+                check(barrages[team]==1 || game.state.tick-lastBarrage[team]>=60*TickRate,"battery spacing");
                 lastBarrage[team]=game.state.tick;
                 check(run.flights[team]==air[team] && mark.Count()==(mark.source==Source::Artillery?HeavyShells:Shells),"separate barrage stock");
             }
@@ -95,7 +96,7 @@ int Siege(const std::string& argument)
             {
                 ++air[team];
                 check(slot==team && air[team]<=5 && run.AirLeft(team)==5-air[team],"one call per accepted order");
-                check(game.state.tick-lastFlight[team]>=60*TickRate,"air warmup and spacing");
+                check(air[team]==1 || game.state.tick-lastFlight[team]>=60*TickRate,"air spacing");
                 lastFlight[team]=game.state.tick;
                 check((mark.order-before.face).FlatSq()<1.e-8 && OnBuilding(mark.side,mark.order),
                     "radio uses the captain's chosen map point");
@@ -106,7 +107,7 @@ int Siege(const std::string& argument)
     check(game.state.phase==Victory && game.state.winner==run.house.owner && run.house.owner>=0,"complete match");
     check(flips>0 && dead>0,"real fight");
     check(!film.missed && (film.next==film.stages.size() ||
-        (run.busy && run.elapsed<film.stages[film.next].tick)),"all due collision swaps completed");
+        (run.busy && run.time<film.stages[film.next].tick)),"all due collision swaps completed");
     std::cout<<"siege "<<seed<<" house "<<Number(run.house.goal)<<" win "<<game.state.winner<<" flips "<<flips<<" deaths "<<dead
         <<" tries "<<attempts[0]<<" "<<attempts[1]<<" radio "<<projects[0]<<" "<<projects[1]
         <<" air "<<air[0]<<" "<<air[1]<<" holds "<<starts[0]<<" "<<starts[1]

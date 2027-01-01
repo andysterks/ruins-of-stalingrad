@@ -71,7 +71,7 @@ void FHouseSite::TrailerSetup(FGame& game)
                 const auto broken=Resolve(state,hit);
                 state=broken.end;
                 Trial.craters.insert(Trial.craters.end(),broken.cuts.begin(),broken.cuts.end());
-                RestoreStreet(Trial.structures,Trial.craters,Trial.tram);
+                RestoreStreet(Trial.structures,Trial.structures,Trial.craters,Trial.tram);
             };
             for(double x:{5.49,1.42})
             {
@@ -96,7 +96,7 @@ void FHouseSite::TrailerSetup(FGame& game)
         {
             match.Attendance(63);
             Ruin(Trial.structures);
-            RestoreStreet(Trial.structures,Trial.craters,Trial.tram);
+            RestoreStreet(Trial.structures,Trial.structures,Trial.craters,Trial.tram);
             Trial.house.goal=West17;
             // Allow the pre-roll, 13-second take and mixer flush to finish
             // before the match pauses to show the final standings.

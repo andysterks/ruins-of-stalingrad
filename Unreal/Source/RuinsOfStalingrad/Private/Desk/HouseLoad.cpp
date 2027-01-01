@@ -63,7 +63,7 @@ UProceduralMeshComponent* StagePaving(AWorksSite& owner,FProcMeshSection& src,UM
 struct FHouseWorld
 {
     Arena District;
-    FProcMeshSection NextRoad,NextWater;
+    FProcMeshSection NextRoad,NextWater,NextPile[HouseCount];
     TSharedPtr<Arsenal::FSurface> Contacts;
     void Store(AWorksSite& site)
     {
@@ -78,63 +78,79 @@ struct FHouseWorld
     }
 };
 
-// The radio delay is preparation time. Workers own the immutable source
-// geometry and value data only. Leaving the playtest cancels queued work.
+// Each job owns immutable state for precisely one simulation tick. New
+// orders retain earlier jobs, replacing only the suffix they can change.
 struct FHouseLoad
 {
     using FWorldTask=TFuture<TSharedPtr<FHouseWorld>>;
     struct FStage
     {
-        int Tick;
+        StreetFrame Frame;
         FWorldTask Job;
-        bool Paving=false;
-        UProceduralMeshComponent *Road=nullptr,*Water=nullptr;
+        TSharedPtr<std::atomic_bool> Cancel;
+        bool Uploaded=false;
+        UProceduralMeshComponent *Road=nullptr,*Water=nullptr,*Pile[HouseCount]{};
         void Stage(FHouseSite& site)
         {
             auto world=Job.Get();
             Road=StagePaving(*site.Site,world->NextRoad,site.Damp,true);
             Water=StagePaving(*site.Site,world->NextWater,site.Wet,false);
+            for(auto h:Both)Pile[h]=StagePaving(*site.Site,world->NextPile[h],site.Damp,true);
+            Uploaded=true;
+        }
+        void Discard()
+        {
+            Cancel->store(true);
+            if(Road)Road->DestroyComponent();
+            if(Water)Water->DestroyComponent();
+            for(auto* pile:Pile)if(pile)pile->DestroyComponent();
         }
     };
-    void Abandon()
-    {
-        Cancel->store(true);
-        for(int i=Next;i<Stages.Num();++i)
-        {
-            if(Stages[i].Road)Stages[i].Road->DestroyComponent();
-            if(Stages[i].Water)Stages[i].Water->DestroyComponent();
-        }
-    }
     TArray<FStage> Stages;
     int Next=0;
-    TSharedPtr<std::atomic_bool> Cancel=MakeShared<std::atomic_bool>(false);
-    ~FHouseLoad(){Cancel->store(true);}
-    FHouseLoad(const FHouseSite& site,bool routes)
+    void Abandon()
+    {
+        for(int i=Next;i<Stages.Num();++i)Stages[i].Discard();
+        Stages.Reset();
+        Next=0;
+    }
+    ~FHouseLoad()
+    {
+        for(int i=Next;i<Stages.Num();++i)Stages[i].Cancel->store(true);
+    }
+    void Schedule(const FHouseSite& site,bool routes)
     {
         TArray<TUniqueFunction<void()>> build;
-        const auto side=site.Fall.strike.side;
-        auto scars=site.Trial.craters;
-        for(const auto& frame:site.Fall.Timeline())
+        const int cut=site.Trial.FirstImpactAfter(site.Presented);
+        while(Stages.Num()>Next && Stages.Last().Frame.tick>=cut)
         {
-            // Each rebuilt district includes the other house exactly as it was
-            // when the order was placed. The worker never reads the live match.
-            auto walls=site.Trial.structures,ground=walls;
-            walls[side]=frame.walls;
-            ground[side]=frame.ground;
-            for(const auto& c:site.Fall.cuts)if(c.tick==frame.tick)scars.push_back(c);
-            auto prepare=[base=site.Block,shell=site.Shell,stop=Cancel,frame,walls,ground,scars,routes]() -> TSharedPtr<FHouseWorld>
+            Stages.Last().Discard();
+            Stages.Pop(EAllowShrinking::No);
+        }
+        if(Next)Stages.RemoveAt(0,Next,EAllowShrinking::No);
+        Next=0;
+        const int kept=Stages.Num()?Stages.Last().Frame.tick:site.Trial.time;
+        auto previous=site.Trial.Ground();
+        for(const auto& frame:site.Trial.Timeline())
+        {
+            if(frame.tick<=kept){previous=frame.ground;continue;}
+            auto stop=MakeShared<std::atomic_bool>(false);
+            auto prepare=[base=site.Block,shell=site.Shell,stop,frame,previous,routes]() -> TSharedPtr<FHouseWorld>
             {
                 if(stop->load())return {};
                 const double start=FPlatformTime::Seconds();
                 Works district=*base;
                 auto ready=MakeShared<FHouseWorld>();
                 Mesh road;
-                shell->Assemble(district,walls,ground,scars,frame.paving?&road:nullptr,frame.tram);
+                shell->Assemble(district,frame.walls,frame.ground,frame.holes,frame.paving?&road:nullptr,frame.tram);
                 if(frame.paving)
                 {
                     PreparePaving(road,ready->NextRoad);
-                    PreparePaving(shell->Water(scars),ready->NextWater);
+                    PreparePaving(shell->Water(frame.holes),ready->NextWater);
                 }
+                for(auto h:Both)if(previous[h].lost!=frame.ground[h].lost)
+                    PreparePaving(Debris(h,frame.ground[h]).main,ready->NextPile[h]);
+                if(stop->load())return {};
                 ready->District.Build(district,routes);
                 if(stop->load())return {};
                 ready->Contacts=MakeShared<Arsenal::FSurface>();
@@ -143,15 +159,13 @@ struct FHouseLoad
                     1000.*(FPlatformTime::Seconds()-start));
                 return ready;
             };
+            previous=frame.ground;
             TPromise<TSharedPtr<FHouseWorld>> result;
-            Stages.Add({frame.tick,result.GetFuture(),frame.paving});
+            Stages.Add({frame,result.GetFuture(),stop});
             build.Add([job=MoveTemp(prepare),answer=MoveTemp(result)]()mutable{
                 answer.SetValue(job());
             });
         }
-        // Geometry can take seconds on a small CPU. Keeping this work off
-        // the engine's shared task graph lets the mixer refill its voices
-        // immediately, even on a 3-core client hearing the radio call.
         if(build.Num())Async(EAsyncExecution::Thread,[queue=MoveTemp(build)]()mutable{
             for(auto& job:queue)job();
         });
@@ -189,19 +203,19 @@ void FHouseSite::FitCharge(FGame& game)
 
 void FHouseSite::Advance(FGame& game)
 {
-    if(!Pending || !Trial.busy)return;
+    if(!Pending)return;
     auto& work=*Pending;
     if(!work.Stages.IsValidIndex(work.Next)){Pending.Reset();return;}
     auto& step=work.Stages[work.Next];
-    if(Trial.elapsed+(game.Online?0:1)<step.Tick)
+    if(Trial.time+(game.Online?0:1)<step.Frame.tick)
     {
         // Limit uploads to one at a time. None of the preview meshes
         // participate in collision, shadows or gameplay before the hit.
-        if(Trial.elapsed%5==0)
+        if(Trial.time%5==0)
             for(int j=work.Next;j<work.Stages.Num();++j)
             {
                 auto& future=work.Stages[j];
-                if(!future.Paving || future.Road || !future.Job.IsReady())continue;
+                if(future.Uploaded || !future.Job.IsReady())continue;
                 future.Stage(*this);
                 break;
             }
@@ -214,9 +228,16 @@ void FHouseSite::Advance(FGame& game)
         Intact=MakeShared<FHouseWorld>();
         Intact->Store(*Site);
     }
-    if(step.Paving)
+    if(!step.Uploaded)step.Stage(*this);
+    ApplyFacade(step.Frame.walls,step.Frame.tram,step.Frame.holes);
+    for(auto h:Both)if(step.Pile[h])
     {
-        if(!step.Road)step.Stage(*this);
+        if(Piles[h])Piles[h]->DestroyComponent();
+        Piles[h]=step.Pile[h];
+        Piles[h]->SetHiddenInGame(false);
+    }
+    if(step.Frame.paving)
+    {
         if(PavingNow)PavingNow->DestroyComponent();
         if(WaterNow)WaterNow->DestroyComponent();
         PavingBase->SetHiddenInGame(true);
@@ -228,11 +249,11 @@ void FHouseSite::Advance(FGame& game)
     }
     ready->Apply(*Site);
     if(game.Local)Trial.Replan(*game.Local);
-    UE_LOG(LogTemp,Display,TEXT("HouseLab collision %d at %d, %.2f ms, %d nodes"),work.Next,step.Tick,
+    UE_LOG(LogTemp,Display,TEXT("HouseLab collision %d at %d, %.2f ms, %d nodes"),work.Next,step.Frame.tick,
         (FPlatformTime::Seconds()-start)*1000.,int(Site->Land->walk.nodes.size()));
     ++work.Next;
     if(work.Next>=work.Stages.Num())Pending.Reset();
-    else if(game.Online && Trial.elapsed>=work.Stages[work.Next].Tick)Advance(game);
+    else if(game.Online && Trial.time>=work.Stages[work.Next].Frame.tick)Advance(game);
 }
 
 bool FHouseSite::Call(FGame& game,const Target& mark)
@@ -248,58 +269,78 @@ bool FHouseSite::Call(FGame& game,const Target& mark)
 // No sounds from an enemy command radio carry across the map.
 void FHouseSite::Present(FGame& game)
 {
-    const auto& mark=Trial.target;
-    Start(Trial.failure);
-    // Online bot navigation belongs to the host. The full-match exercise
-    // also drives the local controls with a bot, so it needs routes too.
     const bool routes=!game.Online || FParse::Param(FCommandLine::Get(),TEXT("FullMatch"));
-    Pending=MakeShared<FHouseLoad>(*this,routes);
-    ViewHouse=mark.side;
-    Clock=Trial.Seconds();
-    Printed=Clock-.1;
-    Ordered=true;
-    if(Area && (!game.Online || Trial.author==game.Slot))CloseChart(game);
-    Hint=0.;Holding=false;
-    if(game.Online && Trial.elapsed>=0)return;
-    if(Trial.author==game.Slot)
-        game.Stage->Sound(mark.source==Source::Charge?ECue::Case:ECue::Phone,.34f);
-    else if(mark.source==Source::Charge)
+    if(!Pending)Pending=MakeShared<FHouseLoad>();
+    Pending->Schedule(*this,routes);
+    for(int i=0;i<Trial.Active();++i)
     {
-        const FVector at=Unreal(mark.point);
-        game.Stage->Sound(ECue::Case,.31f,.86f,&at);
+        const auto& shot=Trial.StrikeAt(i);
+        const auto& mark=shot.target;
+        if(shot.number<=Presented)
+        {
+            // A faster impact can claim a piece an older order would
+            // have released later. Never restart the older sound or fuse.
+            const auto sync=[&](FStrikeView& fx){
+                if(fx.Ordered && fx.Serial==shot.number)fx.Fall=shot.failure;
+            };
+            sync(*this);
+            for(auto& view:ExtraViews)sync(*view);
+            continue;
+        }
+        FStrikeView* track=this;
+        if(Ordered && Trial.FindStrike(Serial))
+        {
+            track=nullptr;
+            for(auto& view:ExtraViews)if(!view->Ordered || !Trial.FindStrike(view->Serial)){track=view.Get();break;}
+            if(!track)
+            {
+                TSharedPtr<FStrikeView> view=MakeShared<FStrikeView>();
+                AssetsReady&=view->InitView(*Site);
+                track=view.Get();
+                ExtraViews.Add(view);
+            }
+        }
+        if(track->Ordered)track->ClearView();
+        track->Serial=shot.number;
+        track->Author=shot.author;
+        track->Start(*this,shot.failure);
+        track->Clock=shot.Seconds();
+        track->Printed=track->Clock-(game.Online && shot.elapsed>=0?0.:.1);
+        track->Ordered=true;
+        if(track==this)ViewHouse=mark.side;
+        if(shot.author==game.Slot)
+        {
+            if(Area)CloseChart(game);
+            Hint=0.;Holding=false;
+        }
+        if(game.Online && shot.elapsed>=0)continue;
+        if(shot.author==game.Slot)
+            game.Stage->Sound(mark.source==Source::Charge?ECue::Case:ECue::Phone,.34f);
+        else if(mark.source==Source::Charge)
+        {
+            const FVector at=Unreal(mark.point);
+            game.Stage->Sound(ECue::Case,.31f,.86f,&at);
+        }
+        UE_LOG(LogTemp,Display,TEXT("HouseLab order %d at (%.2f,%.2f,%.2f) on seed %u. %d collision stages, %d concurrent"),
+            int(mark.source),mark.point.x,mark.point.y,mark.point.z,Trial.seed,Pending->Stages.Num(),Trial.Active());
     }
-    UE_LOG(LogTemp,Display,TEXT("HouseLab order %d at (%.2f,%.2f,%.2f) on seed %u. %d collision stages"),
-        int(mark.source),mark.point.x,mark.point.y,mark.point.z,Trial.seed,Pending->Stages.Num());
+    Presented=Trial.orders;
+    if(Pending->Stages.IsEmpty())Pending.Reset();
 }
 
 // Only needed for a late join or an entire missed order. Load the last
 // settled geometry directly instead of replaying historical airstrikes.
-void FHouseSite::RestoreStreet(const Houses& homes,const Craters& holes,Tram::Mask lost)
+void FHouseSite::RestoreStreet(const Houses& homes,const Houses& ground,const Craters& holes,Tram::Mask lost)
 {
     if(Pending)Pending->Abandon();
     Pending.Reset();
     Clear();
-    Trial.bricks.clear();
-    Ordered=false;
-    if(Laundry)Laundry->SetHiddenInGame(!LineAttached(homes));
-    for(auto side:Both)
-    {
-        const auto& home=homes[side];
-        if(!home.lost.any())continue;
-        for(int part=0;part<Amount;++part)if(home.lost[part])
-        {
-            const int id=Breakage::Piece(side,part);
-            if(Wall[id])Wall[id]->SetHiddenInGame(true);
-            if(Bulbs[id])Bulbs[id]->SetHiddenInGame(true);
-        }
-        Piles[side]=Site->MakeSection(Debris(side,home).main,Damp);
-    }
-    for(const auto& lamp:Lamps)
-        lamp.Key->SetVisibility(!homes[lamp.Value/Amount].lost[lamp.Value%Amount]);
+    ApplyFacade(homes,lost,holes);
+    for(auto side:Both)if(ground[side].lost.any())
+        Piles[side]=Site->MakeSection(Debris(side,ground[side]).main,Damp);
     Works cut=*Block;
     Mesh road;
-    SetCar(lost,holes);
-    Shell->Assemble(cut,homes,homes,holes,holes.empty()?nullptr:&road,lost);
+    Shell->Assemble(cut,homes,ground,holes,holes.empty()?nullptr:&road,lost);
     if(!holes.empty())
     {
         FProcMeshSection paving,water;
@@ -331,51 +372,51 @@ void FHouseSite::RestoreStreet(const Houses& homes,const Craters& holes,Tram::Ma
 
 void FHouseSite::Receive(FGame& game,const Wire::HouseFrame& packet,const Round& state)
 {
-    const bool fresh=!Trial.live || packet.seed!=Trial.seed;
-    const bool start=packet.busy && (fresh || !Trial.busy || packet.orders!=Trial.orders);
+    const bool fresh=!Trial.live || packet.seed!=Trial.seed || int(state.tick)<Trial.time;
     const int progress=Trial.planting[game.Slot].ticks;
-    const int prior=start?-1:Trial.elapsed;
-    // The last snapshot may have arrived just before the final damage stage.
-    if(Trial.busy && (!packet.busy || start))
+    int prior[HouseTrial::MaxActive]{};
+    int incoming=0;
+    for(size_t i=0;i<packet.active.size();++i)
     {
-        Trial.elapsed=Trial.failure.FinishTick();
-        Advance(game);
-        Trial.bricks.clear();
+        const auto id=packet.active[i].number;
+        const auto* old=fresh?nullptr:Trial.FindStrike(id);
+        prior[i]=old?old->elapsed:-1;
+        if(id>Presented)++incoming;
     }
-    if(fresh || start || packet.orders!=Trial.orders)
+    const bool missed=fresh || packet.orders!=Presented+incoming;
+    if(!missed)
     {
-        bool reload=packet.holes.size()!=Trial.craters.size() || packet.tram!=Trial.tram ||
-            (fresh && (!packet.holes.empty() || Trial.structures[West17].lost.any() || Trial.structures[East16].lost.any()));
-        for(auto h:Both)reload|=packet.baseline[h].lost!=Trial.structures[h].lost;
-        if(reload)RestoreStreet(packet.baseline,packet.holes,packet.tram);
+        // Finish every pending geometry step through the new server tick,
+        // including a last landing in the same packet as a new order.
+        Trial.time=int(state.tick);
+        Advance(game);
     }
     packet.Restore(Trial,state);
     SincePacket=0.;
-    if(start)
+    if(missed)
     {
-        // Prepare every collision stage from its own pre-impact baseline,
-        // even if this frame was received halfway through a four-bomb pass.
-        Trial.SeedBricks();
-        const auto current=Trial.structures;
-        auto holes=MoveTemp(Trial.craters);
-        Trial.structures=packet.baseline;
-        Trial.craters=packet.holes;
-        Present(game);
-        Trial.structures=current;
-        Trial.craters=MoveTemp(holes);
+        if(!fresh || !Trial.craters.empty() || Trial.tram || Trial.structures[West17].lost.any() ||
+            Trial.structures[East16].lost.any() || Presented)
+            RestoreStreet(Trial.structures,Trial.Ground(),Trial.craters,Trial.tram);
+        Presented=0;
     }
-    if(Trial.busy)
+    if(Presented!=Trial.orders)Present(game);
+    for(int i=0;i<Trial.Active();++i)
     {
-        const int reached=Trial.elapsed;
-        for(int step=FMath::Max(0,prior+1);step<=reached;++step)
+        auto& shot=Trial.StrikeAt(i);
+        const int reached=shot.elapsed;
+        if(missed || prior[i]<0)
         {
-            Trial.elapsed=step;
-            Advance(game);
-            // Damage is exclusively authoritative. Reuse the same seeded
-            // pieces and collision steps here only for the debris visuals.
-            Trial.MoveBricks(*Site->Land,nullptr);
+            if(shot.bricks.empty())shot.SeedBricks();
         }
-        if(reached<0)Advance(game);
+        // Debris here is cosmetic. Only the authority can wound a player.
+        const int first=missed?0:FMath::Max(0,prior[i]+1);
+        for(int n=first;n<=reached;++n)
+        {
+            shot.elapsed=n;
+            shot.MoveBricks(*Site->Land,nullptr);
+        }
+        shot.elapsed=reached;
     }
     if(!state.Live() || !state.men[game.Slot].Alive())
     {

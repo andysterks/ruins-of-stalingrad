@@ -26,11 +26,8 @@ void FHouseSite::PlacementView(FGame& game)
         {
             for(auto& hand:Hands){hand.Hide(0);hand.Flush();}
             Sleeves.Hide(0);Sleeves.Hide(1);Sleeves.Flush();
-            if(!Ordered || Fall.strike.source!=Breakage::Source::Charge || Clock>=0.)
-            {
-                Bag.Hide(0);
-                Bag.Flush();
-            }
+            HandBag.Hide(0);
+            HandBag.Flush();
             ShowingHands=false;
         }
         return;
@@ -52,8 +49,8 @@ void FHouseSite::PlacementView(FGame& game)
     const double reach=FVector::Dist(wall,eye);
     const auto raised=eye+(wall-eye)*FMath::Min(1.,.83/reach);
     const auto pos=FMath::Lerp(raised,wall,lock)-FVector::UpVector*(.83*(1.-lift));
-    Bag.Set(0,FTransform(face,pos));
-    Bag.Flush();
+    HandBag.Set(0,FTransform(face,pos));
+    HandBag.Flush();
     ShowingHands=true;
 
     // Reproject both wrists into the same short first-person space as the

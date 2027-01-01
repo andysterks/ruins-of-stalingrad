@@ -99,7 +99,6 @@ void Counters(Arena& map,House h)
             p.protection=0.;
             p.yaw=loc(-East).Heading();
             game.state.tick=90*TickRate;
-            for(int t:{0,1})run.airWait[t]=run.barrageWait[t]=0; // second-minute assault
             for(int k=0;k<3;++k)game.Advance({},&run);
             Expect(run.sapper.slot<0,"no demolition while neutral");
             run.house.owner=run.defending=team;
@@ -167,7 +166,6 @@ void Counters(Arena& map,House h)
         game.Attendance(63^(1<<team));
         run.house.owner=run.defending=1-team;
         game.state.tick=90*TickRate;
-        run.airWait[team]=run.barrageWait[team]=0;
         lead.pos=loc({.32,17.84,0.});
         lead.protection=0.;
         for(int step=0;step<2*TickRate && !run.busy;++step)game.Advance({},&run);
@@ -254,26 +252,28 @@ void Flights(const Arena& street)
             const auto seconds=[&](){return battery?trial.BarrageSeconds(leader):trial.WaitSeconds(leader);};
             const auto fresh=[&](){
                 for(int t:{0,1})
-                    Expect(trial.AirLeft(t)==5 && trial.BarrageLeft(t)==3 && trial.WaitSeconds(t)==60 &&
-                        trial.BarrageSeconds(t)==60 && !trial.AirReady(t) && !trial.BarrageReady(t),"fresh stock and warmup");
+                    Expect(trial.AirLeft(t)==5 && trial.BarrageLeft(t)==3 && trial.WaitSeconds(t)==0 &&
+                        trial.BarrageSeconds(t)==0 && trial.AirReady(t) && trial.BarrageReady(t),"full stocks ready at 7:00");
             };
             fresh();
-            Expect(!trial.Arm(a,leader) && !trial.orders,"first minute is infantry only");
             auto& actor=game.state.men[leader];
             for(int j=0;j<limit;++j)
             {
-                const int life=actor.spawn;
-                if(j){actor.hp=0;actor.knocked=.8;}
-                for(int k=1;k<60*TickRate;++k)
+                if(j)
                 {
+                    const int life=actor.spawn;
+                    actor.hp=0;actor.knocked=.8;
+                    for(int k=1;k<60*TickRate;++k)
+                    {
+                        game.Advance({},&trial);
+                        if(k==TickRate*30)Expect(seconds()==30,"clock follows live play");
+                    }
+                    Expect(actor.spawn>life && !trial.busy && seconds()==1 &&
+                        !trial.Arm(a,leader) && !trial.Arm(b,leader) && left(leader)==limit-j,
+                        "both keys locked through tick 2999 and respawn");
                     game.Advance({},&trial);
-                    if(k==TickRate*30)Expect(seconds()==30,"clock follows live play");
                 }
-                Expect((!j || actor.spawn>life) && !trial.busy && seconds()==1 &&
-                    !trial.Arm(a,leader) && !trial.Arm(b,leader) && left(leader)==limit-j,
-                    "both keys locked through tick 2999 and respawn");
-                game.Advance({},&trial);
-                Expect(trial.AirReady(leader) && trial.BarrageReady(leader) && !seconds(),"ready exactly at one minute");
+                Expect(trial.AirReady(leader) && trial.BarrageReady(leader) && !seconds(),"ready on first tick and exactly one minute after a call");
                 Expect(!trial.Arm(a,leader+2) && left(leader)==limit-j,"rifleman cannot use either radio");
                 Expect(trial.Arm(sequence&(1<<j)?b:a,leader),"confirm chosen order");
                 Expect(left(leader)==limit-1-j && left(other)==limit,"one debit per mission");
@@ -288,25 +288,25 @@ void Flights(const Arena& street)
             fresh();
         }
     }
-    // Stagger the two teams by fifteen seconds and spend all sixteen calls
+    // Stagger the two teams by two seconds and spend all sixteen calls
     // inside one seven-minute round, including barrages while planes refuel.
     Match game(street);
     HouseTrial trial;
     trial.Begin(game,14,true);
     game.Attendance(63);
-    const int offsets[]={0,15,30,50}; // Allow debris from all four heavy shells to settle.
+    const int offsets[]={0,2,3,4}; // All four warnings overlap.
     for(int minute=1;minute<=5;++minute)for(int slot=0;slot<(minute<=3?4:2);++slot)
     {
-        const int team=slot%2, time=(60+(minute-1)*70+offsets[slot])*TickRate;
+        const int team=slot%2, time=((minute-1)*60+offsets[slot])*TickRate;
         while(int(game.state.tick)<time)game.Advance({},&trial);
         const auto kind=slot<2?(team?Source::Pass:Source::Dive):(team?Source::Mortars:Source::Artillery);
         Target mark;
         Expect(Plot(street,trial.structures,kind,{-5.,-3.,0.},mark),"counterstrike preview");
         Expect(trial.Arm(mark,team),"each squad can use its own window");
-        Expect(!trial.Arm(mark,1-team),"cannot overlap demolition sequences");
-        if(slot==1 && minute<5)Expect(trial.WaitSeconds(0)==45 && trial.WaitSeconds(1)==60,
+        Expect(trial.Active()==slot+1 && !trial.Arm(mark,team),"concurrent calls retained, duplicate blocked");
+        if(slot==1 && minute<5)Expect(trial.WaitSeconds(0)==58 && trial.WaitSeconds(1)==60,
             "opposing confirmation does not reset our clock");
-        if(slot==2)Expect(trial.WaitSeconds(0)==30 && trial.BarrageSeconds(0)==(minute<3?60:0),
+        if(slot==2)Expect(trial.WaitSeconds(0)==57 && trial.BarrageSeconds(0)==(minute<3?60:0),
             "battery does not reset the air clock");
     }
     Expect(trial.orders==16 && !trial.AirLeft(0) && !trial.AirLeft(1) &&
@@ -319,7 +319,7 @@ void Flights(const Arena& street)
         Expect(Plot(street,trial.structures,kinds[n%4],{-5.,-3.,0.},mark) && trial.Arm(mark),"sandbox order");
         for(int tick=0;tick<19*TickRate && trial.busy;++tick)game.Advance({},&trial);
         Expect(!trial.busy && trial.AirReady(0) && trial.BarrageReady(0) && !trial.WaitSeconds(0) &&
-            !trial.BarrageSeconds(0) && trial.BarrageLeft(0)==3 && trial.AirLeft(0)==5,"sandbox waits only for debris");
+            !trial.BarrageSeconds(0) && trial.BarrageLeft(0)==3 && trial.AirLeft(0)==5,"sandbox ignores stocks and cooldowns");
     }
     std::cout<<"Support: both leaders, 80 sequences, sixteen staggered calls, free sandbox\n";
 }

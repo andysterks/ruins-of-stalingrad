@@ -34,6 +34,7 @@ int FHouseSite::Duration() const
     case 32:return 25;
     case 33:return 16;
     case 34:return 32;
+    case 42:return 26;
 #if WITH_EDITOR
     case 35:return 21;
     case 36:return 13;
@@ -57,23 +58,14 @@ void FHouseSite::TestField(FGame& game)
         pc->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),k,
             down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
     };
-    // Run the full minute at the normal simulation rate, without rendering
-    // idle frames. Keep all six soldiers at spawn until the drill starts.
-    const auto warm=[&](){
-        auto& match=*game.Local;
-        match.Attendance(63);
-        for(int i=0;i<HouseTrial::SupportDelay;++i)match.Advance({},&Trial);
-        game.Picture->Intake(match.state,0);
-    };
     if(Frame==-36)
     {
         const bool battery=Take==28 || Take==32 || Take==33;
-        const bool playing=Take==25 || Take==26 || Take==27 || battery;
+        const bool playing=Take==25 || Take==26 || Take==27 || Take==42 || battery;
         Reset(game,(Take==32 || Take==33)?464u:14u,bot || report || playing);
         game.Clean=false;
         auto& match=*game.Local;
         auto& lead=match.state.men[0];
-        if(playing || bot)warm();
         if(Take==18 || Take==26)lead.pos={6.45,-2.63,0.};
         if(playing)
         {
@@ -88,6 +80,7 @@ void FHouseSite::TestField(FGame& game)
                     Trial.airWait[0]=HouseTrial::SupportDelay;
                 }
             }
+            if(Take==42){lead.pos={-18.8,-3.26,0.};lead.yaw=-.53;lead.pitch=.154;game.Aim={lead.yaw,lead.pitch};}
             if(Take==27){lead.pos={-.44,17.91,0.};lead.yaw=0.;lead.pitch=.023;game.Aim={lead.yaw,lead.pitch};}
             if(Take==25)
             {
@@ -104,7 +97,7 @@ void FHouseSite::TestField(FGame& game)
             const Vec ceiling={-.48,-14.36,3.13};
             auto& wall=Trial.structures[West17];
             wall=Resolve(wall,{Source::Charge,ceiling,-Up,ceiling,West17}).end;
-            RestoreStreet(Trial.structures,{},Trial.tram);
+            RestoreStreet(Trial.structures,Trial.structures,{},Trial.tram);
             lead.pos={-.48,Spine+.021,0.};
             match.state.men[1].pos={-1.07,Spine-.24,0.};
         }
@@ -131,7 +124,7 @@ void FHouseSite::TestField(FGame& game)
                 const Target mark{Source::Dive,at,Up,at,West17};
                 for(int j=0;j<2;++j)wall=Resolve(wall,mark).end;
             }
-            RestoreStreet(Trial.structures,{},Trial.tram);
+            RestoreStreet(Trial.structures,Trial.structures,{},Trial.tram);
             for(int i=1;i<Players;++i)Trial.Deploy(match,i);
         }
         if(Take==20)lead.pos={1.44,-24.61,0.};
@@ -178,7 +171,7 @@ void FHouseSite::TestField(FGame& game)
     };
     // The crossing and roster tests use player-controller input. A render
     // frame can fall between match ticks. Only Simulate consumes key taps.
-    if(Take!=18 && Take!=23 && Take!=26 && Take!=27 && Take!=28 && Take!=31 && Take!=32)game.Controls={};
+    if(Take!=18 && Take!=23 && Take!=26 && Take!=27 && Take!=28 && Take!=31 && Take!=32 && Take!=42)game.Controls={};
     if(Take==25)game.Clean=t>=2.22 && t<14.11;
     if(Take==18)
     {
@@ -625,7 +618,7 @@ void FHouseSite::TestField(FGame& game)
             test(!Trial.busy && !Pending && Trial.structures[West17].count==1 &&
                 Trial.structures[East16].count==0 && me.Alive(),TEXT("Confirmed flight resolved over marked house"));
             Reset(game,14u,true);
-            warm();
+            game.Local->Attendance(63);
         }
         press(18.,EKeys::M);
         press(18.45,EKeys::Escape);
@@ -650,11 +643,53 @@ void FHouseSite::TestField(FGame& game)
         press(21.32,EKeys::M);
         if(stamp(21.66))
         {
-            test(Area && game.Owner.bMenu && !Trial.AirReady(0) && !Trial.BarrageReady(0),TEXT("Map available during fresh warmup"));
+            test(Area && game.Owner.bMenu && Trial.AirReady(0) && Trial.BarrageReady(0),TEXT("Map and both radios ready after reset"));
             auto& player=game.Local->state.men[0];
             player.hp=0;player.knocked=5.;
         }
         if(stamp(22.))test(!Area && !game.Owner.bMenu && !Trial.orders,TEXT("Death closes the chart without charging"));
+    }
+    else if(Take==42)
+    {
+        // Keep the officer on the actual map and mouse input path. The
+        // second leader calls while we aim and again before the first hit.
+        const auto at=[&](double sec){return Frame==FMath::RoundToInt(sec*Rate);};
+        const auto press=[&](double sec,const FKey& k){
+            if(at(sec))key(k,true);
+            if(Frame==FMath::RoundToInt(sec*Rate)+2)key(k,false);
+        };
+        const auto enemy=[&](Source kind,Vec where){
+            Target hit;
+            const bool ok=Plot(*Site->Land,Trial.structures,kind,where,hit) && Trial.Arm(hit,1);
+            if(ok)Present(game);
+            return ok;
+        };
+        Pointer=FStrikeChart::At(t<6.?Vec{5.14,-14.35,0.}:Vec{8.,4.5,0.});
+        if(at(.3))test(Trial.AirReady(0) && Trial.BarrageReady(0) && Trial.AirReady(1) &&
+            Trial.BarrageReady(1) && game.Local->state.clock>417.,TEXT("Opening seconds, both squads ready"));
+        press(.6,EKeys::Seven);
+        if(at(1.25))test(Area && enemy(Source::Pass,{-6.,-14.,0.}) && Area && Trial.AirReady(0),
+            TEXT("Enemy bombers leave our map open and ready"));
+        press(2.,EKeys::LeftMouseButton);
+        if(at(2.4))test(!Area && Trial.Active()==2 && Trial.flights[0]==1 && Trial.flights[1]==1 &&
+            Trial.BarrageReady(0) && Trial.BarrageReady(1) && ExtraViews.Num()>0,
+            TEXT("Two bombing runs in flight, distinct visuals, guns ready"));
+        if(at(4.2))test(enemy(Source::Artillery,{-.75,-2.,0.}) && Trial.Active()==3,TEXT("Incoming artillery over both approaches"));
+        press(7.69,EKeys::Eight);
+        if(at(8.2))test(Area && Valid && Trial.structures[West17].lost.any() && Trial.BarrageReady(0),
+            TEXT("Mortar map open while the facade is falling"));
+        press(8.6,EKeys::LeftMouseButton);
+        if(at(9.))test(!Area && Trial.Active()==4 && Trial.orders==4 && Trial.WaitSeconds(0)<Trial.BarrageSeconds(0) &&
+            Trial.BarrageLeft(0)==2 && Trial.AirLeft(0)==4,TEXT("Mortars accepted during debris, separate clocks"));
+        press(9.5,EKeys::Nine);
+        if(at(10.))test(!Area && Trial.orders==4,TEXT("Artillery respects the mortar timer"));
+        if(at(25.))
+        {
+            test(!Pending && !Trial.busy && Trial.orders==4 && me.Alive(),TEXT("All four orders finish on the same street"));
+            test(Trial.structures[West17].count+Trial.structures[East16].count==4 &&
+                Piles[West17] && Trial.structures[West17].lost.any(),TEXT("House damage and rubble survive later shells"));
+            test(PavingNow && Trial.craters.size()>1,TEXT("Later craters persist alongside rubble"));
+        }
     }
     else if(report)
     {

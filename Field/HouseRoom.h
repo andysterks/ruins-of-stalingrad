@@ -95,31 +95,30 @@ class HouseRoom
     StreetWorks& works;
     std::shared_ptr<bool> lifetime=std::make_shared<bool>(true);
     std::deque<StreetJob> jobs;
-    std::deque<Breakage::StepChange> later;
-    Breakage::Craters scheduled;
+    std::deque<StreetFrame> later;
     void Feed()
     {
         // A barrage lasts several seconds. Stream it one shell ahead,
         // retaining short bursts as a unit so 140 ms bomb gaps still work.
         std::shared_ptr<StreetSkin::Burst> burst;
         while(!later.empty() && (jobs.empty() || later.front().tick-jobs.front().tick<TickRate ||
-            later.front().tick-run.elapsed<=2*TickRate))
+            later.front().tick-run.time<=2*TickRate))
         {
             const auto& frame=later.front();
-            auto walls=run.structures,ground=walls;
-            walls[run.target.side]=frame.walls;
-            ground[run.target.side]=frame.ground;
-            for(const auto& c:run.failure.cuts)if(c.tick==frame.tick)scheduled.push_back(c);
             if(!burst && later.size()>1)burst=std::make_shared<StreetSkin::Burst>();
-            jobs.push_back(works.Prepare(frame.tick,walls,ground,scheduled,lifetime,frame.tram,burst));
+            jobs.push_back(works.Prepare(frame.tick,frame.walls,frame.ground,frame.holes,lifetime,frame.tram,burst));
             later.pop_front();
         }
     }
-    void Queue()
+    void Queue(int prior)
     {
-        scheduled=run.craters;
-        const auto frames=run.failure.Timeline();
-        later.assign(frames.begin(),frames.end());
+        // Preserve any earlier work that is about to land. Only the
+        // suffix starting at the next call's first impact can change.
+        const int cut=run.FirstImpactAfter(prior);
+        while(!jobs.empty() && jobs.back().tick>=cut)jobs.pop_back();
+        later.clear();
+        for(auto& frame:run.Timeline())
+            if(jobs.empty() || frame.tick>jobs.back().tick)later.push_back(std::move(frame));
         Feed();
     }
 public:
@@ -131,7 +130,7 @@ public:
         if(run.orders)
         {
             lifetime=std::make_shared<bool>(true);
-            jobs.clear();later.clear();scheduled.clear();
+            jobs.clear();later.clear();
             district=works.Original();
         }
         run.Begin(match,seed,true);
@@ -141,7 +140,7 @@ public:
     }
     bool Step(Match& match,const Orders& inputs)
     {
-        if(!jobs.empty() && run.elapsed+1>=jobs.front().tick)
+        if(!jobs.empty() && run.time+1>=jobs.front().tick)
         {
             auto& future=jobs.front().result;
             // Under unusual load defer just this room. Never cross the
@@ -157,7 +156,7 @@ public:
         if(!later.empty())Feed();
         const int before=run.orders;
         run.AdvanceRoom(match,inputs);
-        if(before!=run.orders)Queue();
+        if(before!=run.orders)Queue(before);
         return true;
     }
 };

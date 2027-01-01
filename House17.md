@@ -13,9 +13,9 @@ Look for the house number at the top left and the marker above the building. Eac
 - The squads start at opposite ends of the tram line. Outnumber the other team inside the marked house for eight seconds to take it. Standing, crouching and prone players count on either playable floor, including on rubble inside the original walls. Dead, airborne and climbing players do not count.
 - Equal numbers erode partial progress. An owner keeps control after leaving. You can lose on the very last tick, even after defending for most of the round. If nobody has captured it at seven minutes, the first capture in overtime wins.
 - **Each squad has five air calls and three barrages per round.** A single dive or a four-bomb run costs one air call. Six mortars or four artillery shells cost one barrage. Mix the options in each group in any order. Call from anywhere, including indoors or at spawn.
-- **Both groups unlock after one minute of live play**, at 6:00 on the seven-minute clock. Each group takes 60 seconds to rearm after a confirmed order. A dive delays the next bombing run, and mortars delay the next artillery strike. Your guns can fire while your aircraft rearm. Enemy orders never spend your stock or restart your timers.
-- Open **M** or hold **Tab** to see both counts and timers. Previewing or canceling costs nothing. An accepted order counts even if it misses. A new round restores both stocks and restarts warmup. Death and seat changes leave the timers running. Pausing offline freezes both.
-- Only one demolition sequence runs at a time across the street. **ON HOLD** means you can call once the current blast and debris clear. **SPENT** means that group has no calls left this round.
+- **Both groups are ready at 7:00.** After a confirmed call, wait 60 seconds before using that group again. A dive delays the next bombing run, and mortars delay the next artillery strike. The other group stays available. Enemy calls never affect your timers.
+- Open **M** or hold **Tab** to see both counts and timers. Previewing or canceling costs nothing. An accepted order counts even if it misses. A new round restores both stocks and clears both timers. Death and seat changes leave the timers running. Pausing offline freezes both.
+- You can call while an enemy bomber is approaching, during a barrage or as debris falls. Both squads can hit the same spot. A wall falls once, on the first hit that brings it down. **SPENT** means that group has no calls left this round.
 - Each leader and rifleman has **one satchel per round**. Satchels have a separate supply and can be placed during the air cooldown. Respawning does not restore a satchel.
 - When the other team holds the house, bots can attack an intact span, back away from a planted charge and use the breach. They wait for an opening if allies are nearby and save their explosives if their team is already taking the house. Bot riflemen can plant their own charge. A human squad leader controls that squad’s aircraft and barrages. The Soviet bot leader opens with a four-bomb run. On later attacks, a sighting near a window, a weakened part of the building or the last 35 seconds favors a single dive. An intact stretch with no clear target favors another pass. While aircraft rearm, bot leaders can call artillery against intact roofs or mortars on exposed rooms. The Soviet plane keeps its own markings and engine sound. An incoming enemy plane is audible, and a nearby charge warns you during its fuse.
 - Hold **Tab** for live kills, deaths, assists and K/D. **Esc** shows the same report while paused, and the final report appears at the bell. A double dash means the soldier has yet to die. Scores reset every round.
@@ -40,7 +40,7 @@ The map stays live. Find cover, open it and click a target anywhere in the distr
 
 Releasing **6**, moving off the spot, losing aim, taking damage, dying or pressing **Esc** during placement cancels it. You keep the charge and the next attempt takes the full five seconds. The fuse cannot be cancelled after placement.
 
-The sandbox has unlimited calls and satchels, with no warmup or cooldown. One demolition sequence runs at a time. You can put a charge on a prop to cause a local blast. Structural collapse applies to the two tenements. Exposed beams can be charged directly. Outside stairs fall when their landing goes, and a corridor loses its support when both wings beside it collapse. The whole structure can come down. Its footprint remains capturable.
+The sandbox has unlimited calls and satchels with no cooldown. Up to eight orders can be in progress at once. You can put a charge on a prop to cause a local blast. Structural collapse applies to the two tenements. Exposed beams can be charged directly. Outside stairs fall when their landing goes, and a corridor loses its support when both wings beside it collapse. The whole structure can come down. Its footprint remains capturable.
 
 Tram 17 can come apart in 24 pieces. Hold **6** against a panel below a window to open one side and take its bench with it. A charge on the floor drops that section. A Stuka on the roof can cut a path across both tracks while leaving cover at the ends. Check the map for intact walls, missing roofs and gaps through the wreck. Damage lasts until the round resets.
 
@@ -57,6 +57,12 @@ When several rooms come down, their rubble spills across the old walls and corri
 ## Private room and demolition checks
 
 Run `./Field/Check.ps1 -Suite tram,private,mortars,ruins,contacts` for state restoration during orders, scatter, the end banks, exposed beam placement, full collapse and suppression. The room test checks both starting objectives, including an arrival during a strike and a capture on the final tick. Use `node Field/HouseProof.mjs` for six local seats and a separate control room. Use `./Unreal/Tools/Peers.ps1 -HoldHouse -Peers 6 -FullMatch` for six packaged clients.
+
+### Windows 0.5.2 support checks
+
+- Each squad can issue a flight and a barrage at 7:00, including on the same tick as both opposing calls. Across 80 support sequences, each group reopened exactly 3,000 simulation ticks after confirmation. The other squad, a second support group and falling masonry never own that timer.
+- The private room tests restored 14,994 snapshots. They cover simultaneous hits on the same house or tram section, overlapping flights and shells, an earlier hit overtaking a pending collapse, and joining partway through the action. Each section falls once.
+- Run `./Field/Check.ps1 -Suite private,assault` and `node Field/HouseProof.mjs --endurance` to repeat the rules and room checks. The packaged Twin Houses test includes take 42 for overlapping effects. Private rooms require matching version 0.5.2 clients (house protocol 7).
 
 ### Windows 0.5.1 support checks
 

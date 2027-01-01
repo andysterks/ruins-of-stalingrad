@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 
 // The client submits controls. Only the worker can produce game state.
-const protocol = 4, houses = 6, tenements = 1, tagLength = 8, districts = 5, capacity = 18, seats = 6;
+const protocol = 4, houses = 7, tenements = 1, tagLength = 8, districts = 5, capacity = 18, seats = 6;
 // Bound simultaneous deformation jobs and resident collision data separately
 // from inexpensive shared Dispatch maps. Reserve space when a host creates a lobby.
 const houseCapacity = 3;

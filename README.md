@@ -1,6 +1,6 @@
 # Ruins of Stalingrad
 
-**Twin Houses · October 1942 · Windows 0.5.1**
+**Twin Houses · October 1942 · Windows 0.5.2**
 
 [Windows download](https://tanks.sterkowitz.com/ruins/) · [Gameplay trailer](https://tanks.sterkowitz.com/ruins/twin-houses.mp4) · [Field guide](Field/Depot/controls.pdf) · [Release history](https://github.com/andysterks/ruins-of-stalingrad/releases)
 
@@ -26,7 +26,7 @@ For a solo round, choose **Play vs bots** or press **1**. Press **4** for the de
 
 Tram 17 breaks apart in five sections. A charge on the wall below a window opens a way in. A direct dive or a charge on the floor can open a crossing. The map shows what remains.
 
-Each squad gets **five air calls and three barrages** per round. Both unlock at **6:00** on the seven-minute clock. Each has its own 60-second cooldown. For example, a Stuka at 6:00 leaves the guns available as soon as the strike settles. Your next flight is ready at 5:00.
+Each squad starts at **7:00** with **five air calls and three barrages** ready. Stukas and bombing runs share a 60-second cooldown. Mortars and artillery share their own 60-second cooldown. Each timer starts when you confirm a call. A Stuka at 7:00 leaves the guns ready immediately and the next flight ready at 6:00. Both squads can call support while other strikes are landing or debris is falling.
 
 Squad leads can call support from indoors or at spawn. Press **M**, choose a weapon, then click a target. Right-click or press **Esc** to cancel.
 

@@ -78,7 +78,7 @@ void FGame::Simulate(double dt)
                 const auto prior=lab->Trial.orders;
                 Local->Advance(list,&lab->Trial);
                 if(lab->Trial.orders!=prior)lab->Present(*this);
-                else if(lab->Holding)lab->FitCharge(*this);
+                if(lab->Holding)lab->FitCharge(*this);
             }
             else Local->Advance(list);
             Picture->Intake(Local->state,input.serial);

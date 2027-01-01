@@ -43,7 +43,7 @@ Input HouseTrial::Order(Match& match,int i)
         post={side*12.48,toward*14.37,0.};
     if(house.owner==Team(i) && Class(i)==Gunner)post={side*11.35,toward*17.53,Height};
     const int team=Team(i);
-    const bool working=sapper.slot==i && !busy;
+    const bool working=sapper.slot==i;
     if(working && !sapper.radio)post=sapper.stand;
     else if(!busy && team==breachedBy && house.owner!=team && Class(i)!=Gunner &&
         match.state.tick<breachUntil && !Inside(house.goal,me.pos) &&
@@ -223,15 +223,7 @@ void HouseTrial::Assault(Match& match)
         since=now;
         cancel();
     }
-    if(defending<0 || busy)return;
-    for(int i=0;i<Players;++i)
-        if(!Computer(match,i) && planting[i].ticks)
-        {
-            // Finish the player's hold first. A bot order cannot silently
-            // replace a charge the player is in the middle of fastening.
-            if(sapper.slot>=0)cancel();
-            return;
-        }
+    if(defending<0)return;
     const int team=1-defending;
     for(int i=team;i<Players;i+=2)
     {
@@ -307,7 +299,7 @@ void HouseTrial::Assault(Match& match)
     if(state.clock>11.2)SendSapper(match,team);
 }
 
-void HouseTrial::Withdraw(Match& match)
+void HouseStrike::Withdraw(Match& match)
 {
     // Run for cover on a friendly order, an audible fuse or the sound of
     // an incoming aircraft. Never consult which bombs will hit or miss.
@@ -318,7 +310,7 @@ void HouseTrial::Withdraw(Match& match)
     for(int i=0;i<Players;++i)
     {
         const auto& p=match.state.men[i];
-        if(!Computer(match,i) || !p.Alive() || warned[i]==uint32_t(orders))continue;
+        if(!Computer(match,i) || !p.Alive() || warned[i]==uint32_t(number))continue;
         const bool friendly=Team(i)==Team(author);
         const auto d=std::sqrt((p.pos-at).FlatSq());
         if(!friendly && elapsed<-(charge?200:target.source==Source::Artillery?145:barrage?90:134))continue;
@@ -344,7 +336,7 @@ void HouseTrial::Withdraw(Match& match)
         brain.shelter=safe;
         brain.dodge=std::max(.21,-Seconds()+1.09+(barrage?target.LastImpact()*TickTime:0.));
         brain.decision=brain.think=0.;
-        warned[i]=orders;
+        warned[i]=number;
     }
 }
 }

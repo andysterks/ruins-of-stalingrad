@@ -22,7 +22,7 @@ who arrives late can take over a bot. If the host leaves with others still
 in the room, another player takes charge. Everyone should use this build.
 
 Press 1 for Play vs bots. Press 4 for the demolition sandbox, where
-you can practice with unlimited explosives and no warmup.
+you can practice with unlimited explosives and no cooldown.
 
 TWIN HOUSES    /    PRIVATE ROOMS AND BOTS
 
@@ -43,10 +43,10 @@ Hold 6   Leaders and riflemen can plant a charge. Hold for five seconds.
 F7       Offline only. Switch between a fresh round and the sandbox.
 Esc, F1  Return to the main menu. Online rounds keep running.
 
-Each squad gets five flights and three barrages per round. Both unlock
-after one minute, at 6:00 on the clock. Each group rearms separately
-in 60 seconds. Press M to check both timers. Sandbox calls are unlimited
-and skip the warmup.
+Each squad starts with five flights and three barrages ready at 7:00.
+After a call, wait 60 seconds to use that group again. The other group
+stays available. You can call during an enemy strike or a collapse.
+Press M to check both timers. Sandbox calls are unlimited.
 
 CONTROLS
 

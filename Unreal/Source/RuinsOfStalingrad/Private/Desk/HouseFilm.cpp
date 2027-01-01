@@ -46,10 +46,23 @@ void FHouseSite::Film(FGame& game,double dt,FVector& eye,FRotator& look)
         }
         Trial.structures=homes;
         Trial.target=mark;
-        Start(Resolve(state,mark));
+        Start(*this,Resolve(state,mark));
     }
     const double t=double(FMath::Max(0,Frame))/Rate-3.;
-    Show(t);
+    const int now=int(std::floor(t*TickRate+.00001));
+    Trial.structures[sideOfStreet].lost=Fall.At(now);
+    ApplyFacade(Trial.structures,Fall.carriage.At(now),Trial.craters);
+    const auto rubble=Fall.Landed(now);
+    const int prior=int(std::floor((t-1./Rate)*TickRate+.00001));
+    if(rubble.any() && rubble!=Fall.Landed(prior))
+    {
+        auto ground=Fall.end;
+        ground.lost=rubble;
+        auto& pile=Piles[sideOfStreet];
+        if(pile)pile->DestroyComponent();
+        pile=Site->MakeSection(Debris(sideOfStreet,ground).main,Damp);
+    }
+    Show(t,Viewer);
     if(t<-1.29 && !charge)
     {
         const double s=(t+3.)/1.71;
@@ -248,11 +261,8 @@ void FHouseSite::Exercise(FGame& game)
         Reset(game,7,true);
         expect(Trial.house.goal==East16 && !Trial.structures[East16].lost.any(),TEXT("East objective on a fresh round"));
         expect(!open() && Trial.live && !Pending && !Ordered,TEXT("Mode change cancels in-flight work"));
-        expect(!order() && !Trial.busy && !Trial.orders && Trial.WaitSeconds(0)==60 &&
-            Trial.BarrageSeconds(0)==60,TEXT("Both radios warm up at spawn"));
-        game.Local->Attendance(63);
-        for(int i=0;i<60*TickRate;++i)game.Local->Advance({},&Trial);
-        game.Local->Attendance(1);
+        expect(!Trial.busy && !Trial.orders && Trial.AirReady(0) && Trial.BarrageReady(0) &&
+            Trial.AirReady(1) && Trial.BarrageReady(1),TEXT("All radios ready when the round begins"));
         expect(game.Local->state.InHome(0) && order() && Trial.busy && Trial.orders==1 &&
             Trial.AirLeft(0)==4 && Trial.WaitSeconds(0)==60 && Trial.BarrageReady(0),TEXT("One dive from spawn starts the shared air timer"));
     }
@@ -262,8 +272,8 @@ void FHouseSite::Exercise(FGame& game)
             TEXT("Fresh bot round keeps an intact house"));
         Reset(game,14,true);
         expect(Trial.house.goal==West17 && Trial.house.owner<0,TEXT("West objective starts neutral"));
-        expect(!Trial.busy && !Trial.orders && !Pending && !Ordered && !Trial.AirReady(0) && Trial.AirLeft(0)==5 &&
-            Trial.BarrageLeft(0)==3 && !Trial.BarrageReady(0),TEXT("Reset cancels strike, restores both stocks and starts warmup"));
+        expect(!Trial.busy && !Trial.orders && !Pending && !Ordered && Trial.AirReady(0) && Trial.AirLeft(0)==5 &&
+            Trial.BarrageLeft(0)==3 && Trial.BarrageReady(0),TEXT("Reset cancels strike and restores both radios immediately"));
         Reset(game,14,false);
         expect(!Trial.live && !open() && !Trial.busy,TEXT("Return to sandbox"));
         auto& p=game.Local->state.men[0];

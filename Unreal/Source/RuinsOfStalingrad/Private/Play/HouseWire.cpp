@@ -110,34 +110,36 @@ void WriteHouses(Writer& out,const HouseTrial& run,const Round& state)
         }
     }
     out.U8(run.orders);
-    for(const auto side:Both)
+    for(const auto& home:run.structures)
     {
-        const auto& home=run.structures[side];
-        const bool active=run.busy && run.target.side==side;
-        out.U8(active?run.beforeCount:home.count);
-        Bits(out,active?home.lost&~run.failure.changed:home.lost);
+        out.U8(home.count);
+        Bits(out,home.lost);
     }
-    out.U32(run.busy?run.failure.carriage.before:run.tram);
-    size_t settled=run.craters.size();
-    if(run.busy)for(const auto& c:run.failure.cuts)if(run.elapsed>=c.tick)--settled;
-    out.U8(int(settled));
-    for(size_t i=0;i<settled;++i)Hole(out,run.craters[i]);
-    out.U8(run.busy?run.author+1:0);
-    if(!run.busy)return;
-    const auto& f=run.failure;
-    const auto& s=f.strike;
-    static_assert(HouseTrial::Lead>=HouseTrial::ArtilleryWarning);
-    out.U16(run.elapsed+HouseTrial::Lead);
-    out.U8(int(s.source));out.U8(s.side);
-    out.Pos(s.point);out.Pos(s.normal,10000.);out.Pos(s.order);out.Pos(s.dive,10000.);
-    for(int i=1;i<s.Count();++i)out.Pos(s.At(i));
-    out.U8(f.end.count);
-    Bits(out,f.changed);
-    for(int i=0;i<Amount;++i)if(f.changed[i])out.U16(f.detaches[i]);
-    out.U32(f.carriage.added);
-    for(int i=0;i<Tram::Count;++i)if(Tram::Gone(f.carriage.added,i))out.U16(f.carriage.tick[i]);
-    out.U8(int(f.cuts.size()));
-    for(const auto& cut:f.cuts)Hole(out,cut);
+    out.U32(run.tram);
+    out.U8(int(run.craters.size()));
+    for(const auto& c:run.craters)Hole(out,c);
+    out.U8(run.Active());
+    for(int n=0;n<run.Active();++n)
+    {
+        const auto& shot=run.StrikeAt(n);
+        out.U8(shot.number);out.U8(shot.author);
+        const auto& f=shot.failure;
+        const auto& s=f.strike;
+        static_assert(HouseTrial::Lead>=HouseTrial::ArtilleryWarning);
+        out.U16(shot.elapsed+HouseTrial::Lead);
+        out.U8(int(s.source));out.U8(s.side);
+        out.Pos(s.point);out.Pos(s.normal,10000.);out.Pos(s.order);out.Pos(s.dive,10000.);
+        for(int i=1;i<s.Count();++i)out.Pos(s.At(i));
+        out.U8(f.end.count);
+        Bits(out,f.end.lost);
+        Bits(out,f.changed);
+        out.U16(f.last);
+        for(int i=0;i<Amount;++i)if(f.changed[i])out.U16(f.detaches[i]);
+        out.U32(f.carriage.before);out.U32(f.carriage.added);
+        for(int i=0;i<Tram::Count;++i)if(Tram::Gone(f.carriage.added,i))out.U16(f.carriage.tick[i]);
+        out.U8(int(f.cuts.size()));
+        for(const auto& cut:f.cuts)Hole(out,cut);
+    }
 }
 
 bool ReadHouses(Reader& in,HouseFrame& frame,Round& state)
@@ -192,60 +194,82 @@ bool ReadHouses(Reader& in,HouseFrame& frame,Round& state)
     if(count>MaxHoles || !in.ok)return false;
     frame.holes.resize(count);
     for(auto& c:frame.holes)c=Hole(in);
-    frame.author=in.U8()-1;
-    frame.busy=frame.author>=0;
-    if(!frame.busy)return in.ok;
-    if(!frame.orders || frame.author>=Players)return false;
-    frame.elapsed=in.U16()-HouseTrial::Lead;
-    const int type=in.U8(),side=in.U8();
-    if(type>int(Source::Artillery) || side>=HouseCount)return false;
-    auto& f=frame.damage;
-    auto& s=f.strike;
-    s.source=Source(type);s.side=House(side);
-    if(s.source==Source::Charge)
+    const int active=in.U8();
+    if(active>HouseTrial::MaxActive || active>frame.orders || !in.ok)return false;
+    frame.active.resize(active);
+    std::array<Mask,HouseCount> claimed{};
+    Tram::Mask claimedCar=0;
+    unsigned used=0;
+    int previous=0,holes=count;
+    for(auto& shot:frame.active)
     {
-        if(!(frame.spent&(1u<<frame.author)) || frame.elapsed< -HouseTrial::Fuse)return false;
-    }
-    else if(Class(frame.author)!=Leader)return false;
-    else if(IsBarrage(s.source))
-    {
-        if(!frame.barrages[Team(frame.author)] || frame.elapsed< -HouseTrial::Warning(s.source))return false;
-    }
-    else if(!frame.flights[Team(frame.author)])return false;
-    s.point=in.Pos();s.normal=in.Pos(10000.);s.order=in.Pos();s.dive=in.Pos(10000.);
-    for(int i=1;i<s.Count();++i)s.tail[i-1]=in.Pos();
-    f.end=frame.baseline[side];f.end.count=in.U8();
-    if(f.end.count>uint32_t(frame.orders))return false;
-    f.changed=Bits(in);
-    if((f.end.lost&f.changed).any())return false;
-    f.end.lost|=f.changed;
-    for(int i=0;i<Amount;++i)if(f.changed[i])
-    {
-        f.detaches[i]=in.U16();
-        if(f.detaches[i]>s.LastImpact()+5*TickRate)return false;
-        f.last=std::max(f.last,f.detaches[i]);
-    }
-    f.carriage.before=frame.tram;
-    f.carriage.added=in.U32();
-    if(f.carriage.added&(~Tram::All|frame.tram))return false;
-    for(int i=0;i<Tram::Count;++i)if(Tram::Gone(f.carriage.added,i))
-    {
-        const int t=in.U16();
-        if(t>s.LastImpact() || t%s.Gap())return false;
-        f.carriage.tick[i]=t;
-        f.last=std::max(f.last,t);
-    }
-    const int cuts=in.U8();
-    if(cuts>(s.source==Source::Charge?0:s.Count()) || count+cuts>MaxHoles || frame.elapsed>=f.FinishTick() || !in.ok)return false;
-    f.cuts.resize(cuts);
-    int last=-1;
-    for(auto& c:f.cuts)
-    {
-        c=Hole(in);
-        const auto kind=c.radius<2.?Source::Mortars:c.radius<3.?Source::Artillery:c.radius<4.?Source::Pass:Source::Dive;
-        if(c.tick<=last || c.tick>s.LastImpact() || s.source!=kind ||
-            c.tick%s.Gap()!=0 || (c.spot-s.At(c.tick/s.Gap())).FlatSq()>.001)return false;
-        last=c.tick;
+        shot.busy=true;
+        shot.number=in.U8();shot.author=in.U8();
+        if(shot.number<=previous || shot.number>frame.orders || shot.author>=Players)return false;
+        previous=shot.number;
+        unsigned bit=1u<<shot.author;
+        shot.elapsed=in.U16()-HouseTrial::Lead;
+        const int type=in.U8(),side=in.U8();
+        if(type>int(Source::Artillery) || side>=HouseCount)return false;
+        auto& f=shot.failure;
+        auto& s=f.strike;
+        s.source=Source(type);s.side=House(side);
+        if(s.source==Source::Charge)
+        {
+            if(!(frame.spent&(1u<<shot.author)) || shot.elapsed< -HouseTrial::Fuse)return false;
+        }
+        else if(Class(shot.author)!=Leader)return false;
+        else if(IsBarrage(s.source))
+        {
+            bit<<=6;
+            if(!frame.barrages[Team(shot.author)] || shot.elapsed< -HouseTrial::Warning(s.source))return false;
+        }
+        else
+        {
+            bit<<=12;
+            if(!frame.flights[Team(shot.author)])return false;
+        }
+        if(used&bit)return false;
+        used|=bit;
+        s.point=in.Pos();s.normal=in.Pos(10000.);s.order=in.Pos();s.dive=in.Pos(10000.);
+        for(int i=1;i<s.Count();++i)s.tail[i-1]=in.Pos();
+        f.end=frame.baseline[side];f.end.count=in.U8();
+        if(f.end.count>uint32_t(frame.orders))return false;
+        f.end.lost=Bits(in);
+        f.changed=Bits(in);
+        f.last=in.U16();
+        if((f.changed&~f.end.lost).any() || (claimed[side]&f.changed).any() || f.last>s.LastImpact()+5*TickRate)return false;
+        claimed[side]|=f.changed;
+        for(int i=0;i<Amount;++i)if(f.changed[i])
+        {
+            f.detaches[i]=in.U16();
+            if(f.detaches[i]>f.last)return false;
+        }
+        if((frame.baseline[side].lost&f.changed)!=f.At(shot.elapsed))return false;
+        f.carriage.before=in.U32();
+        f.carriage.added=in.U32();
+        if((f.carriage.before&~Tram::All) || (f.carriage.added&(~Tram::All|f.carriage.before|claimedCar)))return false;
+        claimedCar|=f.carriage.added;
+        for(int i=0;i<Tram::Count;++i)if(Tram::Gone(f.carriage.added,i))
+        {
+            const int t=in.U16();
+            if(t>f.last || t>s.LastImpact() || t%s.Gap() || Tram::Gone(frame.tram,i)!=(t<=shot.elapsed))return false;
+            f.carriage.tick[i]=t;
+        }
+        const int cuts=in.U8();
+        if(cuts>(s.source==Source::Charge?0:s.Count()) || shot.elapsed>=f.FinishTick() || !in.ok)return false;
+        f.cuts.resize(cuts);
+        int last=-1;
+        for(auto& c:f.cuts)
+        {
+            c=Hole(in);
+            const auto kind=c.radius<2.?Source::Mortars:c.radius<3.?Source::Artillery:c.radius<4.?Source::Pass:Source::Dive;
+            if(c.tick<=last || c.tick>s.LastImpact() || s.source!=kind ||
+                c.tick%s.Gap()!=0 || (c.spot-s.At(c.tick/s.Gap())).FlatSq()>.001)return false;
+            last=c.tick;
+            if(c.tick>shot.elapsed && ++holes>MaxHoles)return false;
+        }
+        shot.target=s;
     }
     return in.ok;
 }
@@ -256,7 +280,7 @@ void HouseFrame::Restore(HouseTrial& replica,const Round& state) const
     replica.seed=seed;
     replica.house=control;
     replica.orders=orders;
-    replica.busy=busy;
+    replica.time=int(state.tick);
     replica.releaseCharge=release;
     for(int i=0;i<Players;++i)
     {
@@ -272,20 +296,24 @@ void HouseFrame::Restore(HouseTrial& replica,const Round& state) const
     }
     replica.structures=baseline;
     replica.craters=holes;
-    replica.tram=busy?damage.carriage.At(elapsed):tram;
-    if(!busy)return;
-    replica.elapsed=elapsed;
-    replica.author=author;
-    replica.target=damage.strike;
-    replica.failure=damage;
-    const auto side=damage.strike.side;
-    replica.beforeCount=baseline[side].count;
-    if(elapsed>=0)
+    replica.tram=tram;
+    // Preserve in-flight cosmetic fragments by order serial, even when
+    // a short strike finishes ahead of an earlier, longer bombardment.
+    std::array<std::vector<Brick>,HouseTrial::MaxActive> pieces;
+    for(int i=0;i<replica.Active();++i)
     {
-        auto& home=replica.structures[side];
-        home.count=damage.end.count;
-        home.lost|=damage.At(elapsed);
-        for(const auto& c:damage.cuts)if(c.tick<=elapsed)replica.craters.push_back(c);
+        auto& prior=replica.StrikeAt(i);
+        for(size_t j=0;j<active.size();++j)if(active[j].number==prior.number)
+            pieces[j]=std::move(prior.bricks);
+    }
+    replica.busy=!active.empty();
+    replica.concurrent.resize(active.empty()?0:active.size()-1);
+    for(size_t i=0;i<active.size();++i)
+    {
+        auto& shot=replica.StrikeAt(int(i));
+        shot=active[i];
+        shot.bricks=std::move(pieces[i]);
+        for(auto& b:shot.bricks)if(b.piece>=0 && !shot.failure.changed[b.piece])b.spent=true;
     }
 }
 }
