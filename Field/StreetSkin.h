@@ -37,11 +37,12 @@ class StreetSkin
             [](const auto& u,const auto& v){return (u.spot-v.spot).Sq()==0. && u.radius==v.radius;});
     }
 public:
-    // A single worker processes an ordered burst of frames. Reuse the
+    // One builder at a time processes a burst of frames. Reuse the
     // current road and rubble only inside that burst. Jobs for a different
     // match, or the next blast, start with a fresh cache.
     struct Burst
     {
+        bool building=false; // Protected by the StreetWorks queue mutex.
         Surface road,debris[Breakage::HouseCount];
         std::vector<RoadSection> sections;
         Breakage::Craters cuts;

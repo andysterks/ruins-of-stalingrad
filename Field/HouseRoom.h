@@ -35,39 +35,55 @@ class StreetWorks
     StreetSkin city;
     Arena intact;
     std::mutex gate;
-    std::condition_variable pending;
+    std::condition_variable_any pending;
     using Clock=std::chrono::steady_clock;
     using Task=std::packaged_task<std::unique_ptr<StreetStage>()>;
-    std::multimap<Clock::time_point,Task> jobs;
-    bool stopping=false;
-    std::thread builder;
-    void Build()
+    struct Prediction
     {
-        for(;;)
+        std::shared_ptr<StreetSkin::Burst> cache;
+        Task build;
+    };
+    std::multimap<Clock::time_point,Prediction> jobs;
+    std::array<std::jthread,2> builders;
+    void Build(std::stop_token stop)
+    {
+        // Different rooms may build in parallel. Predictions sharing a
+        // mutable street cache always run one at a time in impact order.
+        while(!stop.stop_requested())
         {
             std::unique_lock lock(gate);
-            pending.wait(lock,[&]{return stopping||!jobs.empty();});
-            if(stopping)return;
-            auto work=std::move(jobs.begin()->second);
-            jobs.erase(jobs.begin());
+            auto next=jobs.end();
+            if(!pending.wait(lock,stop,[&]{
+                next=std::find_if(jobs.begin(),jobs.end(),[](const auto& entry){
+                    const auto& cache=entry.second.cache;
+                    return !cache || !cache->building;
+                });
+                return next!=jobs.end();
+            }))return;
+            auto job=std::move(next->second);
+            jobs.erase(next);
+            if(job.cache)job.cache->building=true;
             lock.unlock();
-            work();
+            job.build();
+            if(job.cache)
+            {
+                lock.lock();
+                job.cache->building=false;
+                lock.unlock();
+                pending.notify_one();
+            }
         }
     }
 public:
     StreetWorks()
     {
         city.Build(intact,{},{},{},0);
-        builder=std::thread(&StreetWorks::Build,this);
+        for(auto& builder:builders)builder=std::jthread([this](std::stop_token stop){Build(stop);});
     }
     ~StreetWorks()
     {
-        {
-            std::lock_guard lock(gate);
-            stopping=true;
-        }
-        pending.notify_one();
-        builder.join();
+        for(auto& builder:builders)builder.request_stop();
+        // The jthreads join before any queued jobs, locks or level data die.
     }
     const Arena& Original()const{return intact;}
     StreetJob Prepare(int tick,Breakage::Houses walls,Breakage::Houses ground,Breakage::Craters scars,
@@ -92,7 +108,8 @@ public:
             std::lock_guard lock(gate);
             // Match clocks have unrelated origins. Schedule by time left
             // until impact so a long run cannot starve a neighbouring room.
-            jobs.emplace(Clock::now()+std::chrono::milliseconds(1000*lead/TickRate),std::move(work));
+            jobs.emplace(Clock::now()+std::chrono::milliseconds(1000*lead/TickRate),
+                Prediction{burst,std::move(work)});
         }
         pending.notify_one();
         return job;
@@ -111,7 +128,7 @@ class HouseRoom
         // Two opposing runs can mean eight bombs arrive within a second.
         // Use the approach to prepare them, including when a faster mortar
         // precedes the planes. Keep a bounded window per room.
-        while(!later.empty() && jobs.size()<13 &&
+        while(!later.empty() && jobs.size()<10 &&
             (jobs.empty() || later.front().tick-run.time<=HouseTrial::Lead+TickRate))
         {
             const auto& frame=later.front();
