@@ -121,6 +121,8 @@ The first command exercises game rules, bot spotting, packet validation, simulat
 .\Unreal\Tools\Peers.ps1 -HoldHouse -Peers 6 -WithSound -FullMatch
 ```
 
+When sharing the PC with a player, replace `-WithSound` with `-Headless` to run all six clients without GPU rendering. This still checks the radio data, damage, cooldowns and round result. For graphics and mixer checks, run separately from the player and add `-HeadlessGuests` to render just the host. Offscreen rendering alone still uses the GPU.
+
 Omit `-FullMatch` for the host handover and rejoin drill. Add `-NoPhotos` to measure session pacing without screenshot capture. Use `node Field/HouseProof.mjs` with the built worker and dependencies installed by `npm ci --prefix Field --ignore-scripts`. The `--endurance` option exercises three simultaneous six-seat rooms on loopback. The full-round peer drill checks both squads’ five flights, three barrages and shared geometry.
 
 The archived Dispatch suite uses an isolated worker with `node Field/Prove.mjs`. Only loopback regression fixtures opt in to the archived rules. Offscreen fixtures still exercise the original districts. Generate the public controls guide with `python Field/FieldGuide.py` and ReportLab.

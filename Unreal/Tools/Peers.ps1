@@ -12,11 +12,14 @@ param(
     [switch]$WithSound,
     [switch]$FullMatch,
     [switch]$HeadlessGuests,
+    [switch]$Headless,
     [switch]$NoPhotos
 )
 $ErrorActionPreference='Stop'
 if ($Peers -eq 1 -and !$FullMatch) {throw 'Use -FullMatch to measure a single client with five hosted bots.'}
 if($HoldHouse) {$District=1}
+if ($Headless -and $WithSound) {throw 'Use -HeadlessGuests with -WithSound to test the host audio mixer.'}
+if ($Headless) {Write-Output 'All peers use NullRHI. This checks radio transport without graphics, screenshots or mixer playback.'}
 $Houses=@()
 $HostWidth=[int]($HostHeight*16/9)
 $Game=(Get-Item -LiteralPath $Game).FullName
@@ -34,7 +37,7 @@ try {
     foreach ($Index in 0..($Peers-1)) {
         $Folder=Join-Path $Output "Test$Index"
         New-Item -Path $Folder -ItemType Directory -Force | Out-Null
-        $EmptyRhi=$HeadlessGuests -and $Index -gt 0
+        $EmptyRhi=$Headless -or ($HeadlessGuests -and $Index -gt 0)
         $Flags='-DispatchSquad -RenderOffscreen -unattended -windowed -ForceRes -NoVSync -NoSplash -corelimit=3'
         if ($EmptyRhi) {$Flags+=' -nullrhi'} else {$Flags+=' -d3d11'}
         $Flags+=" -Peer=$Index -Peers=$Peers -Drill=$Id -District=$District"
@@ -46,7 +49,7 @@ try {
         if ($HoldHouse) {$Flags+=' -HoldHouse'}
         if ($LoopbackPort) {$Flags+=" -LoopbackPort=$LoopbackPort"}
         if ($Index -eq 0) {$Flags+=" -ResX=$HostWidth -ResY=$HostHeight"} else {$Flags+=' -ResX=640 -ResY=360'}
-        if ($Index -ne 0 -or $NoPhotos) {$Flags+=' -NoPhotos'}
+        if ($Index -ne 0 -or $NoPhotos -or $EmptyRhi) {$Flags+=' -NoPhotos'}
         $Proc=Start-Process -FilePath $Game -ArgumentList $Flags -WorkingDirectory (Split-Path -Parent $Game) -WindowStyle Hidden -PassThru
         $Tests+=[pscustomobject]@{Client=$Proc; Folder=$Folder; Index=$Index}
     }
