@@ -1,4 +1,5 @@
 #include "Desk/HouseSite.h"
+#include "Desk/HouseSurface.h"
 #include "Desk/DispatchGame.h"
 #include "Components/PointLightComponent.h"
 #include "ProceduralMeshComponent.h"
@@ -18,11 +19,8 @@ void FHouseSite::Init(AWorksSite& site,Works& works,UMaterialInterface* material
     Shell=MakeShared<Structure>();
     Shell->Split(works);
     PavingBase=site.MakeSection(Shell->Pavement({}).main,Damp);
-    Block=MakeShared<Works>();
-    Block->district=Tenements;
-    Block->collapseSite=true;
-    Block->main=works.main;
-    Block->solid=works.solid;
+    BaseSkin=FHouseWorld::Original(works,Shell);
+    Skin=BaseSkin;
     Laundry=site.MakeSection(Shell->line.main,Damp);
     for(int i=0;i<Tram::Count;++i)Car[i]=site.MakeSection(Shell->wagon[i].main,Damp);
     for(int i=0;i<Sections;++i)
@@ -112,6 +110,10 @@ void FHouseSite::Clear()
     ClearView();
     for(auto& view:ExtraViews)view->ClearView();
     Presented=0;
+    for(auto* tile:GroundTiles)if(tile)tile->DestroyComponent();
+    GroundTiles.Reset();
+    Skin=BaseSkin;
+    Swaps=Deferred=MaxSlip=0;
     if(PavingNow){PavingNow->DestroyComponent();PavingNow=nullptr;}
     if(WaterNow){WaterNow->DestroyComponent();WaterNow=nullptr;}
     if(PavingBase)PavingBase->SetHiddenInGame(false);

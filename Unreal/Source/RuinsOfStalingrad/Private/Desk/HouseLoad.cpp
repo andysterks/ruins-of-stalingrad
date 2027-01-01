@@ -1,4 +1,5 @@
 #include "Desk/HouseSite.h"
+#include "Desk/HouseSurface.h"
 #include "Play/HouseWire.h"
 #include "Components/PointLightComponent.h"
 #include "Desk/DispatchGame.h"
@@ -16,33 +17,6 @@ using namespace Volga::Breakage;
 
 namespace
 {
-// The expensive vertex conversion is independent of UObjects. Run it on
-// the same worker as pathfinding. The game thread uploads the hidden
-// components during the aircraft approach and swaps them at contact.
-void PreparePaving(const Mesh& src,FProcMeshSection& dest)
-{
-    dest.bEnableCollision=false;
-    dest.ProcVertexBuffer.Reserve(int32(src.vertices.size()));
-    for(const auto& v:src.vertices)
-    {
-        auto& out=dest.ProcVertexBuffer.AddDefaulted_GetRef();
-        out.Position=Unreal(v.Point())*100.;
-        out.Normal=Unreal(v.Normal());
-        const auto axis=FMath::Abs(out.Normal.Z)<.99?FVector::UpVector:FVector::RightVector;
-        out.Tangent=FProcMeshTangent(FVector::CrossProduct(out.Normal,axis).GetSafeNormal(),false);
-        out.Color=FLinearColor::FromSRGBColor(FColor(uint8(v.color>>16),uint8(v.color>>8),uint8(v.color))).ToFColor(false);
-        out.UV0={v.u,v.v};
-        out.UV1={v.z,v.nz};
-        dest.SectionLocalBox+=out.Position;
-    }
-    dest.ProcIndexBuffer.Reserve(int32(src.indices.size()));
-    for(size_t i=0;i<src.indices.size();i+=3)
-    {
-        dest.ProcIndexBuffer.Add(src.indices[i]);
-        dest.ProcIndexBuffer.Add(src.indices[i+2]);
-        dest.ProcIndexBuffer.Add(src.indices[i+1]);
-    }
-}
 UProceduralMeshComponent* StagePaving(AWorksSite& owner,FProcMeshSection& src,UMaterialInterface* material,bool shadow)
 {
     if(!src.ProcIndexBuffer.Num())return nullptr;
@@ -60,21 +34,50 @@ UProceduralMeshComponent* StagePaving(AWorksSite& owner,FProcMeshSection& src,UM
     return surface;
 }
 }
-struct FHouseWorld
+// Only the game thread creates components. Until their contact tick they
+// stay hidden and can be discarded if a faster strike overtakes the job.
+struct FStreetUpload
 {
-    Arena District;
-    FProcMeshSection NextRoad,NextWater,NextPile[HouseCount];
-    TSharedPtr<Arsenal::FSurface> Contacts;
-    void Store(AWorksSite& site)
+    using Surface=UProceduralMeshComponent*;
+    Surface Road=nullptr,Water=nullptr,Pile[HouseCount]{};
+    TArray<TPair<int32,Surface>> Tiles;
+    bool Uploaded=false;
+    void Stage(FHouseSite& site,FHouseWorld& world)
     {
-        District=MoveTemp(*site.Land);
-        Contacts=MoveTemp(site.ShotSurface);
+        Road=StagePaving(*site.Site,world.NextRoad,site.Damp,true);
+        Water=StagePaving(*site.Site,world.NextWater,site.Wet,false);
+        for(auto& tile:world.Tiles)Tiles.Emplace(tile.Index,StagePaving(*site.Site,tile.Mesh,site.Damp,true));
+        world.Tiles.Empty();
+        for(auto h:Both)Pile[h]=StagePaving(*site.Site,world.NextPile[h],site.Damp,true);
+        Uploaded=true;
     }
-    void Apply(AWorksSite& site)
+    void Discard()
     {
-        // Match and Observer retain references to the same Arena.
-        *site.Land=MoveTemp(District);
-        site.ShotSurface=MoveTemp(Contacts);
+        if(Road)Road->DestroyComponent();
+        if(Water)Water->DestroyComponent();
+        for(auto& tile:Tiles)if(tile.Value)tile.Value->DestroyComponent();
+        for(auto* pile:Pile)if(pile)pile->DestroyComponent();
+    }
+    void Install(FHouseSite& site)
+    {
+        const auto replace=[](Surface& active,Surface part){
+            if(active)active->DestroyComponent();
+            active=part;
+            if(active)active->SetHiddenInGame(false);
+        };
+        for(auto h:Both)if(Pile[h])replace(site.Piles[h],Pile[h]);
+        if(Road || !Tiles.IsEmpty())
+        {
+            site.PavingBase->SetHiddenInGame(true);
+            if(site.WaterBase)site.WaterBase->SetHiddenInGame(true);
+            replace(site.PavingNow,Road);
+            replace(site.WaterNow,Water);
+            for(auto& tile:Tiles)
+            {
+                if(!site.GroundTiles.IsValidIndex(tile.Key))site.GroundTiles.SetNumZeroed(tile.Key+1);
+                replace(site.GroundTiles[tile.Key],tile.Value);
+            }
+        }
     }
 };
 
@@ -88,22 +91,11 @@ struct FHouseLoad
         StreetFrame Frame;
         FWorldTask Job;
         TSharedPtr<std::atomic_bool> Cancel;
-        bool Uploaded=false;
-        UProceduralMeshComponent *Road=nullptr,*Water=nullptr,*Pile[HouseCount]{};
-        void Stage(FHouseSite& site)
-        {
-            auto world=Job.Get();
-            Road=StagePaving(*site.Site,world->NextRoad,site.Damp,true);
-            Water=StagePaving(*site.Site,world->NextWater,site.Wet,false);
-            for(auto h:Both)Pile[h]=StagePaving(*site.Site,world->NextPile[h],site.Damp,true);
-            Uploaded=true;
-        }
+        FStreetUpload Upload;
         void Discard()
         {
             Cancel->store(true);
-            if(Road)Road->DestroyComponent();
-            if(Water)Water->DestroyComponent();
-            for(auto* pile:Pile)if(pile)pile->DestroyComponent();
+            Upload.Discard();
         }
     };
     TArray<FStage> Stages;
@@ -120,7 +112,7 @@ struct FHouseLoad
     }
     void Schedule(const FHouseSite& site,bool routes)
     {
-        TArray<TUniqueFunction<void()>> build;
+        TArray<TUniqueFunction<void(TSharedPtr<const FStreetSkin>&)>> build;
         const int cut=site.Trial.FirstImpactAfter(site.Presented);
         while(Stages.Num()>Next && Stages.Last().Frame.tick>=cut)
         {
@@ -135,39 +127,25 @@ struct FHouseLoad
         {
             if(frame.tick<=kept){previous=frame.ground;continue;}
             auto stop=MakeShared<std::atomic_bool>(false);
-            auto prepare=[base=site.Block,shell=site.Shell,stop,frame,previous,routes]() -> TSharedPtr<FHouseWorld>
-            {
-                if(stop->load())return {};
-                const double start=FPlatformTime::Seconds();
-                Works district=*base;
-                auto ready=MakeShared<FHouseWorld>();
-                Mesh road;
-                shell->Assemble(district,frame.walls,frame.ground,frame.holes,frame.paving?&road:nullptr,frame.tram);
-                if(frame.paving)
-                {
-                    PreparePaving(road,ready->NextRoad);
-                    PreparePaving(shell->Water(frame.holes),ready->NextWater);
-                }
-                for(auto h:Both)if(previous[h].lost!=frame.ground[h].lost)
-                    PreparePaving(Debris(h,frame.ground[h]).main,ready->NextPile[h]);
-                if(stop->load())return {};
-                ready->District.Build(district,routes);
-                if(stop->load())return {};
-                ready->Contacts=MakeShared<Arsenal::FSurface>();
-                ready->Contacts->Build(district.main);
-                UE_LOG(LogTemp,Verbose,TEXT("HouseLab geometry tick %d in %.1f ms"),frame.tick,
-                    1000.*(FPlatformTime::Seconds()-start));
-                return ready;
-            };
-            previous=frame.ground;
             TPromise<TSharedPtr<FHouseWorld>> result;
             Stages.Add({frame,result.GetFuture(),stop});
-            build.Add([job=MoveTemp(prepare),answer=MoveTemp(result)]()mutable{
-                answer.SetValue(job());
+            build.Add([frame,previous,routes,stop,answer=MoveTemp(result)](TSharedPtr<const FStreetSkin>& snapshot)mutable{
+                TSharedPtr<FHouseWorld> ready;
+                if(!stop->load())
+                {
+                    const double start=FPlatformTime::Seconds();
+                    ready=MakeShared<FHouseWorld>();
+                    if(ready->Build(snapshot,frame,previous,routes,*stop))snapshot=ready->Skin;
+                    else ready.Reset();
+                    UE_LOG(LogTemp,Verbose,TEXT("HouseLab geometry tick %d in %.1f ms"),frame.tick,
+                        1000.*(FPlatformTime::Seconds()-start));
+                }
+                answer.SetValue(MoveTemp(ready));
             });
+            previous=frame.ground;
         }
-        if(build.Num())Async(EAsyncExecution::Thread,[queue=MoveTemp(build)]()mutable{
-            for(auto& job:queue)job();
+        if(build.Num())Async(EAsyncExecution::Thread,[queue=MoveTemp(build),snapshot=site.Skin]()mutable{
+            for(auto& job:queue)job(snapshot);
         });
     }
 };
@@ -215,38 +193,28 @@ void FHouseSite::Advance(FGame& game)
             for(int j=work.Next;j<work.Stages.Num();++j)
             {
                 auto& future=work.Stages[j];
-                if(future.Uploaded || !future.Job.IsReady())continue;
-                future.Stage(*this);
+                if(future.Upload.Uploaded || !future.Job.IsReady())continue;
+                future.Upload.Stage(*this,*future.Job.Get());
                 break;
             }
         return;
     }
+    // In a private room the server has already resolved the strike.
+    // Never stall input or network intake for an unfinished local mesh.
+    // Keep its old floor and render surfaces together until the swap.
+    if(game.Online && !step.Job.IsReady()){++Deferred;return;}
     const double start=FPlatformTime::Seconds();
     auto ready=step.Job.Get();
+    ++Swaps;
+    if(game.Online)MaxSlip=FMath::Max(MaxSlip,Trial.time-step.Frame.tick);
     if(!Intact && !game.Online)
     {
         Intact=MakeShared<FHouseWorld>();
         Intact->Store(*Site);
     }
-    if(!step.Uploaded)step.Stage(*this);
+    if(!step.Upload.Uploaded)step.Upload.Stage(*this,*ready);
     ApplyFacade(step.Frame.walls,step.Frame.tram,step.Frame.holes);
-    for(auto h:Both)if(step.Pile[h])
-    {
-        if(Piles[h])Piles[h]->DestroyComponent();
-        Piles[h]=step.Pile[h];
-        Piles[h]->SetHiddenInGame(false);
-    }
-    if(step.Frame.paving)
-    {
-        if(PavingNow)PavingNow->DestroyComponent();
-        if(WaterNow)WaterNow->DestroyComponent();
-        PavingBase->SetHiddenInGame(true);
-        if(WaterBase)WaterBase->SetHiddenInGame(true);
-        PavingNow=step.Road;
-        WaterNow=step.Water;
-        PavingNow->SetHiddenInGame(false);
-        if(WaterNow)WaterNow->SetHiddenInGame(false);
-    }
+    step.Upload.Install(*this);
     ready->Apply(*Site);
     if(game.Local)Trial.Replan(*game.Local);
     UE_LOG(LogTemp,Display,TEXT("HouseLab collision %d at %d, %.2f ms, %d nodes"),work.Next,step.Frame.tick,
@@ -336,30 +304,13 @@ void FHouseSite::RestoreStreet(const Houses& homes,const Houses& ground,const Cr
     Pending.Reset();
     Clear();
     ApplyFacade(homes,lost,holes);
-    for(auto side:Both)if(ground[side].lost.any())
-        Piles[side]=Site->MakeSection(Debris(side,ground[side]).main,Damp);
-    Works cut=*Block;
-    Mesh road;
-    Shell->Assemble(cut,homes,ground,holes,holes.empty()?nullptr:&road,lost);
-    if(!holes.empty())
-    {
-        FProcMeshSection paving,water;
-        PreparePaving(road,paving);
-        PreparePaving(Shell->Water(holes),water);
-        PavingNow=StagePaving(*Site,paving,Damp,true);
-        WaterNow=StagePaving(*Site,water,Wet,false);
-        if(PavingNow)
-        {
-            PavingBase->SetHiddenInGame(true);
-            PavingNow->SetHiddenInGame(false);
-        }
-        if(WaterBase)WaterBase->SetHiddenInGame(true);
-        if(WaterNow)WaterNow->SetHiddenInGame(false);
-    }
     FHouseWorld world;
-    world.District.Build(cut,FParse::Param(FCommandLine::Get(),TEXT("FullMatch")));
-    world.Contacts=MakeShared<Arsenal::FSurface>();
-    world.Contacts->Build(cut.main);
+    const std::atomic_bool cancel{false};
+    const StreetFrame settled{Trial.time,homes,ground,holes,lost,!holes.empty()};
+    world.Build(BaseSkin,settled,{},FParse::Param(FCommandLine::Get(),TEXT("FullMatch")),cancel);
+    FStreetUpload upload;
+    upload.Stage(*this,world);
+    upload.Install(*this);
     // RestoreStreet can be our very first change on a late join. Keep
     // the real starting street for reset, never the first damaged one.
     if(!Intact)

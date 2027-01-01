@@ -15,6 +15,7 @@ namespace Dispatch
 class FGame;
 struct FHouseLoad;
 struct FHouseWorld;
+struct FStreetSkin;
 
 // Per-round presentation and collision. Only the local sandbox and bot
 // modes run match rules here. Private rooms receive authoritative frames.
@@ -64,7 +65,9 @@ struct FHouseSite : FStrikeView
     using Surface=UProceduralMeshComponent*;
     AWorksSite* Site=nullptr;
     TSharedPtr<Volga::Breakage::Structure> Shell;
-    TSharedPtr<Volga::Works> Block;
+    TSharedPtr<const FStreetSkin> BaseSkin,Skin;
+    TArray<Surface> GroundTiles;
+    int Swaps=0,Deferred=0,MaxSlip=0;
     TSharedPtr<FHouseLoad> Pending;
     TSharedPtr<FHouseWorld> Intact;
     UMaterialInterface* Damp=nullptr;

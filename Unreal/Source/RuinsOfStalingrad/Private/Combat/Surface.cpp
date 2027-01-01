@@ -5,6 +5,8 @@ namespace Arsenal
 {
 void FSurface::Build(const Volga::Mesh& geometry)
 {
+    Layers.Reset();
+    SharedPanels=0;
     Panels.Reset();
     Cells.Reset();
     Panels.Reserve(int32(geometry.indices.size()/3));
@@ -20,6 +22,13 @@ void FSurface::Build(const Volga::Mesh& geometry)
             Panels.Add({a,u,v,geometry.vertices[geometry.indices[i]].color});
     }
     if(Panels.Num()) Partition(0,Panels.Num());
+}
+void FSurface::Include(const TSharedPtr<const FSurface>& layer)
+{
+    if(!layer || layer.Get()==this)return;
+    if(!layer->Cells.IsEmpty())Layers.Add(layer);
+    Layers.Append(layer->Layers);
+    SharedPanels+=layer->Count();
 }
 int32 FSurface::Partition(int32 begin,int32 end)
 {
@@ -82,10 +91,12 @@ bool FSurface::Visit(int32 cell,FVector3f start,FVector3f dir,FVector3f inverse,
 }
 bool FSurface::Trace(FVector start,FVector direction,FContact& hit) const
 {
-    if(Cells.IsEmpty() || hit.Distance<=0.) return false;
+    if(hit.Distance<=0.)return false;
     const auto reciprocal=[](double x){return FMath::Abs(x)<1.e-12?1.e15f:float(1./x);};
-    return Visit(0,FVector3f(start),FVector3f(direction),
-        {reciprocal(direction.X),reciprocal(direction.Y),reciprocal(direction.Z)},hit);
+    const FVector3f origin(start),dir(direction),inv(reciprocal(direction.X),reciprocal(direction.Y),reciprocal(direction.Z));
+    bool found=!Cells.IsEmpty() && Visit(0,origin,dir,inv,hit);
+    for(const auto& layer:Layers)found=layer->Visit(0,origin,dir,inv,hit)||found;
+    return found;
 }
 bool FSurface::Clear(FVector a,FVector b,double margin) const
 {
@@ -113,11 +124,13 @@ void FSurface::Nearest(int32 cell,FVector3f p,float& limitSquared,FVector3f& clo
 }
 bool FSurface::PushOut(FVector& p,double radius,FVector& normal) const
 {
-    if(!Cells.Num()) return false;
+    if(Cells.IsEmpty() && Layers.IsEmpty())return false;
     FVector3f closest=FVector3f::ZeroVector;
     const float square=float(radius*radius);
     float distance=square;
-    Nearest(0,FVector3f(p),distance,closest);
+    const FVector3f point(p);
+    if(!Cells.IsEmpty())Nearest(0,point,distance,closest);
+    for(const auto& layer:Layers)layer->Nearest(0,point,distance,closest);
     if(distance>=square) return false;
     normal=(p-FVector(closest)).GetSafeNormal(1.e-15,FVector::UpVector);
     p=FVector(closest)+normal*radius;

@@ -1,4 +1,5 @@
 #include "Desk/HouseSite.h"
+#include "Desk/HouseSurface.h"
 #include "Desk/StrikeChart.h"
 #include "Desk/DispatchGame.h"
 #include "GameFramework/PlayerController.h"
@@ -528,6 +529,7 @@ void FHouseSite::TestField(FGame& game)
             if(stamp(22.22))test(!Trial.busy && !Pending && Trial.craters.size()==4 &&
                 Trial.structures[West17].Gone(1,Roof) && Trial.structures[East16].lost.none(),
                 TEXT("Four artillery craters and four actual roof contacts"));
+            if(stamp(22.23))test(CheckStreetSurface(*this),TEXT("Artillery rendering and collision agree at tile edges"));
             press(22.43,EKeys::Eight);
             if(stamp(22.84))test(!Area && Trial.orders==1 && Trial.BarrageLeft(0)==2 && Trial.BarrageSeconds(0)>0,TEXT("Mortars share the artillery cooldown"));
             press(23.04,EKeys::M);
@@ -692,6 +694,7 @@ void FHouseSite::TestField(FGame& game)
             test(Trial.structures[West17].count+Trial.structures[East16].count==4 &&
                 Piles[West17] && Trial.structures[West17].lost.any(),TEXT("House damage and rubble survive later shells"));
             test(PavingNow && Trial.craters.size()>1,TEXT("Later craters persist alongside rubble"));
+            test(CheckStreetSurface(*this),TEXT("Overlapping strikes left every crater and wall in sync"));
         }
     }
     else if(report)

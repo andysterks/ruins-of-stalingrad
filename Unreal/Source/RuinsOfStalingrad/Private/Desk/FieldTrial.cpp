@@ -1,5 +1,6 @@
 #include "Desk/DispatchTest.h"
 #include "Desk/HouseSite.h"
+#include "Desk/HouseSurface.h"
 #include "Engine/Engine.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Guid.h"
@@ -344,6 +345,9 @@ void FDispatchTest::CheckHouses()
     Record+=FString::Printf(TEXT("House %d / owner %d / orders %d / air %d %d / barrages %d %d / craters %d / geometry %08x\n"),
         Breakage::Number(t.house.goal),int(t.house.owner),int(t.orders),int(t.flights[0]),int(t.flights[1]),
         int(t.barrages[0]),int(t.barrages[1]),int(t.craters.size()),digest);
+    Record+=FString::Printf(TEXT("Terrain swaps=%d deferred=%d maxSlipMs=%d\n"),
+        lab->Swaps,lab->Deferred,lab->MaxSlip*1000/TickRate);
+    if(!t.busy)Expect(CheckStreetSurface(*lab),TEXT("Terrain and collision match confirmed damage"));
     Expect(t.live && t.structures[Breakage::West17].lost.any() && t.flights[0]>0,
         TEXT("House 17 collapse visible even after a late join"));
     if(Seats>=2)Expect(t.barrages[1] && (CompleteRound || !t.busy),TEXT("Opposing barrage resolved on all clients"));
