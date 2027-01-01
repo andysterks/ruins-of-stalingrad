@@ -1,7 +1,9 @@
 #pragma once
 #include "StreetSkin.h"
 #include "Play/HouseTrial.h"
+#include <chrono>
 #include <condition_variable>
+#include <map>
 #include <deque>
 #include <future>
 #include <mutex>
@@ -24,6 +26,8 @@ struct StreetJob
 {
     int tick=0;
     std::future<std::unique_ptr<StreetStage>> result;
+    // Dropping a superseded prediction also cancels its queued work.
+    std::shared_ptr<bool> wanted;
 };
 
 class StreetWorks
@@ -32,7 +36,9 @@ class StreetWorks
     Arena intact;
     std::mutex gate;
     std::condition_variable pending;
-    std::deque<std::packaged_task<std::unique_ptr<StreetStage>()>> jobs;
+    using Clock=std::chrono::steady_clock;
+    using Task=std::packaged_task<std::unique_ptr<StreetStage>()>;
+    std::multimap<Clock::time_point,Task> jobs;
     bool stopping=false;
     std::thread builder;
     void Build()
@@ -42,8 +48,8 @@ class StreetWorks
             std::unique_lock lock(gate);
             pending.wait(lock,[&]{return stopping||!jobs.empty();});
             if(stopping)return;
-            auto work=std::move(jobs.front());
-            jobs.pop_front();
+            auto work=std::move(jobs.begin()->second);
+            jobs.erase(jobs.begin());
             lock.unlock();
             work();
         }
@@ -65,13 +71,14 @@ public:
     }
     const Arena& Original()const{return intact;}
     StreetJob Prepare(int tick,Breakage::Houses walls,Breakage::Houses ground,Breakage::Craters scars,
-        std::weak_ptr<bool> room,Tram::Mask tram=0,std::shared_ptr<StreetSkin::Burst> burst={})
+        std::weak_ptr<bool> room,Tram::Mask tram=0,std::shared_ptr<StreetSkin::Burst> burst={},int lead=0)
     {
-        // Never read mutable match state from a job. If the room disbands,
-        // remaining stages are discarded without delaying the next match.
-        std::packaged_task<std::unique_ptr<StreetStage>()> work([this,room,walls,ground,scars,tram,burst](){
+        // An overlapping order can replace a job while its room is still
+        // live. Skip stale predictions before building the collision mesh.
+        auto wanted=std::make_shared<bool>(true);
+        Task work([this,room,keep=std::weak_ptr<bool>(wanted),walls,ground,scars,tram,burst](){
             std::unique_ptr<StreetStage> stage;
-            if(room.expired())return stage;
+            if(room.expired() || keep.expired())return stage;
             Arena arena;
             city.Build(arena,walls,ground,scars,tram,burst.get());
             stage=std::make_unique<StreetStage>();
@@ -80,10 +87,12 @@ public:
             stage->scene=std::move(arena.scene);
             return stage;
         });
-        StreetJob job{tick,work.get_future()};
+        StreetJob job{tick,work.get_future(),std::move(wanted)};
         {
             std::lock_guard lock(gate);
-            jobs.push_back(std::move(work));
+            // Match clocks have unrelated origins. Schedule by time left
+            // until impact so a long run cannot starve a neighbouring room.
+            jobs.emplace(Clock::now()+std::chrono::milliseconds(1000*lead/TickRate),std::move(work));
         }
         pending.notify_one();
         return job;
@@ -96,19 +105,22 @@ class HouseRoom
     std::shared_ptr<bool> lifetime=std::make_shared<bool>(true);
     std::deque<StreetJob> jobs;
     std::deque<StreetFrame> later;
+    std::shared_ptr<StreetSkin::Burst> burst;
     void Feed()
     {
-        // A barrage lasts several seconds. Stream it one shell ahead,
-        // retaining short bursts as a unit so 140 ms bomb gaps still work.
-        std::shared_ptr<StreetSkin::Burst> burst;
-        while(!later.empty() && (jobs.empty() || later.front().tick-jobs.front().tick<TickRate ||
-            later.front().tick-run.time<=2*TickRate))
+        // Two opposing runs can mean eight bombs arrive within a second.
+        // Use the approach to prepare them, including when a faster mortar
+        // precedes the planes. Keep a bounded window per room.
+        while(!later.empty() && jobs.size()<13 &&
+            (jobs.empty() || later.front().tick-run.time<=HouseTrial::Lead+TickRate))
         {
             const auto& frame=later.front();
-            if(!burst && later.size()>1)burst=std::make_shared<StreetSkin::Burst>();
-            jobs.push_back(works.Prepare(frame.tick,frame.walls,frame.ground,frame.holes,lifetime,frame.tram,burst));
+            if(!burst)burst=std::make_shared<StreetSkin::Burst>();
+            jobs.push_back(works.Prepare(frame.tick,frame.walls,frame.ground,frame.holes,lifetime,
+                frame.tram,burst,frame.tick-run.time));
             later.pop_front();
         }
+        if(jobs.empty())burst.reset();
     }
     void Queue(int prior)
     {
@@ -130,7 +142,7 @@ public:
         if(run.orders)
         {
             lifetime=std::make_shared<bool>(true);
-            jobs.clear();later.clear();
+            jobs.clear();later.clear();burst.reset();
             district=works.Original();
         }
         run.Begin(match,seed,true);
@@ -153,7 +165,7 @@ public:
             district.walk=std::move(stage->walk);
             run.Replan(match);
         }
-        if(!later.empty())Feed();
+        if(!later.empty() || (jobs.empty() && burst))Feed();
         const int before=run.orders;
         run.AdvanceRoom(match,inputs);
         if(before!=run.orders)Queue(before);

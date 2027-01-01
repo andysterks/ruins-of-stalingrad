@@ -82,7 +82,7 @@ try {
     assert.equal(call(second, 4), 'NEVA2');
     assert.equal(call(second, 1), '');
     host.send(4, 3);
-    for (const [i, seat] of [[third, 1], [fourth, 2], [fifth, 3], [sixth, 5]]) i.send(2, i === sixth ? 6 : i === fifth ? 5 : 4, seat, ...code);
+    for (const [i, seat] of [[third, 1], [fourth, 2], [fifth, 3], [sixth, 5]]) i.send(2, i === sixth ? health.houses : i === fifth ? 5 : 4, seat, ...code);
     const squad = [host, third, fourth, fifth, second, sixth];
     await check(() => squad.every((p, i) => p.roster[4] === 3 && p.roster[2] === i && p.roster[5] === 63), 'six seats');
     spare.send(2, 4, 255, ...code);
