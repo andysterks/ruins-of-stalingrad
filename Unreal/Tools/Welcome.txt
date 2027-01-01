@@ -34,7 +34,7 @@ bell rings. Even if the building collapses, its footprint still counts.
 5        On the map, select a Stuka. With the map closed, call it at
          your crosshair immediately. Each flight takes six seconds.
 8        Mortars. Six light shells within 12 m after four seconds.
-9        Artillery. Four heavy shells within 16 m after six seconds.
+9        Artillery. Eight heavy shells within 16 m, one per second after six seconds.
          Mortars and artillery share three barrages. Click to confirm.
 RMB/Esc  Cancel the map for free. The round continues while it is open.
 Hold 6   Leaders and riflemen can plant a charge. Hold for five seconds.

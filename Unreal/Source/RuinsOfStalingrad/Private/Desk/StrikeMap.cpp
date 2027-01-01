@@ -274,7 +274,7 @@ void FPrint::StrikeMap()
         const auto color=selected?Brass:over?Ivory:Fade;
         const float top=CY+Chart::Top+i*Chart::Step;
         const auto title=i==3?TEXT("Artillery"):i==2?TEXT("Mortars"):i==1?(team?TEXT("Dive bomber"):TEXT("Stuka")):TEXT("Bombing run");
-        const auto* hint=i==3?TEXT("4 heavy shells   /   16 m"):i==2?TEXT("6 light shells   /   12 m"):
+        const auto* hint=i==3?TEXT("8 heavy shells   /   16 m"):i==2?TEXT("6 light shells   /   12 m"):
             i==1?TEXT("Single precision dive"):TEXT("Four bombs with spread");
         Rect(left,top,Chart::Width,Chart::Height,selected?0x342c20:over?Wash:Ink);
         Edge(left,top,Chart::Width,Chart::Height,selected||over?color:Border);

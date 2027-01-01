@@ -521,10 +521,13 @@ void FHouseSite::TestField(FGame& game)
         if(heavy)
         {
             if(stamp(9.69))test(Trial.elapsed<0 && Trial.craters.empty(),TEXT("Warning before gun impacts"));
-            if(stamp(16.21))test(Trial.busy && Trial.elapsed<Trial.target.LastImpact(),TEXT("Battery stays active"));
-            if(stamp(22.22))test(!Trial.busy && !Pending && Trial.craters.size()==3 &&
+            if(stamp(16.21))test(Trial.busy && Trial.target.Count()==8 && Trial.target.Gap()==TickRate &&
+                Trial.elapsed>=6*TickRate && Trial.elapsed<Trial.target.LastImpact(),TEXT("Seven heavy impacts with one left"));
+            if(stamp(17.3))test(Trial.elapsed>=Trial.target.LastImpact() && Trial.craters.size()==4,
+                TEXT("Eighth artillery shell lands at seven seconds"));
+            if(stamp(22.22))test(!Trial.busy && !Pending && Trial.craters.size()==4 &&
                 Trial.structures[West17].Gone(1,Roof) && Trial.structures[East16].lost.none(),
-                TEXT("Three artillery craters and a single actual roof contact"));
+                TEXT("Four artillery craters and four actual roof contacts"));
             press(22.43,EKeys::Eight);
             if(stamp(22.84))test(!Area && Trial.orders==1 && Trial.BarrageLeft(0)==2 && Trial.BarrageSeconds(0)>0,TEXT("Mortars share the artillery cooldown"));
             press(23.04,EKeys::M);

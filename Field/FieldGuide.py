@@ -191,7 +191,7 @@ controls(32, 412, 'Fire support', [
     ('7 or M', 'Open the map for a bombing run'),
     ('5 on map', 'Select a single Stuka dive'),
     ('8', 'Mortars, six rounds within 12 m'),
-    ('9', 'Artillery, four shells within 16 m'),
+    ('9', 'Artillery, eight shells within 16 m'),
     ('Left mouse', 'Confirm the target on the map'),
     ('R-click / Esc', 'Cancel for free before you call'),
     ('5 off map', 'Call a Stuka at the crosshair'),

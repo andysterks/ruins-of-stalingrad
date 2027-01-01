@@ -35,7 +35,7 @@ Squad leads can call support from indoors or at spawn. Press **M**, choose a wea
 | **7** | Four-bomb run. All four can miss the circle. | Five flights shared with single dives |
 | **5** | Single dive. With the map closed it fires at the crosshair. | Shares the five flights |
 | **8** | Six mortar shells within 12 m. First impact in four seconds. | Three barrages shared with artillery |
-| **9** | Four artillery shells within 16 m. First impact in six seconds. | Shares the three barrages |
+| **9** | Eight artillery shells within 16 m. First impact in six seconds, then one each second. | Shares the three barrages |
 
 **M** shows the district even while rearming. **F7** switches between a fresh bot round and unlimited demolition offline. Online play continues while menus are open.
 

@@ -93,8 +93,8 @@ void Inputs()
 }
 void FullStock(Field::StreetWorks& works)
 {
-    // Both leaders spent every call on four-bomb passes and six-round
-    // mortar missions. A late join must receive even the last crater.
+    // Both leaders spent every call on four-bomb passes and eight-round
+    // artillery missions. A late join must receive even the last crater.
     Field::HouseRoom room(works);
     Match game(room.district);
     room.Begin(game,52,63);
@@ -105,8 +105,8 @@ void FullStock(Field::StreetWorks& works)
     }
     for(int i=0;i<4;++i)run.chargeUsed[i]=true;
     run.orders=20;
-    for(int i=0;i<76;++i)
-        run.craters.push_back({{double(i%19)-9.,double(i/19)-2.,0.},i<40?3.11:ShellPits[0],0});
+    for(int i=0;i<88;++i)
+        run.craters.push_back({{double(i%19)-9.,double(i/19)-2.,0.},i<40?3.11:HeavyPits[0],0});
     Snapshot(run,game);
     const auto rejected=[&](){
         Wire::Writer bytes;
@@ -115,7 +115,7 @@ void FullStock(Field::StreetWorks& works)
         return !Wire::Decode(bytes.data,frame);
     };
     run.craters.push_back(run.craters.front());
-    Check(rejected(),"reject a 77th crater");
+    Check(rejected(),"reject an 89th crater");
     run.craters.pop_back();
     run.chargeUsed[0]=false;
     Check(rejected(),"order total includes satchels and both support stocks");

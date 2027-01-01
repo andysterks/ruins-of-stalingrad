@@ -63,21 +63,22 @@ inline bool LineAttached(const Houses& walls)
 }
 enum class Source { Dive, Charge, Pass, Mortars, Artillery };
 constexpr int Drops=4,Interval=7,Shells=6,MortarInterval=75;
-constexpr int HeavyShells=4,HeavyInterval=125;
+constexpr int HeavyShells=8,HeavyInterval=50;
+constexpr int MaxRounds=std::max({Drops,Shells,HeavyShells});
 constexpr double MortarRadius=12.,ArtilleryRadius=16.,BatterySpread=20.5;
 constexpr bool IsBarrage(Source s){return s==Source::Mortars || s==Source::Artillery;}
 constexpr double ScatterRadius(Source s){return s==Source::Artillery?ArtilleryRadius:MortarRadius;}
 constexpr double MarkRadius=4.5,ChargeReach=2.4;
 constexpr std::array<double,3> ShellPits{.93,1.08,1.23};
 constexpr std::array<double,3> HeavyPits{2.02,2.16,2.30};
-static_assert(HeavyShells<=Shells && HeavyPits.size()==ShellPits.size());
+static_assert(HeavyPits.size()==ShellPits.size());
 std::array<Vec,Drops> Pattern(State house,Vec mark);
 struct Target
 {
     Source source=Source::Dive;
     Vec point{},normal{},order{};
     House side=West17;
-    std::array<Vec,Shells-1> tail{};
+    std::array<Vec,MaxRounds-1> tail{};
     Vec dive{};
     // The authority resolves a contact on a cantilever to its bearing.
     // Snapshots carry the resulting damage, never a client-provided part.

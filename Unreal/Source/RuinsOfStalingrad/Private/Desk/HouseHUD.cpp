@@ -181,7 +181,18 @@ void FPrint::House()
             if(ours && remains>0.)
                 alert(FString::Printf(TEXT("%s    /    %.1f s"),guns,remains),Brass);
             else if((ours || (threatened && remains<=(heavy?2.9:1.75))) && shot.Seconds()<shot.target.LastImpact()*TickTime+.6)
-                alert(FString::Printf(TEXT("%s   /   %s"),guns,threatened?TEXT("TAKE COVER"):TEXT("FIRING")),threatened?Foe:Brass);
+            {
+                // Count strikes at their actual impact ticks. Keep the
+                // warning for nearby players even on a friendly barrage.
+                if(ours)
+                {
+                    const int count=shot.target.Count();
+                    const int fired=FMath::Clamp(1+shot.elapsed/shot.target.Gap(),1,count);
+                    alert(FString::Printf(TEXT("%s  %d/%d   %s"),guns,fired,count,
+                        threatened?TEXT("TAKE COVER"):TEXT("FIRING")),threatened?Foe:Brass);
+                }
+                else alert(FString::Printf(TEXT("%s   /   TAKE COVER"),guns),Foe);
+            }
         }
         else if(!ours)
         {

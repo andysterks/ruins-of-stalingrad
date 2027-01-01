@@ -58,14 +58,14 @@ function details(packet) {
     const craters = packet[i++];
     i += 17 * craters;
     const active = packet[i++], salvos = [];
-    assert(active <= 8 && craters <= 76 && active <= orders);
+    assert(active <= 8 && craters <= 88 && active <= orders);
     const bits = b => b.toString(2).split('1').length - 1;
     for (let n = 0; n < active; ++n) {
         const serial = packet[i++], source = packet[i++], elapsed = packet.readUInt16LE(i) - 300;
         i += 2;
         const kind = packet[i++], side = packet[i++];
         assert(source < 6 && kind <= 4 && side < 2 && serial <= orders);
-        const count = [1, 1, 4, 6, 4][kind];
+        const count = [1, 1, 4, 6, 8][kind];
         i += 24 + 6 * (count - 1) + 1 + 15;
         const parts = [...packet.subarray(i, i + 15)].reduce((sum, octet) => sum + bits(octet), 0);
         i += 15 + 2 + 2 * parts + 4;
@@ -165,7 +165,7 @@ async function testCapacity() {
     if (extended) {
         for (const wave of [
             [[0, 3, 9, -1], [1, 3, 1, 0], [0, 5, 13, 1], [1, 4, -15, 0]],
-            [[0, 3, -5, 1], [1, 3, 0, -3], [0, 4, 12, 0], [1, 4, -9, -1]],
+            [[0, 3, -5, 1], [1, 3, 0, -3], [0, 5, 12, 0], [1, 5, -9, -1]],
             [[0, 3, -12, -4], [1, 3, 18, -2]],
             [[0, 3, 1, 6], [1, 3, -8, 7]]
         ]) await volley(wave);

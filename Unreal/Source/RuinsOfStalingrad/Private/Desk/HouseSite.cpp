@@ -249,7 +249,11 @@ void FStrikeView::Start(FHouseSite& street,const Failure& hit)
                     FVector(size,size*1.2,size),time+dice.Unit()*.17,dice.Range(.58,1.52));
             }
         }
-        for(int j=0;j<(mortar?55:heavy?99:hit.strike.source==Source::Pass?106:156);++j)
+        // Share the bounded spark pool across the whole salvo. Otherwise
+        // eight heavy rounds would spend every streak on the first five.
+        const int streaks=heavy?FMath::Min(99,Particles[8].World.Num()/hit.strike.Count()):
+            mortar?55:hit.strike.source==Source::Pass?106:156;
+        for(int j=0;j<streaks;++j)
         {
             auto dir=Unreal(Direction(2.*Pi*dice.Unit(),dice.Range(-1.31,1.54)));
             spawn(8,p,dir*effect*dice.Range(6.,28.),FVector(dice.Range(.128,.99)),time+dice.Unit()*.103,dice.Range(.21,.76));

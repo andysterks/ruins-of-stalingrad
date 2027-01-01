@@ -58,8 +58,8 @@ void Coach()
     Target battery{Source::Artillery,Tram::At(.27,.21,3.37),Up,{},East16};
     for(auto& p:battery.tail)p=battery.point;
     const auto shells=Resolve(homes[East16],battery).carriage;
-    Check(Tram::Gone(shells.At(0),Tram::Part(2,Tram::Lid)) && !Tram::Gone(shells.At(124),Tram::Part(2,Tram::Bed)) &&
-        Tram::Gone(shells.At(125),Tram::Part(2,Tram::Bed)),"artillery opens roof then drops section");
+    Check(Tram::Gone(shells.At(0),Tram::Part(2,Tram::Lid)) && !Tram::Gone(shells.At(HeavyInterval-1),Tram::Part(2,Tram::Bed)) &&
+        Tram::Gone(shells.At(HeavyInterval),Tram::Part(2,Tram::Bed)),"artillery opens roof then drops section");
     battery.source=Source::Mortars;
     const auto small=Resolve(homes[East16],battery).carriage;
     Check(small.At(0)==Tram::Bit(Tram::Part(2,Tram::Lid)) && !Tram::Gone(small.At(500),Tram::Part(2,Tram::Bed)),

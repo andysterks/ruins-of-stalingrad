@@ -12,7 +12,7 @@ Look for the house number at the top left and the marker above the building. Eac
 
 - The squads start at opposite ends of the tram line. Outnumber the other team inside the marked house for eight seconds to take it. Standing, crouching and prone players count on either playable floor, including on rubble inside the original walls. Dead, airborne and climbing players do not count.
 - Equal numbers erode partial progress. An owner keeps control after leaving. You can lose on the very last tick, even after defending for most of the round. If nobody has captured it at seven minutes, the first capture in overtime wins.
-- **Each squad has five air calls and three barrages per round.** A single dive or a four-bomb run costs one air call. Six mortars or four artillery shells cost one barrage. Mix the options in each group in any order. Call from anywhere, including indoors or at spawn.
+- **Each squad has five air calls and three barrages per round.** A single dive or a four-bomb run costs one air call. Six mortars or eight artillery shells cost one barrage. Mix the options in each group in any order. Call from anywhere, including indoors or at spawn.
 - **Both groups are ready at 7:00.** After a confirmed call, wait 60 seconds before using that group again. A dive delays the next bombing run, and mortars delay the next artillery strike. The other group stays available. Enemy calls never affect your timers.
 - Open **M** or hold **Tab** to see both counts and timers. Previewing or canceling costs nothing. An accepted order counts even if it misses. A new round restores both stocks and clears both timers. Death and seat changes leave the timers running. Pausing offline freezes both.
 - You can call while an enemy bomber is approaching, during a barrage or as debris falls. Both squads can hit the same spot. A wall falls once, on the first hit that brings it down. **SPENT** means that group has no calls left this round.
@@ -31,7 +31,7 @@ The map stays live. Find cover, open it and click a target anywhere in the distr
 | **7** or **M** | Open the map for a four-bomb run. Move the 4.5 m target circle and left-click to confirm. The four bombs scatter along one pass and can all miss. **M** also opens the map while rearming. |
 | **5** | With the map open, select the Stuka and left-click to place the strike. With the map closed, call it immediately at the crosshair. It arrives in six seconds. A roof can intercept the bomb. |
 | **8** | Call mortars. Click the map for six shells inside a 12 m radius. The first arrives after four seconds, then one every 1.5 seconds. |
-| **9** | Call artillery. Click the map for four heavy shells inside a 16 m radius. The first arrives after six seconds, then one every 2.5 seconds. Their grouping varies and all four can miss your intended target. |
+| **9** | Call artillery. Click the map for eight heavy shells inside a 16 m radius. The first arrives after six seconds, followed by one each second. Watch the counter as they land. Their grouping varies and all eight can miss your intended target. |
 | **Right-click**, **Esc** or **M** | Close the map without spending a call. Once confirmed, an order cannot be recalled. |
 | **H** in sandbox | Face the other house from across the street once debris settles. Damage to both houses persists. |
 | **V** in sandbox | Cycle through two inspection views and back to first person. Return to first person before planting a charge. |
@@ -61,7 +61,8 @@ Run `./Field/Check.ps1 -Suite tram,private,mortars,ruins,contacts` for state res
 ### Windows 0.5.2 support checks
 
 - Each squad can issue a flight and a barrage at 7:00, including on the same tick as both opposing calls. Across 80 support sequences, each group reopened exactly 3,000 simulation ticks after confirmation. The other squad, a second support group and falling masonry never own that timer.
-- The private room tests restored 14,994 snapshots. They cover simultaneous hits on the same house or tram section, overlapping flights and shells, an earlier hit overtaking a pending collapse, and joining partway through the action. Each section falls once.
+- The private room tests restored 15,077 snapshots, including a full 88-crater street with ten bombing runs and six eight-shell artillery missions. They cover simultaneous hits on the same house or tram section, overlapping flights and shells, an earlier hit overtaking a pending collapse, and joining partway through the action. Each section falls once.
+- Heavy artillery fired 24,576 seeded test rounds across the center and edges of the map. The Windows test checks all eight impacts, including the final shell seven seconds after the first. The tram test compares 14,700 road-edge rays against the server.
 - Run `./Field/Check.ps1 -Suite private,assault` and `node Field/HouseProof.mjs --endurance` to repeat the rules and room checks. The packaged Twin Houses test includes take 42 for overlapping effects. Private rooms require matching version 0.5.2 clients (house protocol 7).
 
 ### Windows 0.5.1 support checks

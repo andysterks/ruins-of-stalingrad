@@ -111,7 +111,7 @@ void Artillery(Field::StreetWorks& build)
             Target chosen,repeat;
             Require(Plot(arena,homes,Source::Artillery,at,chosen) &&
                 Plot(arena,homes,Source::Artillery,at,repeat),"map-wide artillery request");
-            Require(chosen.Count()==4 && chosen.Gap()==125 && chosen.LastImpact()==375,"battery cadence");
+            Require(chosen.Count()==8 && chosen.Gap()==TickRate && chosen.LastImpact()==7*TickRate,"battery cadence");
             const auto damage=Resolve(homes[chosen.side],chosen);
             for(int j=0;j<chosen.Count();++j)
             {
@@ -146,7 +146,8 @@ void Artillery(Field::StreetWorks& build)
     match.Attendance(63);
     for(int t=0;t<60*TickRate;++t)match.Advance({},&run);
     Target volley{Source::Artillery,{-13.,-2.,0.},Up,{-4.,-2.,0.},West17};
-    volley.tail={Vec{-7.,-2.,0.},{-1.,-2.,0.},{5.,-2.,0.}};
+    volley.tail={Vec{-7.,-2.,0.},{-1.,-2.,0.},{5.,-2.,0.},
+        {-15.,-8.,0.},{-6.,-7.,0.},{0.,-7.,0.},{5.,-8.,0.}};
     auto& exposed=match.state.men[1];
     exposed.pos=volley.point;exposed.protection=0.;
     Require(run.Arm(volley,0) && !run.BarrageReady(0) && run.BarrageLeft(0)==2 && run.BarrageSeconds(0)==60 && run.AirLeft(0)==5 && run.AirReady(0),"artillery uses barrage only");
@@ -154,8 +155,16 @@ void Artillery(Field::StreetWorks& build)
     Require(exposed.hp==100 && run.craters.empty(),"warning before battery fires");
     run.Step(match);
     Require(exposed.hp==0 && run.craters.size()==1,"heavy first impact");
+    for(int n=1;n<HeavyShells;++n)
+    {
+        for(int j=1;j<HeavyInterval;++j)run.Step(match);
+        Require(run.craters.size()==size_t(n),"no artillery impact early");
+        run.Step(match);
+        Require(run.craters.size()==size_t(n+1) && (run.craters.back().spot-volley.At(n)).FlatSq()==0.,
+            "one artillery impact per second at the called position");
+    }
     while(run.busy)run.Step(match);
-    Require(!run.Arm({Source::Mortars},0) && run.craters.size()==4,"cannot double-spend barrage");
+    Require(!run.Arm({Source::Mortars},0) && run.craters.size()==8,"cannot double-spend barrage");
     auto ticket=std::make_shared<bool>(true);
     const auto stage=build.Prepare(0,run.structures,run.structures,run.craters,ticket).result.get();
     auto& floor=room.district.floor;
@@ -170,14 +179,18 @@ void Artillery(Field::StreetWorks& build)
         for(int k=0;k<8;++k)
         {
             const Vec dir=Direction(k*Pi/4.)*2.7;
-            const Vec a=c.spot-dir,b=c.spot+dir;
+            Vec a=c.spot-dir,b=c.spot+dir;
             if(!arena.floor.Path(a,b))continue;
+            // Larger rims can lift the endpoint 24 cm above the old
+            // street. Walk to the actual bank, including any rise there.
+            Require(floor.CanStand(a,FullHeight,StairRise) && floor.CanStand(b,FullHeight,StairRise),
+                "both artillery banks remain walkable");
             Require(floor.Path(a,b),"a previously open crossing was blocked by an artillery crater");
             ++crossings;
         }
         Require(crossings>=2,"walk both ways across every artillery crater");
     }
-    std::cout<<"Artillery: "<<total<<" rounds, both houses, 4 walkable heavy pits, timing and support budget passed\n";
+    std::cout<<"Artillery: "<<total<<" rounds, both houses, 8 walkable heavy pits, timing and support budget passed\n";
 }
 void Stages(Field::StreetWorks& build)
 {
