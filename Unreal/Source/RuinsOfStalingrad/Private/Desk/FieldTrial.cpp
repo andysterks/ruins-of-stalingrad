@@ -12,6 +12,7 @@ using namespace Volga::Play;
 namespace
 {
 constexpr uint32 BenchSignature=0x44535031;
+constexpr uint32 HouseHandoffTick=450;
 enum StageId { Waiting, Connecting, SeatsOpen, Launching, InPlay, Gone, CameBack, Leaving, Barrier, Reforming, Returned };
 int Joined(int humans)
 {
@@ -188,7 +189,7 @@ void FDispatchTest::Network()
         if(!Peer&&round.tick>=267 && !Shots)Photo();
         if(!Peer&&round.tick>=412 && Shots==1)Photo();
         if(!Peer&&round.tick>=551 && Shots==2)Photo();
-        if(!duo && !CompleteRound && !Peer && Phase==InPlay && round.tick>=(room.Houses?450u:620u))
+        if(!duo && !CompleteRound && !Peer && Phase==InPlay && round.tick>=(room.Houses?HouseHandoffTick:620u))
         {
             Proof();
             Expect(G.Host(),TEXT("Host is still in control"));
@@ -280,7 +281,10 @@ void FDispatchTest::March()
         Waypoint=0;
     }
     while(Waypoint<int(Track.steps.size()) && (Track.steps[Waypoint]-player.pos).FlatSq()<.1521)++Waypoint;
-    if(Waypoint<int(Track.steps.size()) && Tick<512)
+    // The short house drill disconnects the host mid-flight. Give the
+    // six clients time to exchange gunfire before it checks its event log.
+    const uint32 firstShot=G.HoldMode && Seats==6 ? HouseHandoffTick-65u : 512u;
+    if(Waypoint<int(Track.steps.size()) && (Tick<firstShot || (Tick<512 && round.InHome(G.Slot))))
     {
         G.Aim={(Track.steps[Waypoint]-player.pos).Heading(),-.088};
         c.forward=1.;c.held=Sprint;
